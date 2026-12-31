@@ -41,6 +41,7 @@ import {
     readMeta,
     writeAll,
     type DocEntry,
+    type ListEntry,
     type SyncMeta,
 } from './meta';
 import {
@@ -51,7 +52,6 @@ import {
     listPositions,
     mergeDrawings,
     planPull,
-    type EditedList,
     type PullPlan,
     type SyncSnapshot,
 } from './plan';
@@ -300,12 +300,12 @@ function note(
             const at = state.lists.findIndex((l) => l.id === id);
             const last = own(meta.lists, id);
             const digest = listDigest(state.lists[at]!, positions[at]!);
-            const next: EditedList = { v: last?.v ?? 0, digest, dirty: true, base: baseOf(last) };
+            const next: ListEntry = { v: last?.v ?? 0, digest, dirty: true, base: baseOf(last) };
             meta.lists[id] = { ...next, sent: last?.sent };
         }
         for (const id of del) {
             const { v, digest, sent } = meta.lists[id]!;
-            const next: EditedList = { v, digest, dirty: true, base: baseOf(meta.lists[id]) };
+            const next: ListEntry = { v, digest, dirty: true, base: baseOf(meta.lists[id]) };
             meta.lists[id] = { ...next, deleted: true, sent };
         }
         return false;
@@ -560,7 +560,7 @@ function createEngine(userId: number, deps: SyncDeps) {
             else if (entry.sent?.includes(theirs)) meta.docs[id] = { ...base, dirty: true };
         }
         for (const s of snap.watchlists) {
-            const entry: EditedList | undefined = own(meta.lists, s.id);
+            const entry = own(meta.lists, s.id);
             if (!entry?.dirty || entry.v === s.version) continue;
             const sort = s.sort && { column: s.sort.column, dir: s.sort.dir };
             const theirs = listDigest({ ...s, sort }, s.position);
@@ -1131,7 +1131,7 @@ function createEngine(userId: number, deps: SyncDeps) {
                 entry.v = version;
                 if (unchanged && !deleted) delete entry.dirty;
                 if (entry.error !== 'held') delete entry.error;
-                if (job.list) (entry as EditedList).base = entry.dirty && job.digest;
+                if (job.list) (entry as ListEntry).base = entry.dirty && job.digest;
                 else {
                     delete meta.docs[job.id]!.pulled;
                     meta.docs[job.id]!.ids = job.ids;

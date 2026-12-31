@@ -3,7 +3,8 @@
  * `Chord.key` là ký tự gõ ra (theo bố cục bàn phím), tổ hợp đặt sau thắng tổ hợp đặt trước, thêm lưu/đọc
  * `merix.shortcuts` và `conflictsOf`.
  */
-import { announceWrite } from '../../account/announce';
+import { isRecord } from '../../account/meta';
+import { saveDoc, type SaveOutcome } from '../workspace/saveDoc';
 import { SHORTCUTS, shortcutLabel, type Shortcut, type ShortcutId } from './registry';
 
 export const SHORTCUTS_KEY = 'merix.shortcuts';
@@ -182,14 +183,12 @@ export function loadShortcutOverrides(storage: Storage | null): ShortcutOverride
     return out;
 }
 
-/** `false` khi không lưu được. */
-export function saveShortcutOverrides(o: ShortcutOverrides, storage: Storage | null): boolean {
-    try {
-        if (!storage) return false;
-        storage.setItem(SHORTCUTS_KEY, JSON.stringify({ version: 1, overrides: o }));
-        announceWrite(SHORTCUTS_KEY);
-        return true;
-    } catch {
-        return false;
-    }
-}
+export const saveShortcutOverrides = (o: ShortcutOverrides, storage: Storage | null): SaveOutcome =>
+    saveDoc(
+        storage,
+        SHORTCUTS_KEY,
+        { version: 1, overrides: o },
+        ({ overrides }) =>
+            isRecord(overrides) &&
+            Object.keys(overrides).length === Object.keys(loadShortcutOverrides(storage)).length,
+    );

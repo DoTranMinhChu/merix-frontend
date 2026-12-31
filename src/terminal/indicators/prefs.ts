@@ -5,7 +5,8 @@
  *
  * Ưa thích và gần đây là thói quen của máy này, không thuộc bố cục: nằm ngoài `merix.workspace`.
  */
-import { announceWrite } from '../../account/announce';
+import { quietly } from '../../account/announce';
+import { saveDoc } from '../workspace/saveDoc';
 import { isBuiltinId, type BuiltinId } from './registry';
 
 export const FAVOURITE_INDICATORS_KEY = 'merix.indicatorFavourites';
@@ -32,14 +33,17 @@ function readIds(storage: Storage | null, key: string): BuiltinId[] {
 
 function writeIds(storage: Storage | null, key: string, ids: BuiltinId[]): BuiltinId[] {
     const owner = storage ?? NO_STORAGE;
-    try {
-        if (storage === null) throw new Error('no storage');
-        storage.setItem(key, JSON.stringify({ version: 1, ids }));
-        // Danh sách dùng gần đây không đồng bộ.
-        if (key === FAVOURITE_INDICATORS_KEY) announceWrite(key);
-        unsaved.get(owner)?.delete(key);
-    } catch {
-        // Tiện ích, không phải hồ sơ: lưu không được thì vẫn nhớ trong phiên này.
+    // Danh sách gần đây không đồng bộ, và mất thì không cần bản sao.
+    const recents = key === RECENT_INDICATORS_KEY;
+    const save = () =>
+        saveDoc(
+            storage,
+            key,
+            { version: 1, ids },
+            (old) => recents || (Array.isArray(old.ids) && old.ids.every(isBuiltinId)),
+        );
+    if ((recents ? quietly(save) : save()) === 'saved') unsaved.get(owner)?.delete(key);
+    else {
         if (!unsaved.has(owner)) unsaved.set(owner, new Map());
         unsaved.get(owner)!.set(key, ids);
     }

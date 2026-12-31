@@ -163,7 +163,7 @@ describe('loadWatchlists', () => {
         };
         const bad = { getItem: boom, setItem: boom, removeItem: boom } as unknown as Storage;
         expect(defaultSymbols(loadWatchlists(bad))).toEqual([]);
-        expect(saveWatchlists(readWatchlists(null, null).state, bad)).toBe(false);
+        expect(saveWatchlists(readWatchlists(null, null).state, bad)).toBe('failed');
         expect(defaultSymbols(loadWatchlists(null))).toEqual([]);
     });
 
@@ -180,7 +180,7 @@ describe('loadWatchlists', () => {
         const f = fakeStorage();
         let s = readWatchlists(null, null).state;
         s = setSort(addList(s, 'B'), { column: 'last', dir: 'desc' });
-        expect(saveWatchlists(s, f.storage)).toBe(true);
+        expect(saveWatchlists(s, f.storage)).toBe('saved');
         const back = loadWatchlists(f.storage);
         expect(back.lists[1]!.sort).toEqual({ column: 'last', dir: 'desc' });
         expect(back.lists[0]!.sort).toBeNull();

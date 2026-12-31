@@ -80,13 +80,7 @@ export interface PullPlan {
 export const listDigest = (list: NamedWatchlist, position: number): string =>
     JSON.stringify([list.name, position, list.sort, list.symbols]);
 
-/**
- * Mục của danh mục có thay đổi chưa đẩy. `base` là `listDigest` của phiên bản `v`: `digest` lúc đó đã
- * theo giá trị mới trên máy, mà gộp ba bên cần bản gốc chung.
- */
-export type EditedList = ListEntry & { base?: string };
-
-export const baseOf = (entry: EditedList | undefined): string | undefined =>
+export const baseOf = (entry: ListEntry | undefined): string | undefined =>
     entry?.dirty ? entry.base : entry?.v ? entry.digest : undefined;
 
 type ListContent = Pick<NamedWatchlist, 'name' | 'sort' | 'symbols'>;
@@ -427,7 +421,7 @@ function planLists(local: LocalView, plan: PullPlan, snap: SyncSnapshot, fresh: 
                     keep({ ...s, symbols: merged.symbols });
                     push.add(id);
                     const base = listDigest(s, s.position);
-                    after[id] = { v: s.version, digest: '', dirty: true, base } as EditedList;
+                    after[id] = { v: s.version, digest: '', dirty: true, base };
                 }
             }
         } else if (entry && entry.v > 0) {

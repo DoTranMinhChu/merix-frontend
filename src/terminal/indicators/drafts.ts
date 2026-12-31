@@ -6,6 +6,7 @@
  * này.
  */
 import { announceWrite, LOCAL_WRITE_EVENT } from '../../account/announce';
+import { isRecord, parseJson } from '../../account/meta';
 import { uuid } from '../ids';
 
 export const DRAFT_PREFIX = 'merix.customIndicators.';
@@ -44,9 +45,6 @@ export type DraftOrigin = NonNullable<Draft['derivedFrom']>;
 // Theo điểm mã và NFC, như tên bộ chỉ báo (`sets.ts`).
 const cut = (name: string, max: number) => Array.from(name).slice(0, max).join('').trim();
 const cleanName = (name: string) => cut(name.normalize('NFC').trim(), MAX_NAME);
-
-const isRecord = (v: unknown): v is Record<string, unknown> =>
-    typeof v === 'object' && v !== null && !Array.isArray(v);
 
 /** `null` hay vắng là không có; đúng các trường và kiểu thì là bản ghi đó, còn lại là hỏng. */
 function link<T>(value: unknown, fields: Record<keyof T & string, 'number' | 'string'>) {
@@ -156,6 +154,8 @@ export function saveDraft(
     try {
         if (!storage) return 'failed';
         const old = storage.getItem(key);
+        const stored = parseJson(old);
+        if (isRecord(stored) && Number(stored.version) > draft.version) return 'failed';
         if (old === null && loadDrafts(storage).length >= MAX_DRAFTS) return 'full';
         storage.setItem(key, json);
         announceWrite(key);

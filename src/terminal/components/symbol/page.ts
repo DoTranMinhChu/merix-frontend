@@ -7,6 +7,7 @@ import { PUBLIC_APP_NAME } from 'astro:env/client';
 import { useTranslations } from '@core/i18n';
 import { rememberSymbol } from '@modules/workspace/searchBox';
 import { terminalT } from '../../i18n';
+import { noticeNewer } from '../../state/workspace';
 import { isSymbolPage } from '../../workspace/storage';
 import { MAX_LIST_SYMBOLS } from '../../workspace/watchlists';
 import type { PageContext } from '../Terminal';
@@ -78,7 +79,9 @@ export function bindSymbolPage(ctx: PageContext): void {
         if (watched(symbol)) actions.remove(symbol);
         else if (actions.add(symbol) === 'full')
             ctx.notices.push('watchlist.full', { count: MAX_LIST_SYMBOLS });
-        if (ctx.lists.notSaved()) ctx.notices.push('watchlist.notSaved');
+        const refused = ctx.lists.notSaved();
+        if (refused === 'newer') noticeNewer(ctx.notices);
+        else if (refused) ctx.notices.push('watchlist.notSaved');
     });
 
     // Hàng thẻ của điện thoại.

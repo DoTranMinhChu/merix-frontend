@@ -300,10 +300,14 @@ describe('createWatchlistStore: tabs, undo, saving', () => {
         const store = make(storage);
         expect(store.notSaved()).toBe(false);
         store.actions.add('FPT');
-        expect(store.notSaved()).toBe(true);
+        expect(store.notSaved()).toBe('failed');
         storage.setItem.mockImplementation((k: string, v: string) => void storage.data.set(k, v));
         store.actions.add('VCB');
         expect(store.notSaved()).toBe(false);
+        storage.data.set(WATCHLISTS_KEY, '{"version":2}');
+        store.actions.add('HPG');
+        expect(store.notSaved()).toBe('newer');
+        expect(storage.data.get(WATCHLISTS_KEY)).toBe('{"version":2}');
     });
 });
 

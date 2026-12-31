@@ -250,7 +250,13 @@ export function Watchlist(props: WatchlistProps): JSX.Element {
                     )}
                 </Show>
                 <Show when={props.lists.notSaved()}>
-                    <p class="watchlist-notice">{tt('watchlist.notSaved')}</p>
+                    <p class="watchlist-notice">
+                        {tt(
+                            props.lists.notSaved() === 'newer'
+                                ? 'notice.newerData'
+                                : 'watchlist.notSaved',
+                        )}
+                    </p>
                 </Show>
             </div>
 

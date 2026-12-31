@@ -26,6 +26,8 @@ export interface ListEntry {
     deleted?: true;
     error?: 'rejected';
     sent?: string[];
+    /** `listDigest` của phiên bản `v`, khi `digest` đã là của bản đang sửa. */
+    base?: string;
 }
 export interface SyncMeta {
     version: 1;
@@ -156,6 +158,7 @@ const listEntry = (e: Record<string, unknown>): boolean =>
     isFlag(e.dirty) &&
     isFlag(e.deleted) &&
     isSent(e.sent) &&
+    (e.base === undefined || typeof e.base === 'string') &&
     (e.error === undefined || e.error === 'rejected');
 
 const entries = (map: unknown, ok: (e: Record<string, unknown>) => boolean): boolean =>

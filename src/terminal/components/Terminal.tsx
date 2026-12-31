@@ -701,7 +701,9 @@ export function Terminal(props: TerminalProps): JSX.Element {
     );
     const changeOverrides = (next: ShortcutOverrides) => {
         setOverrides(next);
-        if (!saveShortcutOverrides(next, storage)) notices.push('watchlist.notSaved');
+        const outcome = saveShortcutOverrides(next, storage);
+        if (outcome === 'newer') noticeNewer(notices);
+        else if (outcome === 'failed') notices.push('watchlist.notSaved');
     };
     const [commandsOpen, setCommandsOpen] = createSignal(false);
     // Bảng lệnh của điện thoại mở từ ngăn "Thêm": đóng cách nào (Back, ✕, Esc) cũng về thẻ ấy.

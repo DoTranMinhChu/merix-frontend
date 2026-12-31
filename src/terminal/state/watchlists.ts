@@ -24,6 +24,7 @@ import {
 import type { WatchlistSort } from '../watchlist/sort';
 import type { LayoutMode } from '../workspace/layout-mode';
 import { freeName, nameError, type NameError } from '../workspace/names';
+import type { SaveOutcome } from '../workspace/saveDoc';
 import {
     addImportedList,
     addList,
@@ -77,8 +78,8 @@ export interface WatchlistStore {
     actions: WatchlistActions;
     /** Câu báo của lần xoá có thể hoàn tác, hoặc null. */
     undoNotice: Accessor<string | null>;
-    /** Lần ghi gần nhất không vào được kho trình duyệt (bị chặn hay đầy). */
-    notSaved: Accessor<boolean>;
+    /** Vì sao lần ghi gần nhất không vào được kho trình duyệt. */
+    notSaved: Accessor<false | Exclude<SaveOutcome, 'saved'>>;
 }
 
 /** Lượt hoàn tác sống bao lâu. */
@@ -99,7 +100,7 @@ export function createWatchlistStore(
         structuredClone(loadWatchlists(storage)) as WatchlistState,
     );
     const cur = () => unwrap(state);
-    const [notSaved, setNotSaved] = createSignal(false);
+    const [notSaved, setNotSaved] = createSignal<false | Exclude<SaveOutcome, 'saved'>>(false);
     const [pending, setPending] = createSignal<{ message: string; undo(): void } | null>(null);
     let timer: ReturnType<typeof setTimeout> | undefined;
     const offer = (undo: { message: string; undo(): void } | null) => {
@@ -115,7 +116,8 @@ export function createWatchlistStore(
         if (next === cur()) return;
         offer(undo);
         setState(reconcile(next));
-        setNotSaved(!saveWatchlists(next, storage));
+        const outcome = saveWatchlists(next, storage);
+        setNotSaved(outcome !== 'saved' && outcome);
         window.dispatchEvent(new Event('merix-watchlist'));
     };
     const indexOf = (id: string) => cur().lists.findIndex((l) => l.id === id);

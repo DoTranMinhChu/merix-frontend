@@ -122,6 +122,9 @@ function parse(symbol: string, raw: string | null): Source {
     } catch {
         return corrupt;
     }
+    // Bản ứng dụng mới hơn đã lưu: chưa đọc được, và không được ghi đè.
+    if (isRecord(value) && Number(value['version']) > DOC_VERSION)
+        return { drawings: [], backup: null, unread: true };
     if (
         !isRecord(value) ||
         value['version'] !== DOC_VERSION ||
@@ -191,6 +194,7 @@ export function createDrawingDocs(deps: {
         if (raw === entry.raw) return null;
         if (entry.unread) {
             const stored = parse(entry.symbol, raw);
+            if (stored.unread) return null;
             // shortcut: bản đã lưu theo basis khác bộ nhớ thì không gộp được nếu không tính lại,
             // nên bản đã lưu thắng, với thông báo không đổ cho tab khác (có thể là bản có sẵn từ
             // đầu); nâng cấp nếu gặp ca này thật.
