@@ -1,16 +1,6 @@
 import { NA, isNA, normalize } from '../runtime/values.js';
 import { at, type Context, type Value } from './context.js';
 
-/**
- * The averages everything else is built from.
- *
- * Extracted because Bollinger needs the simple average, the directional index
- * needs Wilder's, and MACD needs the exponential one. Three copies of a
- * seeding rule is three chances for two indicators to disagree about where a
- * series starts.
- */
-
-/** A simple average: absent until the window is full, absent where a bar is. */
 export function simple(
     context: Context,
     source: Value | null,
@@ -38,15 +28,8 @@ export function simple(
 }
 
 /**
- * A recursive average, seeded with the simple one.
- *
- * `weight` is what separates the family: `2 / (n + 1)` is an exponential
- * average, `1 / n` is Wilder's. Seeding from the first full simple window
- * rather than from the first bar is what keeps two brokers comparing the same
- * indicator over different history from seeing different numbers.
- *
- * A gap produces a gap and the smoothing resumes from the last value it had —
- * restarting would re-seed the whole average from one missing bar.
+ * `weight` là `2 / (n + 1)` với trung bình mũ, `1 / n` với Wilder. Khởi đầu bằng trung bình cộng
+ * của cửa sổ đầy đầu tiên. Gặp khoảng trống thì trả khoảng trống rồi đi tiếp từ giá trị trước.
  */
 export function smoothed(
     context: Context,
@@ -86,7 +69,6 @@ export function exponential(
     return smoothed(context, source, length, length === null ? 0 : 2 / (length + 1));
 }
 
-/** Wilder's smoothing: the same recursion with `1 / n`. */
 export function wilder(
     context: Context,
     source: Value | null,

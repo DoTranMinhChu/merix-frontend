@@ -3,17 +3,8 @@ import { asLength, asScalar, type Context, type Implementation } from './context
 import { averageTrueRange } from './indicators.js';
 
 /**
- * Trailing stops: lines that follow the trend and flip side when price
- * crosses them. Each bar's value depends on the previous bar's, which the
- * language cannot say (a name is assigned once), so they are builtins.
- */
-
-/**
- * SuperTrend (Olivier Seban): a band `factor` ATRs either side of the bar's
- * midpoint, ratcheting toward price and flipping when a close crosses it.
- * `direction` is 1 in an uptrend (the line under price), -1 in a downtrend.
- * As Pine's `ta.supertrend`: it starts down, and a band holds while the
- * previous close is on or inside it.
+ * SuperTrend (Olivier Seban), như `ta.supertrend` của Pine: bắt đầu ở chiều giảm, và dải giữ nguyên
+ * khi giá đóng cửa trước còn nằm trên hoặc trong nó. `direction` là 1 khi tăng, -1 khi giảm.
  */
 function superTrend(
     context: Context,
@@ -39,7 +30,7 @@ function superTrend(
         const previousClose = i === 0 ? NA : (close[i - 1] ?? NA);
         let nextLower = mid - factor * range;
         let nextUpper = mid + factor * range;
-        // The band only tightens while the trend holds; a close through it lets go.
+        // Dải chỉ siết lại khi xu hướng còn giữ; giá đóng cửa vượt qua thì thả ra.
         if (!isNA(lower) && !isNA(previousClose) && previousClose >= lower) {
             nextLower = Math.max(nextLower, lower);
         }
@@ -61,12 +52,7 @@ function superTrend(
     return { line, direction };
 }
 
-/**
- * Wilder's parabolic stop and reverse. Starts long; the acceleration factor
- * steps by `increment` at each new extreme up to `maximum`, and a bar that
- * pierces the stop reverses it to the extreme of the trend just ended. The
- * stop never enters the last two bars' range.
- */
+/** Parabolic SAR của Wilder, bắt đầu ở chiều tăng. Điểm dừng không đi vào biên độ của hai nến trước. */
 function parabolic(
     context: Context,
     start: number,
@@ -95,7 +81,7 @@ function parabolic(
             next = Math.min(next, low[i - 1] ?? next, low[before] ?? next);
             if (barLow < next) {
                 long = false;
-                // Never inside the bar that reversed it, should it have made a new high too.
+                // Nến làm đảo chiều có thể lập cả đỉnh mới: điểm dừng không nằm trong nến ấy.
                 next = Math.max(extreme, barHigh);
                 extreme = barLow;
                 acceleration = start;

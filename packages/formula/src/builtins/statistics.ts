@@ -9,15 +9,7 @@ import {
 } from './context.js';
 import { simple, wilder } from './smoothing.js';
 
-/**
- * Population standard deviation over a rolling window.
- *
- * Population, not sample: the window *is* the whole set being described — the
- * last twenty bars, not a sample drawn from a larger population of bars — and
- * it is what AmiBroker's `StDev` and every Bollinger implementation use.
- * Dividing by `n - 1` here would put the bands in a slightly different place
- * than every chart a broker has compared against.
- */
+/** Độ lệch chuẩn tổng thể (chia cho `n`, không phải `n - 1`). */
 export function deviation(
     context: Context,
     source: Value | null,
@@ -53,7 +45,7 @@ export function deviation(
     return out;
 }
 
-/** Bars back to the window's extreme. Zero means this bar holds it. */
+/** Số nến lùi về tới cực trị của cửa sổ; 0 là chính nến này. */
 function barsToExtreme(
     context: Context,
     source: Value | null,
@@ -76,8 +68,7 @@ function barsToExtreme(
                 complete = false;
                 break;
             }
-            // Ties resolve to the most recent bar, which is what "bars since the
-            // high" means to a reader looking at the right-hand edge.
+            // Bằng nhau thì lấy nến gần nhất.
             if (isNA(best) || (wantHighest ? value > best : value < best)) {
                 best = value;
                 bestBack = back;
@@ -91,9 +82,8 @@ function barsToExtreme(
 }
 
 /**
- * Lambert's commodity channel index: how far the source is from its average,
- * in units of 0.015 mean absolute deviations. The deviation is from the
- * window's own mean, which is why it cannot be written as an `sma` of `abs`.
+ * CCI của Lambert. Độ lệch tính từ trung bình của chính cửa sổ, nên không viết được bằng `sma` của
+ * `abs`.
  */
 function channelIndex(context: Context, source: Value | null, length: number | null): Float64Array {
     const out = context.allocate();
@@ -108,18 +98,13 @@ function channelIndex(context: Context, source: Value | null, length: number | n
         for (let back = 0; back < length; back += 1)
             total += Math.abs(at(source, i - back) - average);
         const deviation = total / length;
-        // A flat window is at its own average: zero, not a division by nothing.
         out[i] = deviation === 0 ? 0 : normalize((at(source, i) - average) / (0.015 * deviation));
     }
 
     return out;
 }
 
-/**
- * A running total, maximum or minimum that starts again on every bar where
- * `condition` holds: a session's volume-weighted price, a day's high so far.
- * Before the condition first holds there is nothing to start from.
- */
+/** Tính lại từ đầu ở mỗi nến mà `condition` đúng; trước lần đúng đầu tiên là khoảng trống. */
 function since(
     context: Context,
     condition: Value | null,
@@ -169,9 +154,7 @@ export const STATISTICS_BUILTINS: Readonly<Record<string, Implementation>> = {
         for (let i = 0; i < context.length; i += 1) {
             context.step(1);
             const value = at(args[0] ?? null, i);
-            // A gap is a gap at that bar, but the running total keeps what it had:
-            // restarting from zero would turn one missing bar into a cliff. Skipping
-            // is also what leaves the leading bars absent until a value arrives.
+            // Bỏ qua khoảng trống, tổng giữ nguyên.
             if (isNA(value)) continue;
             total += value;
             out[i] = normalize(total);
@@ -183,7 +166,7 @@ export const STATISTICS_BUILTINS: Readonly<Record<string, Implementation>> = {
     valueWhen: (context, args) => {
         const occurrence = asLength(args[2] ?? null, 1) ?? 1;
         const out = context.allocate();
-        /** Bars where the condition held, most recent last. */
+        /** Nến gần nhất đứng cuối. */
         const hits: number[] = [];
 
         for (let i = 0; i < context.length; i += 1) {
@@ -207,7 +190,6 @@ export const STATISTICS_BUILTINS: Readonly<Record<string, Implementation>> = {
             context.step(1);
             const condition = at(args[0] ?? null, i);
             if (!isNA(condition) && condition !== 0) last = i;
-            // Absent until it has happened at all: zero would claim it just did.
             if (last >= 0) out[i] = i - last;
         }
 

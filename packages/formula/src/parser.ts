@@ -16,13 +16,7 @@ import {
 } from './diagnostics.js';
 import { tokenize, TokenKind, type Token } from './lexer.js';
 
-/**
- * Binding power, loosest first.
- *
- * `or` below `and` below comparison below arithmetic is the order every
- * language a broker has met uses; departing from it would make correct-looking
- * formulas quietly mean something else.
- */
+/** Số nhỏ gắn lỏng hơn. */
 const PRECEDENCE: Record<string, number> = {
     or: 1,
     and: 2,
@@ -39,29 +33,19 @@ const PRECEDENCE: Record<string, number> = {
     '%': 5,
 };
 
-/** `not a > b` is `not (a > b)`, and `not a and b` is `(not a) and b`, as in Pine and Python. */
+/** `not a > b` là `not (a > b)`, còn `not a and b` là `(not a) and b`. */
 const NOT_OPERAND = PRECEDENCE['==']!;
 
-/**
- * How deep an expression may nest.
- *
- * The parser is recursive descent, so source nesting becomes call stack. A
- * formula nested past this is either generated or hostile; either way it must
- * produce a diagnostic rather than take the worker down with a stack overflow,
- * and the limit is far above anything a person writes by hand.
- */
+/** Bộ phân tích đệ quy theo độ lồng của mã nguồn: trần này tránh tràn ngăn xếp. */
 const MAX_DEPTH = 128;
 
 /**
- * Cây biểu thức được cao tới đâu.
- *
- * `a + a + a …` không lồng gì trong mã nguồn nên `MAX_DEPTH` không thấy, nhưng
- * cây của nó lệch hẳn về bên trái: mỗi số hạng thêm một tầng, và mọi bước sau
- * đều đệ quy theo cây. 64 kB dấu cộng đủ làm tràn ngăn xếp của bước kiểm kiểu.
+ * Trần chiều cao cây: `a + a + a …` không lồng nên `MAX_DEPTH` không thấy, nhưng cây của nó thêm
+ * một tầng mỗi số hạng, và mọi bước sau đều đệ quy theo cây.
  */
 const MAX_HEIGHT = 256;
 
-/** A statement ends here, and recovery stops here. */
+/** Phục hồi sau lỗi cũng dừng ở đây. */
 function isStatementEnd(token: Token): boolean {
     return (
         token.kind === TokenKind.Newline ||
@@ -70,13 +54,7 @@ function isStatementEnd(token: Token): boolean {
     );
 }
 
-/**
- * Name a token for a diagnostic.
- *
- * A string's contents are never echoed: a message travels further than the
- * source it came from, and for a protected indicator it travels to someone
- * who is not allowed to read the program at all.
- */
+/** Không nhắc lại nội dung chuỗi: thông báo có thể tới người không được đọc công thức. */
 function describe(token: Token): string {
     switch (token.kind) {
         case TokenKind.EndOfFile:
@@ -92,7 +70,6 @@ function describe(token: Token): string {
     }
 }
 
-/** The forms that produce the formula's output. Never a helper's. */
 const EMIT_CALLS = new Set(['plot', 'hline', 'fill', 'plotShape']);
 
 function calleeName(expression: Expression): string {
@@ -112,15 +89,9 @@ class Parser {
     readonly #diagnosticLimit: number;
     #index = 0;
     #depth = 0;
-    /** Chiều cao của các nút đã ghép; nút lá không có mặt ở đây. */
+    /** Nút lá không có mặt ở đây. */
     readonly #heights = new Map<Expression, number>();
-    /**
-     * Set when a statement has gone wrong beyond useful reporting.
-     *
-     * One mistake usually produces one real diagnostic and a train of
-     * consequences. Suppressing the train until the next statement is what makes
-     * the editor's error list readable instead of a wall.
-     */
+    /** Bật sau một lỗi nặng: không báo thêm cho tới câu lệnh sau. */
     #panic = false;
 
     constructor(source: string) {
@@ -143,8 +114,7 @@ class Parser {
             if (statement !== null) statements.push(statement);
             this.#endStatement();
 
-            // A statement that consumed nothing would spin forever; this cannot
-            // happen by design, and costs one comparison to make true by force.
+            // Một câu lệnh không đọc token nào sẽ lặp mãi.
             if (this.#index === before) this.#index += 1;
             this.#skipNewlines();
         }
@@ -154,8 +124,6 @@ class Parser {
             diagnostics: [...this.#diagnostics].sort(compareDiagnostics),
         };
     }
-
-    // ------------------------------------------------------------- tokens
 
     #peek(offset = 0): Token {
         const at = Math.max(0, Math.min(this.#index + offset, this.#tokens.length - 1));
@@ -188,14 +156,13 @@ class Parser {
         this.#diagnostics.push(diagnostic(code, this.#source, token.start, token.end, name));
     }
 
-    /** Consume an expected token, or report what was found instead. */
     #expect(kind: TokenKind, value: string | undefined, name: string): boolean {
         if (this.#eat(kind, value)) return true;
         this.#report(DIAGNOSTIC_CODES.expectedToken, this.#peek(), name);
         return false;
     }
 
-    /** Finish a statement: consume its terminator, discarding any debris first. */
+    /** Bỏ phần thừa rồi đọc dấu kết thúc câu lệnh. */
     #endStatement(): void {
         if (!isStatementEnd(this.#peek())) {
             this.#report(DIAGNOSTIC_CODES.unexpectedToken, this.#peek(), describe(this.#peek()));
@@ -203,8 +170,6 @@ class Parser {
         }
         this.#eat(TokenKind.Newline);
     }
-
-    // --------------------------------------------------------- statements
 
     #statement(): Statement | null {
         const token = this.#peek();
@@ -228,8 +193,7 @@ class Parser {
             }
         }
 
-        // `name = value`, distinguished from an expression by one token of
-        // lookahead. `==` lexes whole, so there is no ambiguity to resolve.
+        // `==` là một token riêng nên không lẫn với `=`.
         if (
             token.kind === TokenKind.Identifier &&
             this.#peek(1).kind === TokenKind.Operator &&
@@ -284,8 +248,7 @@ class Parser {
             this.#report(DIAGNOSTIC_CODES.expectedToken, this.#peek(), 'a name');
         }
 
-        // An unpinned import is not reproducible, and reproducibility is the whole
-        // basis of a cached, audited result. Reported, but the node is still built.
+        // Thiếu phiên bản thì báo lỗi nhưng vẫn dựng nút.
         let version: string | null = null;
         if (this.#at(TokenKind.Version)) {
             version = String(this.#advance().value);
@@ -321,12 +284,6 @@ class Parser {
         return { kind: 'input', name, value, start, end: value.end };
     }
 
-    /**
-     * `fn name(a, b) = expr` or `fn name(a, b) { ... }`.
-     *
-     * The body is a statement list either way: the expression form is the
-     * one-element list, so nothing downstream has two shapes to handle.
-     */
     #functionStatement(): Statement {
         const start = this.#advance().start;
 
@@ -367,14 +324,7 @@ class Parser {
         return { kind: 'function', name, parameters, body, start, end: this.#peek(-1).end };
     }
 
-    /**
-     * A function's block: assignments and a final expression, nothing else.
-     *
-     * An `input` inside a helper would be a control whose existence depended on
-     * whether anything called it, and a `plot` would make the number of plots
-     * depend on how many times it did. Both are refused here rather than in the
-     * checker, because neither is a shape this language has a meaning for.
-     */
+    /** Chỉ gồm phép gán, `if` và biểu thức cuối. */
     #functionBody(): Statement[] {
         const statements: Statement[] = [];
         if (!this.#expect(TokenKind.Punctuation, '{', '"{"')) return statements;
@@ -450,8 +400,6 @@ class Parser {
         return statements;
     }
 
-    // -------------------------------------------------------- expressions
-
     #expression(): Expression {
         return this.#binary(1);
     }
@@ -472,8 +420,8 @@ class Parser {
             if (precedence < minimum) break;
 
             this.#advance();
-            // Left-associative: the right operand binds only tighter operators, so a
-            // chain loops here instead of recursing once per term.
+            // Kết hợp trái: vế phải chỉ nhận toán tử chặt hơn, nên một chuỗi dài lặp ở đây thay vì
+            // đệ quy.
             const right = this.#binary(precedence + 1);
             left = this.#node(
                 {
@@ -626,8 +574,8 @@ class Parser {
         }
 
         this.#report(DIAGNOSTIC_CODES.unexpectedToken, token, describe(token));
-        // Guarantee progress past the offending token, but never past a terminator:
-        // consuming the newline would merge the next statement into this mistake.
+        // Phải đi qua token lỗi, nhưng không qua dấu kết thúc: nuốt xuống dòng sẽ gộp câu lệnh sau
+        // vào lỗi này.
         if (!isStatementEnd(token)) this.#advance();
         return { kind: 'error', start: token.start, end: token.end };
     }
@@ -637,14 +585,14 @@ class Parser {
         this.#panic = true;
     }
 
-    /** Đã ở tầng sâu nhất cho phép; nếu vậy thì báo lỗi luôn. */
+    /** Báo lỗi luôn khi trả `true`. */
     #tooDeep(): boolean {
         if (this.#depth < MAX_DEPTH) return false;
         this.#refuseDepth();
         return true;
     }
 
-    /** Đặt một nút lên các con của nó, hay một nút lỗi nếu cây đã cao quá. */
+    /** Trả nút lỗi nếu cây đã cao quá `MAX_HEIGHT`. */
     #node(node: Expression, children: readonly Expression[]): Expression {
         let height = 1;
         for (const child of children) {
@@ -658,7 +606,6 @@ class Parser {
         return node;
     }
 
-    /** Descend one level of nesting, refusing to go deeper than the stack allows. */
     #nested(parse: () => Expression): Expression {
         if (this.#tooDeep()) {
             const token = this.#peek();
@@ -681,8 +628,6 @@ class Parser {
         while (!this.#at(TokenKind.Punctuation, ')') && !this.#at(TokenKind.EndOfFile)) {
             const start = this.#peek().start;
 
-            // A named argument: `color = "#fff"`. Two tokens of lookahead keep it
-            // apart from an expression that merely starts with a name.
             let name: string | null = null;
             if (
                 this.#at(TokenKind.Identifier) &&
@@ -729,12 +674,7 @@ class Parser {
     }
 }
 
-/**
- * Source to a program.
- *
- * Never throws: a parse failure is data, because this runs on every keystroke
- * in the editor and inside a worker that must survive whatever is sent to it.
- */
+/** Không ném lỗi. */
 export function parse(source: string): Program {
     return new Parser(source).parse();
 }

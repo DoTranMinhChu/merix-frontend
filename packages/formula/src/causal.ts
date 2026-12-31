@@ -7,14 +7,12 @@ interface Program {
 }
 
 /**
- * Các hàm dựng sẵn mà giá trị ở một nến còn tuỳ vào nến sau nó.
- *
- * `isLastBarOfSession` nhìn sang nến kế tiếp, và coi nến mới nhất là nến cuối phiên. Test
- * tiền tố chạy mọi hàm trong `REFERENCE`, nên hàm mới nhìn về sau sẽ làm nó đỏ.
+ * Các hàm mà giá trị ở một nến còn tuỳ vào nến sau nó. `isLastBarOfSession` coi nến mới nhất là nến
+ * cuối phiên.
  */
 const READS_AHEAD: ReadonlySet<string> = new Set(['lastValue', 'isLastBarOfSession']);
 
-/** Hàm cộng dồn từ nến đầu tiên được gửi: đổi nến đầu là đổi mọi giá trị. */
+/** Đổi nến đầu tiên là đổi mọi giá trị. */
 const RUNNING_TOTAL: ReadonlySet<string> = new Set(['cum']);
 
 function callsAny(instructions: readonly Instruction[], names: ReadonlySet<string>): boolean {
@@ -25,7 +23,7 @@ function callsAny(instructions: readonly Instruction[], names: ReadonlySet<strin
     );
 }
 
-/** Công thức, hay một công thức nó gọi, có gọi hàm nào trong `names` không. */
+/** Tính cả các công thức mà nó gọi. */
 function reaches(program: Program, names: ReadonlySet<string>): boolean {
     // `Set` duyệt cả phần tử thêm vào giữa chừng, và mỗi chương trình chỉ một lần dù import vòng.
     const pending = new Set([program]);
@@ -37,22 +35,17 @@ function reaches(program: Program, names: ReadonlySet<string>): boolean {
 }
 
 /**
- * Kết quả trên n nến đầu có bằng n phần tử đầu của kết quả trên cả dãy không.
+ * Kết quả trên n nến đầu có bằng n phần tử đầu của kết quả trên cả dãy không. Nhánh không chạy và
+ * import không ai gọi vẫn tính, nên có thể `false` thừa.
  *
- * Đúng thì phát lại chỉ cần cắt kết quả có sẵn, khỏi chạy lại ở từng nến. Nhánh không bao
- * giờ chạy và import không ai gọi vẫn tính: thà nói `false` thừa còn hơn để lộ nến sau.
- *
- * `interval()` chỉ giữ được điều đó khi nơi chạy gửi `intervalMinutes`: thiếu thì nó đo từ hai nến
- * đầu, nên trên đúng một nến là khoảng trống.
+ * `interval()` chỉ giữ được điều đó khi nơi chạy gửi `intervalMinutes`: thiếu thì trên đúng một nến
+ * nó là khoảng trống.
  */
 export function isCausal(program: Program): boolean {
     return !reaches(program, READS_AHEAD);
 }
 
-/**
- * Có dùng tổng cộng dồn không. Số của nó tuỳ nơi tính bắt đầu từ nến nào, nên so nó với một mức cố
- * định thì mỗi nơi, và mỗi ngày, cho một câu trả lời khác.
- */
+/** Có dùng tổng cộng dồn không: số của nó tuỳ nơi tính bắt đầu từ nến nào. */
 export function hasRunningTotal(program: Program): boolean {
     return reaches(program, RUNNING_TOTAL);
 }

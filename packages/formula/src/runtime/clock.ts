@@ -1,26 +1,15 @@
-/**
- * The exchange clock the time group reads.
- *
- * Its own module because the builtin context carries a clock and the time
- * builtins need the context: one file holding both is a cycle, and the
- * boundary test is right to refuse it.
- */
-
-/** Exchange local midnight is the zone offset away from UTC midnight. */
 export interface Clock {
-    /** Civil fields in the zone, for a bar's epoch milliseconds. */
     fieldsAt(timeMs: number): CivilTime;
-    /** The exchange-local calendar day, as a number that sorts. */
+    /** Ngày theo giờ của sàn, tính từ 1970. */
     dayAt(timeMs: number): number;
 }
 
 export interface CivilTime {
     readonly year: number;
-    /** 1–12. Not 0–11: a formula comparing `month() == 1` for January is the
-     *  only reading anyone expects. */
+    /** 1–12. */
     readonly month: number;
     readonly day: number;
-    /** ISO 8601: 1 is Monday, 7 is Sunday, so `dayOfWeek() <= 5` is the week. */
+    /** ISO 8601: 1 là thứ Hai, 7 là chủ nhật. */
     readonly dayOfWeek: number;
     readonly hour: number;
     readonly minute: number;
@@ -29,12 +18,8 @@ export interface CivilTime {
 const ONE_DAY_MS = 86_400_000;
 
 /**
- * A clock for one timezone.
- *
- * `Intl` is asked for an offset once per calendar day and the answer is cached,
- * rather than formatting every bar: a zone's offset changes at most twice a
- * year, and formatting 100,000 bars one at a time is the kind of cost that
- * only shows up on the longest history anybody loads.
+ * Độ lệch múi giờ được nhớ theo ngày UTC, vì `Intl` chậm: múi giờ có đổi giờ mùa thì có thể sai
+ * trong đúng ngày đổi giờ.
  */
 export function createClock(timeZone: string): Clock {
     const format = new Intl.DateTimeFormat('en-US', {
@@ -59,12 +44,11 @@ export function createClock(timeZone: string): Clock {
             format.formatToParts(new Date(timeMs)).map((part) => [part.type, part.value]),
         );
         const read = (name: Intl.DateTimeFormatPartTypes): number => Number(parts.get(name) ?? '0');
-        // `formatToParts` renders midnight as 24 in some engines' hour12: false.
+        // Có engine viết nửa đêm là 24 dù `hour12: false`.
         const hour = read('hour') % 24;
         const asUtc = Date.UTC(read('year'), read('month') - 1, read('day'), hour, read('minute'));
 
-        // The offset is whatever shifting the clock reading back onto UTC costs.
-        // Seconds are dropped on both sides, so they cancel.
+        // Bỏ phần giây ở cả hai vế.
         const offset = asUtc - (timeMs - (timeMs % 60_000));
         offsets.set(bucket, offset);
         return offset;

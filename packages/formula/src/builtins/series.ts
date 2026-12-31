@@ -9,13 +9,7 @@ import {
     type Value,
 } from './context.js';
 
-/**
- * Read a bar back in time.
- *
- * A negative offset is refused here as well as in the checker. The checker can
- * only see offsets it can fold; this sees every one, and it is the last place
- * a formula could reach a bar that has not happened yet.
- */
+/** Offset âm bị chặn ở đây lần nữa: bộ kiểm tra chỉ thấy offset nó tính được trước. */
 export function reference(
     context: Context,
     source: Value | null,
@@ -36,12 +30,7 @@ export function reference(
     return out;
 }
 
-/**
- * A rolling total, absent until its window is full and wherever a bar is missing.
- *
- * Cộng lại cả cửa sổ ở mỗi nến, từ nến cũ nhất: tổng chạy (thêm nến mới, bớt nến cũ) nhanh
- * hơn nhưng làm tròn khác, nên số trên biểu đồ sẽ đổi. Tính đủ công, như `sma`.
- */
+/** Cộng lại cả cửa sổ ở mỗi nến, từ nến cũ nhất: tổng chạy nhanh hơn nhưng làm tròn khác. */
 function total(context: Context, source: Value | null, length: number | null): Float64Array {
     const out = context.allocate();
     if (length === null) return out;
@@ -49,7 +38,6 @@ function total(context: Context, source: Value | null, length: number | null): F
     for (let i = length - 1; i < context.length; i += 1) {
         context.step(length);
         let sum = 0;
-        // A gap turns the sum into one, which is the honest answer for the window.
         for (let index = i - length + 1; index <= i; index += 1) sum += at(source, index);
         out[i] = normalize(sum);
     }
@@ -58,10 +46,10 @@ function total(context: Context, source: Value | null, length: number | null): F
 }
 
 /**
- * The highest or lowest of a rolling window; `pick` is `Math.max` or `Math.min`.
+ * `pick` là `Math.max` hoặc `Math.min`.
  *
- * Chỉ giữ những nến còn có thể thắng: nến mới loại mọi nến trước nó mà nó thắng, nên đứng
- * đầu luôn là đáp án, và mỗi nến vào ra đúng một lần dù cửa sổ dài bao nhiêu.
+ * Hàng đợi đơn điệu: nến mới loại mọi nến trước nó mà nó thắng, nên đứng đầu luôn là đáp án, và mỗi
+ * nến vào ra đúng một lần.
  */
 function extreme(
     context: Context,
@@ -88,7 +76,6 @@ function extreme(
         }
         kept.push(i);
         while (kept[head]! <= i - length) head += 1;
-        // A window with a gap in it has no honest answer, so it has none.
         if (i - lastGap >= length) out[i] = at(source, kept[head]!);
     }
 
@@ -154,8 +141,6 @@ export const SERIES_BUILTINS: Readonly<Record<string, Implementation>> = {
             context.step(1);
             const rose = up[i] ?? NA;
             const fell = down[i] ?? NA;
-            // Absent where either direction could not be judged, so a crossing that
-            // cannot be determined is not reported as one that did not happen.
             if (isNA(rose) || isNA(fell)) continue;
             out[i] = fromBoolean(rose !== 0 || fell !== 0);
         }
@@ -173,13 +158,7 @@ export const SERIES_BUILTINS: Readonly<Record<string, Implementation>> = {
         return out;
     },
 
-    /**
-     * A colour per bar.
-     *
-     * Its own form rather than `iif`, because `iif` is numeric: the IR carries
-     * numbers and nothing else. A bar the condition could not decide about
-     * gets no colour, which keeps the plot's own and does not flash.
-     */
+    /** Nến mà điều kiện là khoảng trống thì không có màu riêng. */
     colorWhen: (context, args, texts) => {
         const whenTrue = texts?.[1] ?? null;
         const whenFalse = texts?.[2] ?? null;
@@ -198,15 +177,8 @@ export const SERIES_BUILTINS: Readonly<Record<string, Implementation>> = {
     },
 
     /**
-     * A series from another instrument, aligned by timestamp.
-     *
-     * By timestamp and never by index: the other instrument has its own
-     * calendar, and aligning by position puts the wrong day's index beside
-     * today's price — a relative-strength line that is quietly wrong.
-     *
-     * A missing foreign bar is absent, never the previous value carried
-     * forward. Carrying forward invents data, and an indicator built on
-     * invented data reports a move that did not happen.
+     * Khớp theo mốc giờ, không theo số thứ tự nến. Thiếu nến thì là khoảng trống, không lấy lại giá
+     * trị trước.
      */
     foreign: (context, _args, texts) => {
         const out = context.allocate();
@@ -214,16 +186,13 @@ export const SERIES_BUILTINS: Readonly<Record<string, Implementation>> = {
         const symbol = texts?.[0] ?? null;
         const field = texts?.[1] ?? 'close';
         const series = symbol === null ? undefined : context.foreign[symbol];
-        // An instrument the host did not supply reads as absent — which is also
-        // what one this caller may not read looks like.
         if (series === undefined) return out;
 
         const times = series['time'];
         const values = series[field];
         if (times === undefined || values === undefined) return out;
 
-        // One pass over each, because both are sorted: the alternative is a
-        // lookup per bar over a series that can be five years long.
+        // Hai dãy đều tăng dần nên chỉ cần duyệt mỗi dãy một lần.
         const ownTimes = context.bars.time;
         let other = 0;
 
@@ -264,7 +233,6 @@ export const SERIES_BUILTINS: Readonly<Record<string, Implementation>> = {
     },
 };
 
-/** Exported for the indicators, which all start from a plain copy. */
 export function copy(context: Context, source: Value | null): Float64Array {
     return map1(context, source, (value) => value);
 }
