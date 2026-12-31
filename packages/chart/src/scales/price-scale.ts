@@ -224,11 +224,16 @@ export class PriceScale {
         if (this.#locked) return;
         this.#autoScale = false;
 
+        const plotHeight = this.#plotHeight();
+        if (this.effectiveMode() === 'logarithmic' && plotHeight > 0) {
+            this.#scaleLogBy(factor, anchorY);
+            return;
+        }
+
         // Chặn dưới, để phóng nhiều lần không đưa khoảng về 0.
         const centre = (this.#min + this.#max) / 2;
         const minSpan = Math.max(Math.abs(centre) * MIN_SPAN_RATIO, MIN_SPAN_FLOOR);
         const newSpan = Math.max(minSpan, (this.#max - this.#min) * factor);
-        const plotHeight = this.#plotHeight();
 
         if (plotHeight <= 0) {
             this.#setRange(centre - newSpan / 2, centre + newSpan / 2);
@@ -236,9 +241,21 @@ export class PriceScale {
         }
 
         const anchorPrice = this.yToPrice(anchorY);
-        const anchorRatio = (anchorY - this.#plotTop()) / plotHeight;
+        const anchorRatio = (this.#flip(anchorY) - this.#plotTop()) / plotHeight;
         const nextMax = anchorPrice + anchorRatio * newSpan;
         this.#setRange(nextMax - newSpan, nextMax);
+    }
+
+    /** Co giãn trên log của giá: co giãn trên giá thì cận dưới xuống âm và thang mất log. */
+    #scaleLogBy(factor: number, anchorY: number): void {
+        const span = Math.log(this.#max) - Math.log(this.#min);
+        const newSpan = Math.max(MIN_SPAN_RATIO, span * factor);
+        const anchorRatio = (this.#flip(anchorY) - this.#plotTop()) / this.#plotHeight();
+        const nextMax = Math.log(this.yToPrice(anchorY)) + anchorRatio * newSpan;
+        const min = Math.exp(nextMax - newSpan);
+        const max = Math.exp(nextMax);
+        // Ngoài tầm số thực: giữ khoảng cũ.
+        if (min > 0 && Number.isFinite(max)) this.#setRange(min, max);
     }
 
     /** Px, dương là xuống. Tắt tự co. Tính qua `yToPrice` nên đúng cả với thang log và trục đảo. */

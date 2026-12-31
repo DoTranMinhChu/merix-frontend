@@ -368,6 +368,18 @@ describe('createDrawingDocs', () => {
         expect(stored().drawings).toEqual([line('d-1', 90), line('d-2')]);
     });
 
+    it('a bfcache restore never writes over a document that a newer version saved meanwhile', () => {
+        setup({ [KEY]: doc('T1', [line('d-1')]) });
+        const a = sink();
+        docs.attach('FPT', 'T1', a);
+        const newer = JSON.stringify({ version: 2, future: 1 });
+        storage.setItem(KEY, newer);
+        window.dispatchEvent(Object.assign(new Event('pageshow'), { persisted: true }));
+        docs.publish('FPT', [line('d-1', 90)], a);
+        expect(storage.getItem(KEY)).toBe(newer);
+        expect(notify).toHaveBeenCalledWith('drawing.notSaved');
+    });
+
     it('drawings too large to save survive a bfcache restore and a retried rebase', async () => {
         setup({ [KEY]: doc('T1', [line('d-1')]) });
         const a = sink();

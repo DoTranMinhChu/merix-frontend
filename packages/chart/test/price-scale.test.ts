@@ -164,6 +164,26 @@ describe('PriceScale', () => {
             }
         });
 
+        it('keeps the anchor price fixed on an inverted axis', () => {
+            scale.setInverted(true);
+            const before = scale.yToPrice(150);
+            scale.scaleBy(0.8, 150);
+            expect(scale.yToPrice(150)).toBeCloseTo(before, 6);
+        });
+
+        it('stays logarithmic and keeps the anchor price fixed, however far it zooms', () => {
+            scale.setMode('logarithmic');
+            scale.setManualRange(10, 100);
+            const before = scale.yToPrice(150);
+            scale.scaleBy(3, 150);
+            expect(scale.yToPrice(150)).toBeCloseTo(before, 6);
+            for (const factor of [1.5, 0.5]) {
+                for (let i = 0; i < 400; i += 1) scale.scaleBy(factor, 300);
+                expect(scale.effectiveMode()).toBe('logarithmic');
+                expect(Number.isFinite(scale.visibleRange().max)).toBe(true);
+            }
+        });
+
         it('a factor above 1 widens the price span', () => {
             scale.scaleBy(2, 300);
             const range = scale.visibleRange();

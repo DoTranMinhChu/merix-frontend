@@ -367,7 +367,7 @@ export function createDrawingDocs(deps: {
             }
             const source = readStored(entry.symbol);
             // Khoá không đọc được: giữ bản đang hiện thay vì áp danh sách rỗng.
-            if (source.unread) continue;
+            if (source.raw === undefined) continue;
             reread(entry, source);
         }
     }
