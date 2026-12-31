@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
-// Nối chỉ báo của người dùng vào terminal: host nạp chậm, thẻ soạn và kết quả, liên kết `#add`,
-// `#fork`. Ô, host và trình soạn đều là bản giả; phần thật của chúng có test riêng.
+// Ô, host và trình soạn đều là bản giả.
 import { onCleanup } from 'solid-js';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';

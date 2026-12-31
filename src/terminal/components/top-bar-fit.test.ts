@@ -1,4 +1,3 @@
-// Chép nguyên từ broker_intelligence `frontend/test/top-bar-overflow.test.ts` ở commit `750b1eb`.
 import { describe, expect, it } from 'vitest';
 import { fitItems, planBar } from './top-bar-fit';
 
@@ -13,8 +12,7 @@ describe('fitItems', () => {
     });
 
     it('keeps the order: the first item that does not fit ends the bar', () => {
-        // A later, smaller item never jumps the queue: the More menu lists what
-        // is missing in the bar's own order, so the bar must be a prefix of it.
+        // Nút nhỏ đứng sau không được chen lên: phần còn trên thanh luôn là đoạn đầu của danh sách.
         expect(fitItems([40, 100, 200, 10], 150)).toBe(2);
     });
 
@@ -35,7 +33,7 @@ describe('planBar', () => {
     });
 
     it('folds the strip into its button before it folds a control', () => {
-        // 440 for the controls, 100 to spare: not enough for the strip's 200.
+        // Các nút chiếm 440, còn 100: không đủ cho dải rộng 200.
         expect(planBar({ widths, pinned: 3, available: 540, stripExtra: 200 })).toEqual({
             shown: 7,
             strip: false,
@@ -57,7 +55,7 @@ describe('planBar', () => {
     });
 
     it('shows everything before it has been laid out', () => {
-        // happy-dom, a hidden tab: nothing measured yet is no reason to hide.
+        // happy-dom hay tab ẩn: chưa đo được gì thì không phải lý do để ẩn.
         expect(planBar({ widths: [0, 0, 0], pinned: 1, available: 0, stripExtra: 0 })).toEqual({
             shown: 3,
             strip: true,

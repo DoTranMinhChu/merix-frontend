@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// Chép ca từ broker_intelligence `frontend/test/measure-readout.test.ts` (`750b1eb`); đổi: MERIX viết
-// giá với hai chữ số thập phân cho mọi mã (như chú giải), nên không truyền mã.
 import { createSignal } from 'solid-js';
 import { describe, expect, it } from 'vitest';
 import { cleanup, render } from '@solidjs/testing-library';

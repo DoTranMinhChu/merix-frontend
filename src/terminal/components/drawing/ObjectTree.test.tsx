@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// Ca lấy từ broker_intelligence `test/object-tree.test.tsx` và `test/drawing-groups.test.tsx`
-// (`750b1eb`), viết lại cho component MERIX với engine giả.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
 import { Show, createSignal } from 'solid-js';

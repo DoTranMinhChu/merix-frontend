@@ -1,6 +1,5 @@
 // @vitest-environment happy-dom
-// Lối vào của lọc mã, kiểm thử và cảnh báo. Ô, host, trình soạn và hai bảng đều là bản giả; nút của
-// trình soạn thật có ca riêng ở `editor/EditorPanel.test.tsx`.
+// Ô, host, trình soạn và hai bảng đều là bản giả.
 import { createSignal, onCleanup, onMount } from 'solid-js';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';

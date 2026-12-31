@@ -38,9 +38,8 @@ interface FakeCell {
     readout?(index: number | null): object;
 }
 const cells: FakeCell[] = [];
-// Bảng nạp chậm với chunk thật (đếm lần nạp, chunk hỏng rồi thử lại) ở `Terminal.lazy.test`: các
-// ca đó đọc cache module, ở chung file này thì phụ thuộc thứ tự chạy. Ở đây nạp sẵn các chunk một
-// lần: lần biên dịch đầu lúc máy bận có thể quá hạn 1 giây của `findByRole`.
+// Nạp sẵn các chunk: lần biên dịch đầu lúc máy bận có thể quá hạn 1 giây của `findByRole`. Ca nào
+// đếm lần nạp thì nằm ở `Terminal.lazy.test`.
 beforeAll(async () => {
     await Promise.all([
         import('./drawing/DrawingProperties'),
@@ -929,7 +928,7 @@ describe('Terminal indicators', () => {
         fireEvent.click(within(list).getByRole('button', { name: 'Ẩn SMA 20' }));
         expect(within(list).getByRole('button', { name: 'Hiện SMA 20' })).toBeTruthy();
 
-        // Bánh răng đi qua kênh cài đặt của trang (PF6): ô đang chọn dựng hộp.
+        // Bánh răng đi qua kênh cài đặt của trang: ô đang chọn dựng hộp.
         fireEvent.click(within(list).getByRole('button', { name: 'Cài đặt SMA 20' }));
         expect(
             await screen.findByRole('dialog', { name: 'Trung bình trượt giản đơn SMA 20' }),
@@ -1087,7 +1086,6 @@ describe('Terminal shortcuts', () => {
         fireEvent.click(within(dialog).getByRole('button', { name: 'Đổi Đường xu hướng' }));
         fireEvent.keyDown(dialog, { key: 'y', code: 'KeyY', altKey: true });
         expect(JSON.parse(data.get('merix.shortcuts')!).overrides['tool.trendline'].key).toBe('y');
-        // Phím đã có việc thì được liệt kê: phát lại (task 6), tìm lệnh (task 8).
         expect(within(dialog).getByText('Phát lại')).toBeTruthy();
         expect(within(dialog).getByText('Tìm lệnh')).toBeTruthy();
         expect(cells[0]!.drawings.active()).toBeNull();
@@ -1146,7 +1144,7 @@ describe('Terminal shortcuts', () => {
         alt('p');
         expect(saved().slots[0].scale.mode).toBe('linear');
 
-        // Thang của ô tới biểu đồ: Alt+L đổi `slot.scale`, ô nhận nó qua `setState`.
+        // Alt+L đổi `slot.scale`, ô nhận nó qua `setState`.
         expect(cells[0]!.setState).toHaveBeenCalledWith(
             expect.objectContaining({ scale: expect.objectContaining({ mode: 'logarithmic' }) }),
         );

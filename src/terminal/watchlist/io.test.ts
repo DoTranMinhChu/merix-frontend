@@ -1,5 +1,3 @@
-// Dựa trên broker_intelligence `frontend/test/watchlist-io.test.ts` (`750b1eb`); đã sửa: test
-// "tickers it does not carry" thành kiểm dạng mã.
 import { describe, expect, it, vi } from 'vitest';
 import {
     download,

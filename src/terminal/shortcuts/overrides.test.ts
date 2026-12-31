@@ -1,8 +1,3 @@
-/**
- * Dựa trên broker_intelligence `frontend/test/shortcut-overrides.test.ts` và
- * `shortcut-overrides-store.test.ts` (`750b1eb`); đã sửa: `Chord.key` là ký tự gõ ra, lưu ở
- * khoá riêng `merix.shortcuts`, thêm `conflictsOf`.
- */
 import { describe, expect, it } from 'vitest';
 import {
     chordFromEvent,

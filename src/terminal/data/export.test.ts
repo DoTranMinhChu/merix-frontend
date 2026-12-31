@@ -1,5 +1,3 @@
-// Dựa trên broker_intelligence `frontend/test/export-and-watchlists.test.ts` (phần xuất CSV,
-// `750b1eb`); đã sửa: chỉ nến ngày (bỏ ca giờ trong phiên), tiêu đề chữ thường, cột chỉ báo truyền rời.
 import { describe, expect, it, vi } from 'vitest';
 import type { ChartCell } from '../chartCell';
 import { terminalT } from '../i18n';

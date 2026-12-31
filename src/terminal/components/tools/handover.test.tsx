@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
-// Trình soạn thật đưa công thức sang ba bảng lọc mã, kiểm thử, cảnh báo thật. Host giả giữ bản chạy
-// được gần nhất như `setPreview` của `userHost.ts`; mã có chữ `BAD` thì không biên dịch được.
+// Trình soạn và ba bảng đều là thật. Host giả giữ bản chạy được gần nhất như `setPreview` của
+// `userHost.ts`; mã có chữ `BAD` thì không biên dịch được.
 import { createStore } from 'solid-js/store';
 import { cleanup, fireEvent, render, screen, waitFor } from '@solidjs/testing-library';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

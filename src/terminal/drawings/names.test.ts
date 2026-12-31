@@ -1,8 +1,3 @@
-/**
- * Dựa trên broker_intelligence `frontend/test/drawing-name.test.ts` (`750b1eb`); đã sửa: danh sách
- * kind lấy từ `DRAWING_KINDS` của engine, catalog terminal thay catalog BI, `drawingLabel` không
- * nhận mã (giá MERIX luôn hai chữ số lẻ), thêm ca `tool.forecast`.
- */
 import { describe, expect, it } from 'vitest';
 import { DRAWING_KINDS, type Drawing } from '@merix/chart';
 import { terminalT, vi, type TerminalKey } from '../i18n';
@@ -37,7 +32,7 @@ describe('the name a drawing goes by', () => {
     });
 });
 
-/** A drawing as the store would hold it, with only what a label reads. */
+/** Chỉ có những trường mà nhãn đọc. */
 function drawing(kind: Drawing['kind'], prices: number[], extra: Partial<Drawing> = {}): Drawing {
     return {
         id: 'd1',
@@ -62,8 +57,7 @@ function drawing(kind: Drawing['kind'], prices: number[], extra: Partial<Drawing
 
 describe("the drawing tools' names", () => {
     it('are told apart in every language: no two tools share one (WP-16)', () => {
-        // "Ghi chú" once named both the Note and the Text note, so a reader could
-        // not tell which of the two menu items they were about to pick.
+        // Hai mục của menu không được trùng tên.
         for (const locale of ['en', 'vi'] as const) {
             const t = terminalT(locale);
             const names = new Map<string, string>();
@@ -91,7 +85,7 @@ describe('what the object tree calls a drawing (K-87)', () => {
     });
 
     it('rounds a point placed by hand to two decimals (WP-16)', () => {
-        // A finger's point lands between ticks: "86.46456831" is not a price anyone set.
+        // Điểm chạm bằng ngón tay rơi giữa hai bước giá.
         expect(drawingLabel(drawing('path', [86.46456831, 86.4645123]), 'en')).toBe(
             'Path · 86.46 → 86.46',
         );

@@ -1,8 +1,4 @@
 // @vitest-environment happy-dom
-// Dựa trên broker_intelligence `frontend/test/indicators-drawn.test.tsx` và
-// `frontend/test/volume-profile.test.ts` (`750b1eb`); đã sửa: dựng chart thật trên canvas giả như
-// `quick.test.ts`, mỗi phiên bản một khung, chiều cao báo sau khi kéo xong (PF1), thang riêng ẩn
-// cho chỉ báo dao động trong khung giá (PF9).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
     createChart,

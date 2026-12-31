@@ -124,7 +124,7 @@ describe('createWatchlistStore', () => {
     });
 
     it('import caps at 2000 symbols', async () => {
-        // Toàn mã lạ: không cap thì tệp lớn thành hàng nghìn lượt gọi nối tiếp.
+        // Toàn mã lạ: không có trần thì tệp lớn thành hàng nghìn lượt gọi nối tiếp.
         fetchQuotes.mockImplementation(async () => new Map());
         const { state, actions } = make(memoryStorage());
         const symbols = Array.from({ length: 2050 }, (_v, i) => `S${i}`);

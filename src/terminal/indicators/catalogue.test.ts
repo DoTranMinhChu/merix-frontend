@@ -1,7 +1,3 @@
-// Dựa trên broker_intelligence `frontend/test/catalogue.test.ts` (`750b1eb`); đã sửa: chạy công
-// thức bằng `compile`/`run` của `@merix/formula` thay `resolveIndicator` (task 2 mới có), bỏ phần
-// cảnh báo, VWAP và mục `legacy`, viết lại test pivot theo tháng trước, thêm test cho Khối lượng,
-// CMF, Envelope, Aroon, Stochastic RSI và phiên chỉ có giá đóng cửa.
 import { describe, expect, it } from 'vitest';
 import type { Bar } from '@merix/chart';
 import { compile, run, type RunOutcome } from '@merix/formula';
@@ -11,12 +7,8 @@ import { en } from '../i18n/en';
 import { BUILTINS, builtinById, type BuiltinId } from './registry';
 
 /**
- * A price series with enough shape to exercise every indicator.
- *
- * A straight ramp is the worst possible fixture here: it has no range for a
- * stochastic to place a close within, no deviation for a band to widen by and
- * no turns for a directional index to find. The wobble is what makes "it
- * produced a number" mean anything.
+ * Chuỗi giá phải có dao động: đường thẳng thì stochastic không có biên độ, dải không có độ lệch và
+ * chỉ báo hướng không có lần đảo nào.
  */
 const BARS: readonly Bar[] = Array.from({ length: 300 }, (_, index) => {
     const drift = 100 + index * 0.2;
@@ -34,7 +26,7 @@ const BARS: readonly Bar[] = Array.from({ length: 300 }, (_, index) => {
     };
 });
 
-/** Chạy công thức của một mục như ứng dụng chạy: gửi cả `time` để nhóm thời gian có dữ liệu (PF2). */
+/** Gửi cả `time` để nhóm thời gian có dữ liệu. */
 function runEntry(id: BuiltinId, bars: readonly Bar[] = BARS): RunOutcome {
     const compiled = compile(builtinById(id)!.source!);
     expect(compiled.program, id).not.toBeNull();
@@ -208,9 +200,8 @@ describe('the built-in catalogue', () => {
 });
 
 /**
- * WP-13 (K-99): each new entry against a plain reimplementation, written
- * here from the textbook definition rather than from the formula, so a slip
- * in either shows as a difference.
+ * Mỗi chỉ báo so với một cài đặt viết theo định nghĩa gốc chứ không theo công thức, để sai ở bên
+ * nào cũng lộ ra.
  */
 describe('the catalogue against independent references', () => {
     const H = BARS.map((bar) => bar.high);
@@ -252,7 +243,7 @@ describe('the catalogue against independent references', () => {
             if (window.some((v) => v === null)) return null;
             return (window as number[]).reduce((a, b) => a + b, 0) / length;
         });
-    /** Wilder's ATR: the mean of the first `length` true ranges, then (prev × (n − 1) + tr) / n. */
+    /** ATR của Wilder: trung bình `length` true range đầu, rồi (trước × (n − 1) + tr) / n. */
     const atr = (length: number): (number | null)[] => {
         const tr = BARS.map((bar, i) =>
             i === 0
@@ -336,7 +327,7 @@ describe('the catalogue against independent references', () => {
         const up = Array.from({ length: 40 }, (_v, i) => 100 + i);
         expect(mfi(up).slice(14)).toEqual(Array.from({ length: 26 }, () => 100));
         expect(mfi([...up].reverse()).slice(14)).toEqual(Array.from({ length: 26 }, () => 0));
-        // Nothing traded: no money flowed either way, so there is nothing to read.
+        // Không có giao dịch thì không có dòng tiền để đọc.
         expect(
             mfi(up, 0)
                 .slice(14)
@@ -401,7 +392,7 @@ describe('the catalogue against independent references', () => {
         const turns = new Set<boolean>();
         let lower: number | null = null;
         let upper: number | null = null;
-        // Pine's ta.supertrend starts in a downtrend.
+        // SuperTrend bắt đầu ở chiều giảm.
         let up = false;
         for (let i = 0; i < n; i += 1) {
             const r = range[i];
@@ -421,7 +412,7 @@ describe('the catalogue against independent references', () => {
             turns.add(up);
         }
         near(plot('supertrend', 'SuperTrend'), expected);
-        // The fixture wobbles enough to turn it both ways.
+        // Dữ liệu dao động đủ để đảo cả hai chiều.
         expect(turns).toEqual(new Set([true, false]));
     });
 
@@ -438,7 +429,7 @@ describe('the catalogue against independent references', () => {
                 next = Math.min(next, L[i - 1]!, L[twoBack]!);
                 if (L[i]! < next) {
                     long = false;
-                    // An outside bar that also made a new high: the stop starts above it.
+                    // Nến bao ngoài mà cũng lập đỉnh mới: điểm dừng bắt đầu ở trên nó.
                     next = Math.max(ep, H[i]!);
                     ep = L[i]!;
                     af = 0.02;
@@ -485,7 +476,7 @@ describe('the catalogue against independent references', () => {
         const out = runEntry('ichimoku');
         const offsetOf = (title: string) =>
             out.plots.find((each) => each.title === title)?.style.offset;
-        // Drawn where TradingView draws them: the cloud ahead of price, the close behind.
+        // Mây đi trước giá, đường đóng cửa lùi về sau.
         expect([offsetOf('Lead 1'), offsetOf('Lead 2'), offsetOf('Lagging')]).toEqual([
             25, 25, -25,
         ]);
@@ -494,7 +485,7 @@ describe('the catalogue against independent references', () => {
     });
 
     it('pivots come from the prior calendar month', () => {
-        // Năm 2026 cố định (PF3): tháng Hai bắt đầu Chủ nhật, kết thúc thứ Bảy, nên tuần khớp tháng.
+        // Năm 2026 cố định: tháng Hai bắt đầu Chủ nhật, kết thúc thứ Bảy, nên tuần khớp tháng.
         const daily: Bar[] = [];
         for (let t = Date.UTC(2026, 0, 2); t <= Date.UTC(2026, 2, 31); t += 86_400_000) {
             const weekday = new Date(t).getUTCDay();

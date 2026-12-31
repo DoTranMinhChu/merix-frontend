@@ -1,11 +1,8 @@
 // @vitest-environment happy-dom
 /**
- * Bảng nạp chậm của `Terminal` với chunk thật (đếm lần nạp module, chunk hỏng rồi thử lại).
- *
  * Tách khỏi `Terminal.test` vì các ca này đọc trạng thái cấp module: sổ module của Vitest và
- * `lazy()` của `ChartCell` nhớ chunk đã tải. Mỗi file test có sổ module riêng; trong file này mỗi ca
- * chạm một chunk khác nhau (bảng thuộc tính, trình duyệt chỉ báo, menu chuột phải, ô sửa chữ, ô lưới), nên
- * chạy theo thứ tự nào cũng được (`--sequence.shuffle`).
+ * `lazy()` của `ChartCell` nhớ chunk đã tải. Mỗi ca chạm một chunk khác nhau, nên chạy theo thứ tự
+ * nào cũng được.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';

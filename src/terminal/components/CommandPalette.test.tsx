@@ -109,8 +109,7 @@ describe('CommandPalette', () => {
         expect(onSymbol).not.toHaveBeenCalled();
     });
 
-    // Mã cổ phiếu Việt Nam đúng 3 chữ, và MAC, COM, PAN đều là mã thật: tới 3 ký tự thì mã luôn đứng
-    // đầu, kể cả khi tên lệnh ("MACD", "Comparisons", "Pan back") bắt đầu bằng chữ ấy.
+    // Tên lệnh ("MACD", "Comparisons", "Pan back") bắt đầu bằng chính mã đã gõ.
     it.each([
         ['mac', 'MACD'],
         ['com', 'Comparisons'],
