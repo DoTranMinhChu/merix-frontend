@@ -1,5 +1,4 @@
-// Phần thư viện chỉ báo của backend giả (`smoke-ssr.mjs`): có dữ liệu (một chỉ báo mô tả dài,
-// mã dài, tổ tiên đã bị gỡ; một chỉ báo ẩn công thức), không tìm thấy, đã bị gỡ và backend lỗi.
+// Phần thư viện chỉ báo của backend giả (`smoke-ssr.mjs`).
 const author = { handle: 'anh_nguyen', displayName: 'Nguyễn Ánh' };
 const ref = (slug, name, more) => ({
     versionId: 3,
@@ -80,7 +79,6 @@ const detail = {
     forkCount: 0,
 };
 
-// Bản mới nhất ẩn công thức, các bản cũ vẫn mở. Tên dài nhất cho phép (40 ký tự).
 const hiddenCard = {
     ...card,
     indicatorId: 4,
@@ -155,7 +153,6 @@ export function library(url, send) {
         return true;
     }
     if (pathname.startsWith('/api/v1/indicator-social/')) {
-        // Chỉ báo ẩn công thức: phần cộng đồng hỏng thì trang vẫn đọc được.
         if (pathname.endsWith('/1')) send(200, social);
         else send(500, { code: 'INTERNAL_ERROR' });
         return true;

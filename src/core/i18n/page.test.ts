@@ -1,7 +1,4 @@
-/**
- * Catalog của trang không được vào gói JS của trình duyệt. Đi theo `import` (không tính `import
- * type`) từ mọi `<script src>` của các file `.astro`.
- */
+/** Đi theo `import` (trừ `import type`) từ mọi `<script src>` của các file `.astro`. */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -74,7 +71,6 @@ describe('catalog của trang', () => {
         expect(files).toContain(join(SRC, 'core', 'i18n', 'vi.ts'));
         expect(files).toContain(join(SRC, 'terminal', 'components', 'Terminal.tsx'));
         expect([...files].filter((f) => /i18n[\\/]page(-vi|-en)?\.ts$/.test(f))).toEqual([]);
-        // Catalog cộng đồng cũng vậy: trình duyệt chỉ có phần lỗi, và chuông thì không cần cả phần đó.
         expect(files).toContain(join(SRC, 'core', 'i18n', 'community-errors.ts'));
         expect(files).not.toContain(join(SRC, 'core', 'i18n', 'community.ts'));
         const bell = [...reachable([join(SRC, 'community', 'bell.ts')])];

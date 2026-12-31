@@ -5,7 +5,8 @@
 import { createSignal } from 'solid-js';
 import { createComponent, render } from 'solid-js/web';
 import { waitForAccount } from '../account/boot';
-import { loadShare, Terminal, type TerminalProps } from './components/Terminal';
+import { loadShare } from './components/pageLinks';
+import { Terminal, type TerminalProps } from './components/Terminal';
 import { loadTerminalCatalog } from './i18n';
 import type { WantedIndicator } from './indicators/instance';
 

@@ -1,4 +1,4 @@
-/** Kiểm chữ trước khi đăng, cùng luật với `validate.rs` của backend. */
+/** Cùng luật với `validate.rs` của backend. */
 import { KEYWORDS } from '@merix/formula';
 
 // Hai bảng và luật của `hasHidden` chép từ `has_hidden` (`kernel/src/text.rs`): sửa thì sửa cả hai.

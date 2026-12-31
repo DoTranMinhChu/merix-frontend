@@ -1,7 +1,4 @@
-/**
- * Ngăn dự báo của trang mã và câu dưới bảng giá, từ dự báo phát trước giờ mở cửa. Thuần chuỗi để máy chủ
- * và trình duyệt dựng bằng cùng một hàm. Mọi số cũ đều kèm ngày của nó và không còn là tín hiệu.
- */
+/** Thuần chuỗi để máy chủ và trình duyệt dựng bằng cùng một hàm. */
 import { ageOf, chanceClass } from '@core/api/m0';
 import type { M0Age, M0Forecast, M0Forecasts } from '@core/api/m0';
 import { escapeHtml as e } from '@core/api/market';
@@ -12,7 +9,6 @@ import {
     formatDateTime,
     formatProbabilityInt,
     formatSessionDate,
-    NO_VALUE,
 } from '@core/i18n/format';
 import { m0T } from '@core/i18n/m0';
 
@@ -24,24 +20,19 @@ export function parts({ up, flat }: Pick<M0Forecast, 'up' | 'flat'>): number[] {
 }
 
 type Shown = Pick<M0Forecast, 'state' | 'up'>;
-/**
- * Các số đang hiện đáng tin tới đâu. `mixed`: có cả số đã kiểm chứng lẫn số chưa, số chưa thì mang dấu
- * `*` (CSS, `[data-mixed]`). Dự báo đã cũ (`expired`) thì không số nào còn là tín hiệu.
- */
+/** `mixed`: có cả số đã kiểm chứng lẫn số chưa, số chưa thì mang dấu `*` (CSS, `[data-mixed]`). */
 function trustOf(cells: readonly Shown[], fresh: boolean): 'base' | 'mixed' | 'expired' | null {
     const trials = cells.filter((c) => c.state === 'NOT_VALIDATED').length;
     if (trials && trials === cells.length) return 'base';
     return !fresh ? 'expired' : trials ? 'mixed' : null;
 }
 
-/** Nghĩa của màu và nền, chỉ nói thứ đang có trên màn hình. */
 const legend = (m: ReturnType<typeof m0T>, classes: readonly string[]): string[] => [
     ...(classes.some((c) => c.startsWith('sig')) ? [m('signal')] : []),
     ...(classes.includes('sig hot') ? [m('hot')] : []),
     ...(classes.includes('ok') ? [m('noSignal')] : []),
 ];
 
-/** Ngăn dự báo: ba kỳ tính từ giá mở cửa, rồi một dòng phụ so với giá đóng cửa của phiên trước. */
 export function forecastPanelHtml(locale: Locale, f: M0Forecasts, now = Date.now()): string {
     const m = m0T(locale);
     const main = f.items
@@ -70,7 +61,6 @@ export function forecastPanelHtml(locale: Locale, f: M0Forecasts, now = Date.now
     const trust = trustOf(all, fresh);
     /** VN-Index không có kết quả đi ngang: không để một cột toàn 0%. */
     const flat = all.some((i) => i.flat);
-    // Luật 70% chỉ áp vào mục tiêu chính.
     const classOf = (i: M0Forecast) => chanceClass(i.state, i.target === 'T2' ? i.up : 0);
     const row = (i: M0Forecast) => {
         const cls = fresh ? classOf(i) : '';
@@ -119,11 +109,8 @@ export function forecastPanelHtml(locale: Locale, f: M0Forecasts, now = Date.now
 }
 
 export interface BoardForecast {
-    /** Khác `fresh` thì tiêu đề cột nói tính từ phiên nào. `null` khi chưa có lượt phát nào. */
     age: M0Age | null;
-    /** Câu nói cột khả năng tăng là gì, một lần cho cả bảng. */
     note: string;
-    /** Điện thoại không có tiêu đề cột nên câu nói cả con số nằm ở đâu. */
     phoneNote: string;
 }
 

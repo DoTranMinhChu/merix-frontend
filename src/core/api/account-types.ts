@@ -1,9 +1,4 @@
-/**
- * Kiểu và logic thuần của tài khoản. Không import `astro:*`.
- *
- * Các hàm kiểm ở đây theo đúng luật của backend (`identity/src/validate.rs`), chỉ để báo sớm trên
- * form; backend vẫn là nơi cưỡng chế.
- */
+/** Không import `astro:*`. Các hàm kiểm chép luật của backend (`identity/src/validate.rs`) để báo sớm trên form. */
 
 export const TOKEN_COOKIE = 'merix_at';
 export const REFRESH_COOKIE = 'merix_rt';
@@ -18,7 +13,6 @@ export interface TokenPair {
     expiresIn: number;
 }
 
-/** Người đang đăng nhập, theo claim của access token. */
 export interface SessionUser {
     id: number;
     email: string;

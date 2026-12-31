@@ -1,9 +1,4 @@
-/**
- * Quản trị viên đọc mã nguồn ẩn (có lý do, có ghi sổ) và xem sổ ghi.
- *
- * Mã nguồn chỉ đi trong thân của câu trả lời POST: không vào URL, không vào nhật ký, không được
- * giữ lại ở SSR. `contract.test.ts` so các kiểu ở đây với hợp đồng.
- */
+/** Quản trị viên đọc mã nguồn ẩn và xem sổ ghi. Mã nguồn chỉ đi trong thân câu trả lời POST: không vào URL hay nhật ký. */
 import { adminGet, adminPost } from './admin';
 import type { Caller } from './account';
 import { checked, type FetchState } from './client';
@@ -16,7 +11,6 @@ export interface SourceReadInput {
 export interface HiddenSource {
     slug: string;
     version: string;
-    /** Tên người dùng của tác giả, không có `@`. */
     author: string;
     source: string;
 }
@@ -27,7 +21,6 @@ export interface AuditEntry {
     /** `null`: máy chủ tự ghi. */
     actor: string | null;
     action: string;
-    /** `null`: dòng không nói về chỉ báo nào, như khoá một tài khoản. */
     slug: string | null;
     version: string | null;
     /** Mã số của `version`, thứ `SourceReadInput` nhận. `null`: dòng về cả chỉ báo. */
@@ -77,7 +70,7 @@ export async function listAudit(
     return checked(
         res,
         (page) =>
-            // Thiếu `intact` thì không biết sổ còn nguyên hay không: coi là lỗi, không coi là lành.
+            // Thiếu `intact` thì không biết sổ còn nguyên hay không: coi là lỗi.
             typeof page?.intact === 'boolean' &&
             Array.isArray(page.items) &&
             page.items.every((entry) => typeof entry?.action === 'string'),

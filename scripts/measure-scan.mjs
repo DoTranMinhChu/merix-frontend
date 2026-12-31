@@ -1,8 +1,7 @@
-// Đo lọc mã trên backend và dịch vụ công thức đang chạy, so với bảng mục tiêu của kế hoạch 6a.
-// Chạy lúc máy rảnh và không có lượt nạp giá:
-//   node scripts/measure-scan.mjs scans [số lượt]   lọc mã và biểu đồ của người khác lúc đang lọc
-//   node scripts/measure-scan.mjs alerts            200 cảnh báo trên 100 mã; ghi giá, nên cần DB test
-//                                                   (`E2E_TEST_DB`, `PSQL`, `BACKEND_URL`: xem e2e/testDb.ts)
+// Đo lọc mã trên backend và dịch vụ công thức đang chạy, lúc máy rảnh và không có lượt nạp giá:
+// node scripts/measure-scan.mjs scans [số lượt]   lọc mã và biểu đồ của người khác lúc đang lọc
+// node scripts/measure-scan.mjs alerts            200 cảnh báo trên 100 mã; ghi giá, nên cần DB test
+// (`E2E_TEST_DB`, `PSQL`, `BACKEND_URL`: xem e2e/testDb.ts)
 // Cần `DEV_MAIL_INBOX=1` ở backend. Lượt đầu chỉ đo được "lần đầu sau khi dữ liệu đổi" khi backend chưa
 // giữ bản nến của giá hiện tại; dòng đó in kèm bộ nhớ tăng thêm để biết nó có phải dựng hay không.
 import { spawn } from 'node:child_process';
@@ -30,7 +29,6 @@ async function call(method, path, { body, token } = {}) {
         });
         const data = await res.json().catch(() => null);
         if (res.ok) return data;
-        // Hạn mức chung theo địa chỉ, không phải của lọc mã: chờ, và số đo của lượt này sẽ dài hẳn ra.
         if (res.status !== 429 || method !== 'GET')
             throw new Error(`${method} ${path.split('?')[0]}: ${res.status} ${data?.code ?? ''}`);
         console.warn('  (429: chờ hạn mức chung)');
@@ -56,14 +54,13 @@ async function account() {
     }
 }
 
-/** Mẫu "RSI dưới một mức" với mức lẻ chưa ai dùng, nên không trúng bộ đệm. */
+/** Mức lẻ chưa ai dùng, nên không trúng bộ đệm. */
 const fresh = () => {
     const level = 30 + ((Date.now() + made++) % 1e6) / 1e8;
     const source = `indicator("Screener")\nfilter(rsi(close, 14) < ${level})\ncolumn("RSI", rsi(close, 14))\n`;
     return { target: { source }, params: {}, timeframe: '1D', within: 1 };
 };
 
-/** Từ lúc bấm tới lúc có kết quả. */
 async function scan(token, request = fresh()) {
     const start = performance.now();
     let status = await call('POST', 'scans', { body: request, token });
@@ -115,7 +112,6 @@ while ($true) {
     };
 }
 
-/** Phần trăm CPU của cả máy từ lúc gọi tới lúc gọi hàm trả về. */
 function cpu() {
     const sum = () =>
         os.cpus().reduce(
@@ -133,8 +129,8 @@ function cpu() {
 }
 
 /**
- * 200 cảnh báo trên 100 mã, tất cả tới hạn cùng lúc. Vòng nền chạy mỗi 60 giây và không báo lúc bắt đầu:
- * một cảnh báo duy nhất được xét trước cho biết nhịp của nó (sai số là thời gian xét một cảnh báo).
+ * 200 cảnh báo tới hạn cùng lúc. Vòng nền chạy mỗi 60 giây và không báo lúc bắt đầu: một cảnh báo được xét
+ * trước cho biết nhịp của nó (sai số là thời gian xét một cảnh báo).
  */
 async function measureAlerts() {
     const db = await import('../e2e/testDb.ts');
@@ -150,7 +146,7 @@ async function measureAlerts() {
             symbols.map((symbol) => call('GET', `chart/${symbol}/bars?limit=30`)),
         );
         const midnight = (date) => Date.parse(`${date}T00:00:00+07:00`);
-        // Mỗi mã hai cảnh báo. Mỗi người 50: 20 công thức (trần), 15 mức giá, 15 đường xiên.
+        // Mỗi người 50: 20 công thức (trần), 15 mức giá, 15 đường xiên.
         const input = (n) => {
             const { symbol, priceBasis, bars } = charts[n % 100];
             const [first, last] = [bars[0], bars.at(-1)];

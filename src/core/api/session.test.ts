@@ -113,7 +113,7 @@ describe('refreshOnce', () => {
         expect(all).toEqual([ok, ok, ok]);
     });
 
-    // Kết quả nằm lại ở đây thì tiến trình SSR khác không thấy, và cặp token đã thu hồi vẫn được phát.
+    // Kết quả nằm lại ở đây thì tiến trình SSR khác không thấy, và cặp đã thu hồi vẫn được phát.
     it.each([ok, { kind: 'error' as const, status: 401, code: 'UNAUTHORIZED', message: '' }])(
         'a settled call is not remembered (%o)',
         async (answer) => {
@@ -138,7 +138,6 @@ describe('đường dẫn', () => {
         expect(loginUrl(new URL('http://x/en/account'), 'en')).toBe(
             '/en/account/sign-in?next=%2Fen%2Faccount',
         );
-        // Trang sau rewrite không còn tiền tố, locale vẫn giữ.
         expect(loginUrl(new URL('http://x/admin'), 'en')).toBe(
             '/en/account/sign-in?next=%2Fen%2Fadmin',
         );

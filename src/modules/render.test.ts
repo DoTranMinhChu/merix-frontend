@@ -1,25 +1,6 @@
 /**
- * Render thật các component `.astro`, ở **cả hai locale**.
- *
- * # Khoảng trống mà test này lấp
- *
- * Trước nó, không một test nào render một file `.astro`. Mọi phép kiểm về template đều là phép
- * quét **mã nguồn**: "file có chứa chuỗi `set:html={evidenceCellHtml(`". Phép quét ấy bắt được
- * một kiểu lỗi duy nhất — có gọi hay không gọi — và mù với mọi kiểu còn lại:
- *
- * - truyền sai `t` (hoặc quên truyền), vì chuỗi nguồn vẫn khớp;
- * - một khoá catalog gõ sai, vì `t` trả `undefined` và `undefined` không làm template vỡ;
- * - locale không chảy tới component, nên bản tiếng Anh render ra tiếng Việt.
- *
- * Cả ba đều **chạy được**. Chúng chỉ hiện ra khi có người mở trang ở locale thứ hai, và đó là
- * người dùng chứ không phải CI.
- *
- * # Vì sao đối chiếu hai locale thay vì so với chuỗi cố định
- *
- * Khẳng định "HTML chứa `Kỳ hạn`" sẽ đỏ mỗi lần ai đó sửa một chữ trong catalog — một test như
- * thế dạy người ta sửa test, không dạy sửa lỗi. Ở đây phép khẳng định là về **quan hệ**: cùng
- * một dữ liệu, hai locale phải cho ra hai kết quả **khác nhau**, và bản tiếng Anh **không được
- * còn dấu tiếng Việt**. Nó đúng với mọi lần sửa chữ, và sai đúng vào lúc i18n hỏng.
+ * So hai locale với nhau thay vì với chuỗi cố định, để sửa chữ trong catalog không làm test đỏ:
+ * kết quả phải khác nhau, và bản tiếng Anh không còn dấu tiếng Việt.
  */
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { describe, expect, it } from 'vitest';
@@ -38,7 +19,6 @@ import type { JobRun } from '@core/api/admin';
 const DIACRITIC =
     /[àáảãạăằắẳẵặâầấẩẫậèéẻẽẹêềếểễệìíỉĩịòóỏõọôồốổỗộơờớởỡợùúủũụưừứửữựỳýỷỹỵđÀÁẢÃẠĂẰẮẲẴẶÂẦẤẨẪẬÈÉẺẼẸÊỀẾỂỄỆÌÍỈĨỊÒÓỎÕỌÔỒỐỔỖỘƠỜỚỞỠỢÙÚỦŨỤƯỪỨỬỮỰỲÝỶỸỴĐ]/;
 
-/** Chữ người dùng đọc, bỏ thẻ và thuộc tính kỹ thuật. */
 const text = (html: string) =>
     html
         .replace(/<[^>]*>/g, ' ')
@@ -83,7 +63,6 @@ const MARKET_BAR = {
     ],
 };
 
-/** Mỗi mục: tên, component, props. */
 const CASES = [
     ['MarketStrip', MarketStrip, { board: marketBoard(), indices: [MARKET_BAR] }],
     [
@@ -125,8 +104,6 @@ describe('component .astro render được, ở cả hai locale', () => {
                 render(Component, props, 'en'),
             ]);
 
-            // Khác nhau nghĩa là locale THẬT SỰ chảy tới component. Giống hệt nhau nghĩa là
-            // `Astro.locals.locale` không tới nơi, hoặc component bỏ qua nó.
             expect(
                 text(vi),
                 `${name} render giống hệt nhau ở hai locale — locale không tới component`,
@@ -162,8 +139,6 @@ describe('khung trang công khai', () => {
         expect(html).toMatch(/<time[^>]*title="Phiên 15\/01\/2026"[^>]*>\s*15\/01\/2026\s*</);
         expect(html).toMatch(/<html[^>]*data-theme="dark"/);
         expect(html).toContain('data-frame="page"');
-        // Chân trang nằm trong khung cuộn duy nhất, có mục mà thanh dưới của điện thoại không có:
-        // từ mọi trang, mở mục tài khoản ở thanh dưới là tới nó.
         expect(html).toMatch(/<footer class="foot"[\s\S]*href="\/methodology"[\s\S]*<\/footer>/);
         expect(html).toMatch(/<footer class="foot"[\s\S]*<\/footer>[\s\S]*<\/main>/);
         expect(html).not.toContain('app-sidebar');
@@ -187,7 +162,6 @@ describe('khung trang công khai', () => {
 
 describe('bảng job, trong HTML thật', () => {
     it('cảnh báo của job SUCCEEDED có mã lỗi vẫn hiện ra', async () => {
-        // ADR-026: job đi hết 1.754 mã với 1.433 mã lỗi vẫn kết thúc `SUCCEEDED`.
         const holiday = jobRun({
             jobType: 'PUBLISH_M0',
             stats: { published: 0, reason: 'NO_SESSION_TODAY' },

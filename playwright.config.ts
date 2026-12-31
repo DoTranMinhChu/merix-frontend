@@ -3,15 +3,13 @@ import { defineConfig } from '@playwright/test';
 const PORT = process.env.E2E_PORT ?? '4410';
 const SITE = `http://[::1]:${PORT}`;
 
-// Chạy trên Edge có sẵn (máy không tải Chromium); phục vụ bản `dist/` đã build, nên chạy `npm run build` trước.
+// Chạy trên Edge có sẵn; phục vụ bản `dist/`, nên chạy `npm run build` trước.
 export default defineConfig({
     testDir: 'e2e',
     testMatch: '**/*.e2e.ts',
     workers: 1,
-    // Máy đang biên dịch thứ khác thì biểu đồ lên chậm; giới hạn là yêu cầu (4 giây, 16 ms) ghi ngay trong ca.
     timeout: 60_000,
     expect: { timeout: 15_000 },
-    // Trang không tiền tố theo Accept-Language: đặt tiếng Việt, `/en/...` mới là tiếng Anh.
     use: { baseURL: SITE, locale: 'vi-VN' },
     projects: [
         {

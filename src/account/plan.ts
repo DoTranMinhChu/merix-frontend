@@ -10,12 +10,21 @@ import type { WatchlistSort } from '../terminal/watchlist/sort';
 import {
     DEFAULT_LIST_ID,
     LEGACY_WATCHLIST_KEY,
+    MAX_LIST_SYMBOLS,
     MAX_LISTS,
     readWatchlists,
     type NamedWatchlist,
     type WatchlistState,
 } from '../terminal/workspace/watchlists';
-import { browserKeys, emptyMeta, own, parseJson, type DocEntry, type SyncMeta } from './meta';
+import {
+    browserKeys,
+    emptyMeta,
+    own,
+    parseJson,
+    type DocEntry,
+    type ListEntry,
+    type SyncMeta,
+} from './meta';
 import {
     WATCHLISTS_STORAGE_KEY,
     docRefOf,
@@ -59,14 +68,68 @@ export interface PullPlan {
     watchlists: WatchlistState | null; // null = không đổi trên máy
     pushLists: string[];
     deleteLists: string[];
+    /** Hai bên cùng đổi. Danh mục còn ở cả hai bên thì được gộp, và nằm cả ở `pushLists` khi cần đẩy. */
     conflictLists: string[];
-    /** Giá trị có từ trước khi đăng nhập sắp bị thay, hay `merix.watchlists` hỏng sắp bị ghi đè. */
+    /** Phần của `conflictLists` mà bản sau khi gộp thiếu một thay đổi của máy này. */
+    overruledLists: string[];
+    /** Giá trị trên máy mà người dùng phải có bản sao trước khi nó bị thay. */
     backup: Record<string, string> | null;
     meta: SyncMeta; // meta sau khi áp kế hoạch (chưa tính body vừa tải)
 }
 
 export const listDigest = (list: NamedWatchlist, position: number): string =>
     JSON.stringify([list.name, position, list.sort, list.symbols]);
+
+/**
+ * Mục của danh mục có thay đổi chưa đẩy. `base` là `listDigest` của phiên bản `v`: `digest` lúc đó đã
+ * theo giá trị mới trên máy, mà gộp ba bên cần bản gốc chung.
+ */
+export type EditedList = ListEntry & { base?: string };
+
+export const baseOf = (entry: EditedList | undefined): string | undefined =>
+    entry?.dirty ? entry.base : entry?.v ? entry.digest : undefined;
+
+type ListContent = Pick<NamedWatchlist, 'name' | 'sort' | 'symbols'>;
+
+/** Ngược của `listDigest`. */
+function contentOf(digest: string | undefined): ListContent | null {
+    const d = parseJson(digest ?? null);
+    return Array.isArray(d) && Array.isArray(d[3])
+        ? { name: d[0], sort: d[2], symbols: d[3] }
+        : null;
+}
+
+/**
+ * Gộp ba bên các mã như một tập: mã thêm ở một bên thì ở lại, mã có trong `base` mà một bên đã bỏ thì
+ * bỏ. Không có `base` thì không phân biệt được đã bỏ hay chưa từng có, nên lấy hợp. Tên, cách sắp và
+ * thứ tự theo máy chủ; `overruled` khi điều đó, hay trần số mã, làm mất một thay đổi của máy này.
+ */
+export function mergeList(
+    mine: ListContent,
+    theirs: ListContent,
+    base: ListContent | null,
+): { symbols: string[]; overruled: boolean } {
+    const [here, there, before] = [mine, theirs, base].map((l) => new Set(l?.symbols)) as [
+        Set<string>,
+        Set<string>,
+        Set<string>,
+    ];
+    const symbols = [
+        ...theirs.symbols.filter((s) => here.has(s) || !before.has(s)),
+        ...mine.symbols.filter((s) => !there.has(s) && !before.has(s)),
+    ];
+    const sortOf = ({ sort }: ListContent) => sort && `${sort.column} ${sort.dir}`;
+    const merged = new Set(symbols);
+    /** Thứ tự các mã chung của hai tập khác nhau. */
+    const reordered = (a: Set<string>, b: Set<string>) =>
+        [...a].filter((s) => b.has(s)).join() !== [...b].filter((s) => a.has(s)).join();
+    const overruled =
+        symbols.length > MAX_LIST_SYMBOLS ||
+        (mine.name !== theirs.name && mine.name !== base?.name) ||
+        (sortOf(mine) !== sortOf(theirs) && (!base || sortOf(mine) !== sortOf(base))) ||
+        (reordered(here, merged) && (!base || reordered(here, before)));
+    return { symbols, overruled };
+}
 
 /**
  * Vị trí của từng danh mục để thứ tự `lists` giữ được mà đổi ít danh mục nhất: vị trí trong `meta`
@@ -353,12 +416,26 @@ function planLists(local: LocalView, plan: PullPlan, snap: SyncSnapshot, fresh: 
                     keep(entry.dirty ? l : { ...l, position: s.position });
                     if (entry.dirty) push.add(id);
                 }
-            } else {
-                if (entry?.dirty) plan.conflictLists.push(id);
-                take(s);
+            } else if (!entry?.dirty) take(s);
+            else {
+                plan.conflictLists.push(id);
+                const merged = l && !entry.deleted && mergeList(l, s, contentOf(baseOf(entry)));
+                if (!merged || merged.overruled) plan.overruledLists.push(id);
+                if (l) backUp(WATCHLISTS_STORAGE_KEY, raw);
+                if (!merged || merged.symbols.join() === s.symbols.join()) take(s);
+                else {
+                    keep({ ...s, symbols: merged.symbols });
+                    push.add(id);
+                    const base = listDigest(s, s.position);
+                    after[id] = { v: s.version, digest: '', dirty: true, base } as EditedList;
+                }
             }
         } else if (entry && entry.v > 0) {
-            if (entry.dirty && !entry.deleted) plan.conflictLists.push(id);
+            if (entry.dirty && !entry.deleted) {
+                plan.conflictLists.push(id);
+                plan.overruledLists.push(id);
+                if (l) backUp(WATCHLISTS_STORAGE_KEY, raw);
+            }
         } else if (l && !entry?.deleted) {
             keep(l);
             push.add(id);
@@ -413,6 +490,7 @@ export function planPull(
         pushLists: [],
         deleteLists: [],
         conflictLists: [],
+        overruledLists: [],
         backup: null,
         meta: first ? emptyMeta(userId) : { ...meta },
     };

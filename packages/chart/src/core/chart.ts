@@ -3270,8 +3270,6 @@ class Chart implements IChart {
         }
 
         for (const pane of this.#panes) {
-            if (!pane.priceScale.isAutoScaled()) continue;
-
             // A pane's axis covers everything it holds. An overlay volume layer is
             // not part of that: it has a scale of its own and must not move its host's.
             // An overlay indicator can run outside the bars it sits on — a long
@@ -3284,6 +3282,14 @@ class Chart implements IChart {
                     (layer) => layer.paneId === pane.id && this.#readsPane(layer),
                 );
             const baseVolume = this.#hasBaseVolume(pane.id);
+            // Before the auto-scale check: the baseline follows the first bar in
+            // view even on an axis whose range is set by hand.
+            if (showsBars || !baseVolume) {
+                pane.priceScale.setBaseline(
+                    this.#store.at(Math.max(0, Math.ceil(from)))?.close ?? null,
+                );
+            }
+            if (!pane.priceScale.isAutoScaled()) continue;
             const bars = showsBars ? this.#store.priceRange(from, to) : null;
             pane.priceScale.autoScaleTo(
                 mergeRange(
@@ -3291,14 +3297,6 @@ class Chart implements IChart {
                     this.#lineRange(pane.id, from, to),
                 ),
             );
-            // What a percentage or indexed axis measures from: the close of the
-            // first bar in view. It follows the viewport, because "how far has it
-            // moved" is always about the stretch the reader is looking at.
-            if (showsBars || !baseVolume) {
-                pane.priceScale.setBaseline(
-                    this.#store.at(Math.max(0, Math.ceil(from)))?.close ?? null,
-                );
-            }
         }
     }
 

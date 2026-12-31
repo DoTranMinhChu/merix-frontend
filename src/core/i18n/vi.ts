@@ -1,22 +1,8 @@
 /**
- * Catalog tiếng Việt — **nguồn sự thật của khoá dịch** (ADR-035).
- *
- * Mọi locale khác được gõ kiểu theo file này (`Catalog = typeof vi`), nên thiếu một khoá ở `en`
- * là lỗi lúc `astro check`, không phải chuỗi rỗng lúc chạy.
- *
- * # Quy ước khoá
- *
- * `<vùng>.<thành phần>.<việc>`. Vùng là một trong: `nav`, `common`, `home`, `asset`, `forecast`,
- * `evidence`, `admin`, `error`. Không đặt khoá theo *chữ* ("khong_tim_thay") mà theo *chỗ dùng*
- * ("error.NOT_FOUND"), vì chữ đổi còn chỗ thì không.
- *
- * # Hàm thay cho chuỗi khi có tham số
- *
- * Một mục có thể là chuỗi, hoặc hàm nhận tham số có kiểu. Hàm tránh được `{0}`/`%s` — thứ mà
- * TypeScript không kiểm được — và cho phép mỗi ngôn ngữ tự chọn **thứ tự** của tham số trong câu.
+ * Nguồn của khoá dịch: locale khác thiếu khoá là lỗi biên dịch. Đặt khoá theo chỗ dùng, không theo chữ.
+ * Mục có tham số là hàm: tham số được kiểm kiểu, và mỗi ngôn ngữ tự chọn thứ tự.
  */
 export const vi = {
-    // ── Thanh trên của trang công khai ─────────────────────────────────────────────────────
     'shell.market': 'Thị trường',
     'shell.scan': 'Lọc mã',
     'shell.method': (app: string) => `Cách ${app} dự báo`,
@@ -24,7 +10,6 @@ export const vi = {
     'shell.back': 'Quay lại',
     'shell.otherLanguage': 'Tiếng Anh',
 
-    // ── Giao diện ──────────────────────────────────────────────────────────────────────────
     // Chữ trên nút đổi nền: nền sẽ có sau khi bấm.
     'theme.light': 'Nền sáng',
     'theme.dark': 'Nền tối',
@@ -34,8 +19,6 @@ export const vi = {
     'broken.text': 'Lỗi ở phía chúng tôi. Tải lại trang sau ít phút.',
     'missing.home': 'Về trang thị trường',
 
-    // ── Ô tìm mã ───────────────────────────────────────────────────────────────────────────
-    // Chữ gợi ý trong ô tìm trên điện thoại, nơi ô hẹp hơn.
     'search.short': 'Tìm mã, tên',
     'search.recent': 'Xem gần đây',
     'search.mostTraded': 'Giao dịch nhiều nhất',
@@ -43,17 +26,14 @@ export const vi = {
     'search.atCeiling': 'giá trần',
     'search.atFloor': 'giá sàn',
 
-    // ── Chung ──────────────────────────────────────────────────────────────────────────────
     'common.retry': 'Thử lại',
     'common.notAdvice': 'Thông tin nghiên cứu, không phải tư vấn đầu tư.',
 
-    // ── Trang chủ: phần đầu ────────────────────────────────────────────────────────────────
     'home.title': 'Tổng quan',
     'home.metaDescription':
         'Không gian nghiên cứu định lượng thị trường Việt Nam: diễn biến giá, xác suất theo kỳ ' +
         'hạn và tình trạng kiểm chứng.',
 
-    // ── Lỗi tải dữ liệu ────────────────────────────────────────────────────────────────────
     'load.marketIndices': 'Không tải được chỉ số thị trường',
     'load.alerts': 'Không đọc được cảnh báo',
     'load.jobs': 'Không đọc được danh sách job',
@@ -61,7 +41,6 @@ export const vi = {
     'load.sourceHealth': 'Không đọc được sức khoẻ tuyến nguồn',
     'load.generic': 'Không đọc được',
 
-    // ── Bổ sung cho trang chủ và bảng cổ phiếu ─────────────────────────────────────────────
     'home.noscriptNote':
         'Bật JavaScript để đổi thẻ, xếp bảng và theo dõi mã. Không có JavaScript vẫn tìm được mã bằng ô tìm kiếm.',
     'home.filterBySector': 'Lọc theo ngành',
@@ -72,11 +51,6 @@ export const vi = {
     'load.reconciliation': 'Không đọc được kết quả đối chiếu',
     'load.news': 'Không đọc được kho tin',
 
-    // ── Lỗi, theo MÃ của backend (ADR-035) ─────────────────────────────────────────────────
-    //
-    // Khoá là `error.<code>` với `<code>` lấy nguyên từ trường `code` của phản hồi. Backend
-    // không gửi chữ hiển thị; nó gửi mã. Thêm một mã mới ở backend mà quên thêm khoá ở đây thì
-    // `error.UNKNOWN` được dùng — trang vẫn nói được điều gì đó đúng, không bao giờ trống.
     'error.BAD_REQUEST': 'Yêu cầu không hợp lệ.',
     'error.UNAUTHORIZED': 'Chưa xác thực.',
     'error.FORBIDDEN': 'Không đủ quyền.',
@@ -112,19 +86,14 @@ export const vi = {
         'Đây là quản trị viên đang hoạt động cuối cùng nên không khoá hay hạ vai trò được.',
     'error.CANNOT_CHANGE_SELF': 'Bạn không đổi vai trò hay khoá chính mình được.',
 
-    // ── Trạng thái kiểm chứng ──────────────────────────────────────────────────────────────
-
-    // ── Bảng danh sách ─────────────────────────────────────────────────────────────────────
     'table.watchAsset': (symbol: string) => `Theo dõi ${symbol}`,
 
-    // ── Không gian làm việc (chạy trong trình duyệt) ───────────────────────────────────────
     'load.stocks': 'Đang tải dữ liệu…',
     'load.failedData': 'Không tải được dữ liệu.',
     'workspace.watchlistFull': 'Danh sách theo dõi tối đa 100 mã.',
     'workspace.watchlistNotSaved':
         'Trình duyệt không cho lưu; lựa chọn chỉ tồn tại trong phiên này.',
 
-    // ── Trang mã: dãy số và các ngăn ───────────────────────────────────────────────────────
     'symbol.facts': (symbol: string) => `Số liệu của ${symbol}`,
     'symbol.change': 'Thay đổi',
     'symbol.value': 'Giá trị',
@@ -165,7 +134,6 @@ export const vi = {
     'asset.stoppedTrading': (date: string) =>
         `Giá gần nhất: ngày ${date}. Mã này không còn giao dịch gần đây.`,
 
-    // ── Biểu đồ giá ────────────────────────────────────────────────────────────────────────
     'chart.noPriceData': 'Chưa có dữ liệu giá',
     'chart.openDefault': 'Mở VN-Index',
     'chart.unknownSymbol': (s: string) => `Không có mã ${s}`,
@@ -203,7 +171,6 @@ export const vi = {
     'priceBar.floor': 'Sàn',
     'board.unit': 'Giá: nghìn đồng',
 
-    // ── Trang Thị trường: bảng mã ──────────────────────────────────────────────────────────
     'home.staleWarning': (date: string, days: number) =>
         `Dữ liệu giá mới đến ${date}, cũ hơn ${days} ngày. Bảng dưới không phải giá hôm nay.`,
     'board.name': 'Công ty',
@@ -222,22 +189,13 @@ export const vi = {
     'board.noSector': 'Không có mã nào của ngành này trong danh sách đang xem.',
     'board.none': 'Không có mã nào trong danh sách này.',
 
-    // ── Thư viện chỉ báo (`/library`, `/indicator/[slug]`) ─────────────────────────────────
     'shell.library': 'Thư viện',
 } as const;
 
-/**
- * Hình dạng mà mọi locale phải khớp.
- *
- * **Không** phải `typeof vi`. `as const` biến mỗi chuỗi thành một literal type, nên `typeof vi`
- * sẽ đòi `en` chứa đúng từng chữ tiếng Việt — vô nghĩa. Phép ánh xạ dưới đây **nới** chuỗi về
- * `string` nhưng **giữ nguyên chữ ký hàm**, nên hai thứ cần kiểm vẫn được kiểm: đủ khoá, và
- * đúng tham số.
- */
+/** `as const` biến mỗi chuỗi thành literal type; phép ánh xạ này nới chuỗi về `string` nhưng giữ chữ ký hàm. */
 export type Widen<C> = {
     [K in keyof C]: C[K] extends (...args: infer P) => string ? (...args: P) => string : string;
 };
 export type Catalog = Widen<typeof vi>;
 
-/** Mọi khoá dịch hợp lệ. */
 export type MessageKey = keyof Catalog;

@@ -1,12 +1,11 @@
 /**
  * Một ô của lưới: khung có sẵn chiều cao để `mountChartCell` gắn engine, chú giải, thanh mốc thời
- * gian, nút phóng to, và dòng trạng thái khi ô đang tải, chưa có dữ liệu giá hay lỗi. Dựa trên
- * broker_intelligence `components/ChartPanel.tsx` (`750b1eb`), chỉ phần 1b; phần engine nằm trong
- * `chartCell.ts`. Con trỏ và khoảng thời gian liên kết đi qua `ChartLink`, theo thời gian nến.
+ * gian, nút phóng to, và dòng trạng thái khi ô đang tải, chưa có dữ liệu giá hay lỗi. Phần engine nằm
+ * trong `chartCell.ts`. Con trỏ và khoảng thời gian liên kết đi qua `ChartLink`, theo thời gian nến.
  * Phần vẽ: ô đăng ký engine vào store vẽ, bấm lên ô khác thì công cụ sang ô đó trước engine, tẩy xoá
  * hình dưới chỗ bấm, kết quả đo và nút "Xong · Huỷ" của đường nhiều điểm hiện trên ô đang chọn. Ô
  * đang chọn còn có thanh chọn nhanh, ô sửa chữ tại chỗ và bảng thuộc tính (nạp chậm); mỗi ô có menu
- * chuột phải của mình. Hộp cài đặt chỉ báo (nạp chậm) mở trên ô theo tín hiệu cấp trang (PF6).
+ * chuột phải của mình. Hộp cài đặt chỉ báo (nạp chậm) mở trên ô theo tín hiệu cấp trang.
  * Thanh mốc có nút "Tới ngày" (hộp nạp chậm) và ba công tắc thang giá; nút nổi "Về nến mới nhất"
  * hiện khi khung rời nến mới nhất. Cài đặt biểu đồ của trang áp vào ô khi gắn và mỗi lần đổi.
  * Phát lại theo ô, không lưu: lớp chọn nến và thanh phát lại (nạp chậm) nằm dưới khung biểu đồ.
@@ -55,14 +54,14 @@ import type { DrawingStore } from '../state/drawing';
 import { removeWithUndo, type SettingsChannel } from '../state/indicators';
 import type { NoticeStore } from '../state/notices';
 import { removeComparisonWithUndo, type WorkspaceActions } from '../state/workspace';
+import type { LayoutMode } from '../workspace/layout-mode';
 import type { ChartLink } from '../workspace/link';
 import {
     scaleLocked,
     toggleScaleMode,
-    type ChartSettings,
     type ChartSlot,
     type RangeId,
-    type SyncState,
+    type TerminalWorkspace,
 } from '../workspace/storage';
 import { browserStorage } from '../workspace/watchlists';
 import type { ChartMenus } from './drawing/ContextMenu';
@@ -115,47 +114,51 @@ export interface CellViews {
     register(index: number, view: CellView): () => void;
 }
 
-export interface ChartCellProps {
-    views?: CellViews;
-    index: number;
-    slot: ChartSlot;
-    active: boolean;
-    /** Nút phóng to hay thu về; không có khi lưới chỉ một ô. */
-    zoom?: 'maximize' | 'restore';
-    link: ChartLink;
-    sync: SyncState;
-    locale: Locale;
-    actions: WorkspaceActions;
+/** Phần của trang mà mọi ô dùng chung. Đọc `phone` lại mỗi lần cần: nó đổi theo bố cục. */
+export interface ChartPage {
+    readonly ws: TerminalWorkspace;
+    readonly actions: WorkspaceActions;
+    readonly link: ChartLink;
+    readonly mode: Accessor<LayoutMode>;
+    readonly locale: Locale;
+    readonly views?: CellViews;
     /** Tài liệu hình vẽ của cả trang; không có thì ô không gắn hình vẽ. */
-    docs?: DrawingDocs;
+    readonly docs?: DrawingDocs;
     /** Store vẽ của trang: ô đăng ký engine vào đó, nhận công cụ, tẩy, đo và nút xong. */
-    drawing?: DrawingStore;
+    readonly drawing?: DrawingStore;
     /** Thông báo của trang: nút hoàn tác khi xoá mẫu kiểu, bảng thuộc tính không tải được. */
-    notices?: Pick<NoticeStore, 'push'>;
+    readonly notices?: Pick<NoticeStore, 'push'>;
     /** Chỉ có ở bố cục điện thoại: nút bút, dải "đang vẽ", bảng thuộc tính dạng tấm. */
-    phone?: PhoneDrawing;
+    readonly phone?: PhoneDrawing;
     /** Hộp cài đặt chỉ báo của trang; không có thì chú giải không có nút bánh răng. */
-    settings?: SettingsChannel;
-    /** Ô đã gắn engine theo chỉ số (`ChartGrid.cells`): phím tắt và tự làm mới của trang. */
-    cells?: Map<number, Cell>;
+    readonly settings?: SettingsChannel;
+    /** Ô đã gắn engine theo chỉ số: phím tắt và tự làm mới của trang. */
+    readonly cells?: Map<number, Cell>;
     /** Số đọc của ô đang chọn, cho cửa sổ dữ liệu. */
     onReadout?(reading: ActiveReading): void;
-    /** Cài đặt biểu đồ của trang (`ws.chartSettings`); thiếu là mặc định của ô. */
-    chartSettings?: ChartSettings;
-    /** Số lần trang xin mở "Tới ngày" (Alt+G); chỉ ô đang chọn mở hộp. */
-    goToDateAsks?: Accessor<number>;
-    /** Hộp "Tới ngày" của ô này mở (`true`, kể cả khi chunk còn tải) hay đóng. */
+    /** Số lần trang xin mở "Tới ngày"; chỉ ô đang chọn mở hộp. */
+    readonly goToDateAsks?: Accessor<number>;
+    /** Hộp "Tới ngày" của một ô mở (`true`, kể cả khi chunk còn tải) hay đóng. */
     onGoingTo?(open: boolean): void;
-    /** Số lần trang xin phát lại (thanh trên, Alt+Shift+R); ô đang chọn mở lớp chọn nến. */
-    replayAsks?: Accessor<number>;
-    /** Mở ô tìm mã ở chế độ so sánh cho ô đang chọn (menu chuột phải); đóng thì về `from`. */
+    /** Số lần trang xin phát lại; ô đang chọn mở lớp chọn nến. */
+    readonly replayAsks?: Accessor<number>;
+    /** Mở ô tìm mã ở chế độ so sánh cho ô đang chọn; đóng thì về `from`. */
     onCompare?(from: HTMLElement): void;
     /** Mở hộp "Cài đặt biểu đồ" của trang. */
     onChartSettings?(): void;
     /** Mở trình soạn công thức; không có thì chú giải không có mục "Sửa công thức". */
     onEdit?(target: EditorTarget): void;
     /** Mở bảng kiểm thử hay cảnh báo; không có thì chú giải và menu chuột phải không có mục ấy. */
-    onTool?: OpenTool;
+    readonly onTool?: OpenTool;
+}
+
+export interface ChartCellProps {
+    page: ChartPage;
+    index: number;
+    slot: ChartSlot;
+    active: boolean;
+    /** Nút phóng to hay thu về; không có khi lưới chỉ một ô. */
+    zoom?: 'maximize' | 'restore';
     children?: JSX.Element;
 }
 
@@ -230,8 +233,9 @@ const snapshot = (slot: ChartSlot): CellState => ({
 });
 
 export function ChartCell(props: ChartCellProps): JSX.Element {
-    const t = useTranslations(props.locale);
-    const tt = terminalT(props.locale);
+    const { page } = props;
+    const t = useTranslations(page.locale);
+    const tt = terminalT(page.locale);
     const [status, setStatus] = createSignal<CellStatus>({ kind: 'loading' });
     const [readout, setReadout] = createSignal<CellReadout>(NO_READOUT);
     const [hover, setHover] = createSignal(false);
@@ -244,13 +248,13 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     // Alt+G của trang mở hộp ở ô đang chọn.
     createEffect(
         on(
-            () => props.goToDateAsks?.(),
+            () => page.goToDateAsks?.(),
             () => props.active && setGoingTo(true),
             { defer: true },
         ),
     );
     // Khung giá chính và bề rộng khung biểu đồ: chú giải và nút phóng to chừa đúng chỗ trục giá.
-    // `rects`: mọi khung, theo toạ độ của ô, cho khối chú giải của từng khung con (PF8).
+    // `rects`: mọi khung, theo toạ độ của ô, cho khối chú giải của từng khung con.
     const [pane, setPane] = createSignal({
         rect: { x: 0, y: 0, width: 0, height: 0 } as Rect,
         width: 0,
@@ -322,7 +326,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         if (!menuUp) setMenuAsk(null);
     };
     let prev = snapshot(props.slot);
-    const store = props.drawing;
+    const store = page.drawing;
     // Bảng thuộc tính đang mở mà người dùng chọn hình khác (bấm thường, không phải thêm vào lựa
     // chọn): bảng sang hình ấy, kẻo bảng còn sửa hình cũ trong khi thanh chọn nhanh của hình mới bị
     // giấu sau nó. Bỏ chọn hết thì bảng giữ nguyên.
@@ -349,12 +353,12 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         (el !== document.body && el?.isConnected && !el.closest('[hidden]') ? el : host)?.focus();
     const restoreFocus = () => focusBack(opener);
     // Điện thoại: bảng thuộc tính là tấm ở đáy màn hình, Back đóng nó như ngăn "Thêm".
-    const sheet = () => props.phone !== undefined && props.active;
+    const sheet = () => page.phone !== undefined && props.active;
     closeOnBack(
         () => sheet() && (store?.view.propertiesId ?? null) !== null,
         () => store!.actions.openProperties(null),
     );
-    // Nút bút ở góc dưới trái của khung giá chính, như BI: tránh nến mới nhất (chỗ hay đặt điểm) và
+    // Nút bút ở góc dưới trái của khung giá chính: tránh nến mới nhất (chỗ hay đặt điểm) và
     // trục giá; chừa 28px đáy khung cho hàng dấu sự kiện (P, C).
     const pencilStyle = (): JSX.CSSProperties => ({
         top: `${pane().top + pane().rect.y + pane().rect.height - PENCIL - 28}px`,
@@ -393,31 +397,31 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     // Hộp cài đặt chỉ báo của ô này: chỉ khi phiên bản còn trong ô. Phiên bản đi mất (gỡ ở chú
     // giải, cây đối tượng, hay ô bị gỡ khỏi lưới) thì tín hiệu về `null`, kẻo hoàn tác mở lại hộp.
     const settingsHere = () => {
-        const target = props.settings?.target() ?? null;
+        const target = page.settings?.target() ?? null;
         return target?.slot === props.index && indicatorOf(target.id) ? target : null;
     };
     createEffect(() => {
-        const target = props.settings?.target() ?? null;
-        if (target?.slot === props.index && !indicatorOf(target.id)) props.settings!.set(null);
+        const target = page.settings?.target() ?? null;
+        if (target?.slot === props.index && !indicatorOf(target.id)) page.settings!.set(null);
     });
     onCleanup(() => {
-        if (props.settings?.target()?.slot === props.index) props.settings.set(null);
+        if (page.settings?.target()?.slot === props.index) page.settings.set(null);
     });
     closeOnBack(
-        () => props.phone !== undefined && settingsHere() !== null,
-        () => props.settings!.set(null),
+        () => page.phone !== undefined && settingsHere() !== null,
+        () => page.settings!.set(null),
     );
     const openSettings = (id: string, opener: HTMLElement) =>
-        props.settings!.set({ slot: props.index, id, opener });
+        page.settings!.set({ slot: props.index, id, opener });
     const removeIndicator = (id: string) => {
         const inst = indicatorOf(id);
         if (!inst) return;
         removeWithUndo(
-            props.actions,
-            props.notices,
+            page.actions,
+            page.notices,
             props.index,
             id,
-            indicatorName(inst, props.locale, tt),
+            indicatorName(inst, page.locale, tt),
             () => props.slot.indicators,
         );
     };
@@ -428,15 +432,15 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         const info = userInfo(inst.defId);
         if (info.state !== 'ready' || !info.newer) return;
         const old = clone(inst);
-        const next = props.actions.upgradeIndicator(props.index, id, info.newer.versionId);
+        const next = page.actions.upgradeIndicator(props.index, id, info.newer.versionId);
         if (!next) return;
-        props.notices?.push(
+        page.notices?.push(
             'indicators.upgraded',
-            { name: indicatorName(old, props.locale, tt), version: info.newer.version },
+            { name: indicatorName(old, page.locale, tt), version: info.newer.version },
             {
                 labelKey: 'toast.undo',
                 run: () =>
-                    props.actions.setIndicators(
+                    page.actions.setIndicators(
                         props.index,
                         props.slot.indicators.map((each) => (each.id === next.id ? old : each)),
                     ),
@@ -461,17 +465,17 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         toggle() {
             const current = volumeOf();
             if (current?.hidden)
-                props.actions.updateIndicator(props.index, current.id, { hidden: undefined });
+                page.actions.updateIndicator(props.index, current.id, { hidden: undefined });
             else if (current) removeIndicator(current.id);
-            else if (!props.actions.addIndicator(props.index, 'volume').ok)
-                props.notices?.push('indicators.limit', { max: MAX_INDICATORS });
+            else if (!page.actions.addIndicator(props.index, 'volume').ok)
+                page.notices?.push('indicators.limit', { max: MAX_INDICATORS });
         },
     };
     const chartMenus: ChartMenus = {
         goToDate: () => setGoingTo(true),
-        compare: props.onCompare && (() => props.onCompare?.(host!)),
-        openSettings: props.onChartSettings,
-        alert: props.onTool && ((draft) => props.onTool!('alerts', draft)),
+        compare: page.onCompare && (() => page.onCompare?.(host!)),
+        openSettings: page.onChartSettings,
+        alert: page.onTool && ((draft) => page.onTool!('alerts', draft)),
     };
     /** Menu trục giá; chọn mục cũng chọn ô này trước, như menu vùng vẽ. */
     const priceScaleMenu = (c: Cell, request: ContextMenuEvent) => {
@@ -482,16 +486,16 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                 scale={props.slot.scale}
                 locked={scaleLocked(props.slot)}
                 chart={c.chart}
-                locale={props.locale}
+                locale={page.locale}
                 onScale={(patch) => {
                     store!.actions.activateOn(props.index);
-                    props.actions.setSlot(props.index, {
+                    page.actions.setSlot(props.index, {
                         scale: { ...props.slot.scale, ...patch },
                     });
                 }}
                 onSettings={(patch) => {
                     store!.actions.activateOn(props.index);
-                    props.actions.setChartSettings(patch);
+                    page.actions.setChartSettings(patch);
                 }}
                 onClose={(refocus) => {
                     setMenuAsk(null);
@@ -516,7 +520,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     onMount(() => {
         const c = mountChartCell(host!, {
             state: prev,
-            locale: props.locale,
+            locale: page.locale,
             drawingId,
             groupId,
             chartTypes: loadChartTypes,
@@ -524,7 +528,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             timeframeLabel: (tf) => formatTimeframe(tf, tt, t).short,
         });
         cell = c;
-        const drawn = props.docs ? bindCellDrawings(c, props.docs) : null;
+        const drawn = page.docs ? bindCellDrawings(c, page.docs) : null;
         drawn?.setSymbol(prev.symbol);
         const unregister = store && drawn ? store.register(props.index, c, drawn) : undefined;
         // Hình chữ vừa đặt hay được nhấn đúp: hỏi chữ ngay tại hình, khi tài liệu sửa được. Nhấn
@@ -558,7 +562,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             PriceScaleMenu.preload().catch(() => {});
         }
         setMounted(c);
-        props.cells?.set(props.index, c);
+        page.cells?.set(props.index, c);
 
         let gone = false;
         // `goTo` chờ lượt nạp đang chạy (kể cả đặt khung theo mốc) xong, rồi tải lùi tới `from` khi
@@ -572,7 +576,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                 setOffPreset(true);
             });
         };
-        const offView = props.views?.register(props.index, {
+        const offView = page.views?.register(props.index, {
             read: () => c.visibleTimeRange(),
             show,
         });
@@ -580,7 +584,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             gone = true;
             offView?.();
         });
-        const shared = props.views?.take(props.index);
+        const shared = page.views?.take(props.index);
         if (shared) show(shared);
 
         // Pha capture của ô, trước engine (lắng nghe trên khung biểu đồ): công cụ sang ô này trước
@@ -589,14 +593,14 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             dropMenu();
             if (!props.active) {
                 if (store) store.actions.activateOn(props.index);
-                else props.actions.focusSlot(props.index);
+                else page.actions.focusSlot(props.index);
             }
             // Sau khi công cụ đã sang ô này, trước engine.
             placingPresses = [placingPresses[1]!, c.chart.drawings().active() !== null];
             // Chỉ nút chính (chuột trái, ngón tay, bút): chuột phải mở menu ngữ cảnh, không tẩy.
             // Điện thoại theo tẩy của chính nó (bảng công cụ có nút bật tắt và dải "Đang tẩy"):
             // tẩy lưu từ máy tính không xoá hình ở đây (chạm là chọn), lựa chọn đã lưu giữ nguyên.
-            const erasing = props.phone ? props.phone.erasing() : store?.view.cursor === 'eraser';
+            const erasing = page.phone ? page.phone.erasing() : store?.view.cursor === 'eraser';
             if (!store || !erasing || e.button !== 0) return;
             if (!host!.contains(e.target as Node)) return;
             // Chỗ bấm chứ không phải chỗ rê: ngón tay không rê (WP-03).
@@ -665,8 +669,8 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
 
         const offs = [
             c.chart.subscribeLayoutChange(layout),
-            // Lớp chỉ báo báo một lần sau khi kéo thanh chia xong (PF1): một lần ghi.
-            c.layer.onHeights((heights) => props.actions.setIndicatorHeights(props.index, heights)),
+            // Lớp chỉ báo báo một lần sau khi kéo thanh chia xong: một lần ghi.
+            c.layer.onHeights((heights) => page.actions.setIndicatorHeights(props.index, heights)),
             // Kết quả của chỉ báo người dùng về từ worker, sau lần vẽ nến.
             c.layer.onAsync(refresh),
             // Màu cột khối lượng ở chú giải theo nền (ô đã đổi nền trước, vì nghe trước).
@@ -682,22 +686,22 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             c.onCrosshair((time) => {
                 own = time;
                 refresh();
-                if (props.sync.crosshair && !applying)
-                    props.link.publishCrosshair({ source: props.index, time });
+                if (page.ws.sync.crosshair && !applying)
+                    page.link.publishCrosshair({ source: props.index, time });
             }),
-            props.link.onCrosshair(({ source, time }) => {
-                if (source === props.index || !props.sync.crosshair) return;
+            page.link.onCrosshair(({ source, time }) => {
+                if (source === props.index || !page.ws.sync.crosshair) return;
                 apply(() => c.showLinkedCrosshair(time));
                 linked = time;
                 refresh();
             }),
             c.onVisibleRange(({ from, to }) => {
-                if (props.sync.timeRange && !applying)
-                    props.link.publishRange({ source: props.index, from, to });
+                if (page.ws.sync.timeRange && !applying)
+                    page.link.publishRange({ source: props.index, from, to });
             }),
             // `setVisibleTimeRange` kẹp khoảng nằm ngoài nến của chính ô về nến đầu hay nến cuối.
-            props.link.onRange(({ source, from, to }) => {
-                if (source === props.index || !props.sync.timeRange) return;
+            page.link.onRange(({ source, from, to }) => {
+                if (source === props.index || !page.ws.sync.timeRange) return;
                 apply(() => c.setVisibleTimeRange({ from, to }));
                 setOffPreset(true);
             }),
@@ -706,10 +710,10 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             c.onCrosshairPin((at) => setPinned(at && { ...at })),
         ];
         // Cài đặt biểu đồ dùng chung cho mọi ô; chép qua JSON để theo dõi mọi trường.
-        createEffect(() => c.applySettings(clone(props.chartSettings ?? {})));
+        createEffect(() => c.applySettings(clone(page.ws.chartSettings)));
         // Tắt liên kết con trỏ thì xoá đường con trỏ của ô khác còn để lại.
         createEffect(() => {
-            if (props.sync.crosshair) return;
+            if (page.ws.sync.crosshair) return;
             linked = null;
             c.showLinkedCrosshair(null);
             refresh();
@@ -743,7 +747,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             offMenu?.();
             unregister?.();
             drawn?.destroy();
-            props.cells?.delete(props.index);
+            page.cells?.delete(props.index);
             c.destroy();
         });
     });
@@ -756,15 +760,15 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         rangeClicks++;
         prev = { ...prev, range };
         setOffPreset(false);
-        props.actions.setSlot(props.index, { range });
+        page.actions.setSlot(props.index, { range });
         return cell?.setState({ range }) ?? Promise.resolve();
     };
     createEffect(() => {
-        if (!props.active || !props.onReadout) return;
+        if (!props.active || !page.onReadout) return;
         const s = status();
         const unit = s.kind === 'ready' ? s.unit : null;
         const settled = s.kind !== 'loading';
-        props.onReadout({ readout: readout(), hover: hover(), unit, settled });
+        page.onReadout({ readout: readout(), hover: hover(), unit, settled });
     });
     // Tới ngày: thanh mốc thôi sáng, thiếu lịch sử thì báo (ngày viết theo thứ tự ô ngày đọc).
     const goTo = async (time: number) => {
@@ -773,27 +777,27 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         if (rangeClicks === clicks) setOffPreset(true);
         // Chỉ hộp "Tới ngày" gọi tới đây, và hộp đã nạp `navigation.ts`: import không tải gì thêm.
         const { shortfallNotice } = await import('../data/navigation');
-        const notice = shortfallNotice(result, props.locale);
-        if (notice) props.notices?.push(notice.key, notice.params);
+        const notice = shortfallNotice(result, page.locale);
+        if (notice) page.notices?.push(notice.key, notice.params);
         return result;
     };
     const closeGoTo = () => setGoingTo(false);
     // Trang nhường phím cho hộp từ lúc xin mở: chữ gõ khi chunk chưa tới không mở ô nhập khung.
     createEffect(() => {
         if (!goingTo()) return;
-        props.onGoingTo?.(true);
-        onCleanup(() => props.onGoingTo?.(false));
+        page.onGoingTo?.(true);
+        onCleanup(() => page.onGoingTo?.(false));
     });
     // Và chữ gõ lúc ấy vào ô ngày khi hộp tới.
     const heldGoTo = holdKeys(
         goingTo,
         () => section?.querySelector('.go-to-date input'),
         closeGoTo,
-        props.notices,
+        page.notices,
     );
     // Điện thoại: Back đóng hộp như đóng tấm, không rời trang.
-    closeOnBack(() => props.phone !== undefined && goingTo(), closeGoTo);
-    const toggleMaximize = () => props.actions.toggleMaximize(props.index);
+    closeOnBack(() => page.phone !== undefined && goingTo(), closeGoTo);
+    const toggleMaximize = () => page.actions.toggleMaximize(props.index);
     // Kiểu biến đổi không vẽ được thì nói lý do (chữ của terminal; trang mã không gặp trường hợp này).
     const statusLine = () => {
         const s = status();
@@ -810,7 +814,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     const askReplay = (at: number | null) => ready() && setReplayAsk({ at });
     createEffect(
         on(
-            () => props.replayAsks?.(),
+            () => page.replayAsks?.(),
             () => props.active && askReplay(null),
             { defer: true },
         ),
@@ -828,12 +832,12 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             !isStrokeKind(tool)
         );
     };
-    // Dải "đang vẽ" (điện thoại) hay nút "Xong · Huỷ" ở đỉnh ô: chú giải lùi xuống, như BI.
+    // Dải "đang vẽ" (điện thoại) hay nút "Xong · Huỷ" ở đỉnh ô: chú giải lùi xuống.
     const chipShown = () =>
         finishable() ||
-        (props.phone !== undefined &&
+        (page.phone !== undefined &&
             props.active &&
-            ((store?.view.tool ?? null) !== null || props.phone.erasing()));
+            ((store?.view.tool ?? null) !== null || page.phone.erasing()));
 
     return (
         <section
@@ -846,14 +850,14 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             data-ready={ready() ? 'true' : undefined}
             data-cursor={store?.view.cursor}
             aria-label={props.slot.symbol}
-            onFocusIn={() => props.actions.focusSlot(props.index)}
+            onFocusIn={() => page.actions.focusSlot(props.index)}
         >
             {props.children}
             <div class="chart-host" ref={(el) => (host = el)} />
             <Show
                 when={finishable()}
                 fallback={
-                    <Show when={store && props.active && props.phone}>
+                    <Show when={store && props.active && page.phone}>
                         {(phone) => (
                             <DrawingChip
                                 store={store!}
@@ -871,7 +875,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                     onCancel={() => store!.actions.cancel()}
                 />
             </Show>
-            <Show when={store && props.active && props.phone}>
+            <Show when={store && props.active && page.phone}>
                 {(phone) => (
                     <button
                         type="button"
@@ -917,26 +921,26 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                             <Show
                                 when={editing()}
                                 fallback={
-                                    <LazyPanel onFail={() => {}} notices={props.notices}>
+                                    <LazyPanel onFail={() => {}} notices={page.notices}>
                                         <SelectionToolbar
                                             store={store!}
                                             cell={c()}
                                             host={host!}
                                             t={tt}
-                                            locale={props.locale}
+                                            locale={page.locale}
                                         />
                                     </LazyPanel>
                                 }
                             >
                                 {(id) => (
-                                    <LazyPanel onFail={dropEdit} notices={props.notices}>
+                                    <LazyPanel onFail={dropEdit} notices={page.notices}>
                                         <NoteEditor
                                             store={store!}
                                             cell={c()}
                                             host={host!}
                                             id={id()}
                                             t={tt}
-                                            notices={props.notices}
+                                            notices={page.notices}
                                             onDone={() => setEditing(null)}
                                         />
                                     </LazyPanel>
@@ -945,7 +949,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                         </Show>
                         <Show when={menuAsk()} keyed>
                             {(request) => (
-                                <LazyPanel onFail={() => setMenuAsk(null)} notices={props.notices}>
+                                <LazyPanel onFail={() => setMenuAsk(null)} notices={page.notices}>
                                     <Show
                                         when={request.region === 'priceAxis'}
                                         fallback={
@@ -955,7 +959,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                                                 cell={c()}
                                                 host={host!}
                                                 t={tt}
-                                                locale={props.locale}
+                                                locale={page.locale}
                                                 volume={volume}
                                                 startReplay={askReplay}
                                                 replayReady={ready() !== null}
@@ -978,7 +982,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                 {(id) => (
                     <LazyPanel
                         onFail={() => store!.actions.openProperties(null)}
-                        notices={props.notices}
+                        notices={page.notices}
                     >
                         <DrawingProperties
                             store={store!}
@@ -989,9 +993,9 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                             onClose={() => store!.actions.openProperties(null)}
                             restoreFocus={restoreFocus}
                             t={tt}
-                            locale={props.locale}
+                            locale={page.locale}
                             storage={browserStorage()}
-                            notices={props.notices}
+                            notices={page.notices}
                         />
                     </LazyPanel>
                 )}
@@ -999,30 +1003,30 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             {/* Khoá theo lần mở: sang chỉ báo khác là hộp mới, bản chụp cho nút Huỷ chụp lại. */}
             <Show when={settingsHere()} keyed>
                 {(target) => (
-                    <LazyPanel onFail={() => props.settings!.set(null)} notices={props.notices}>
+                    <LazyPanel onFail={() => page.settings!.set(null)} notices={page.notices}>
                         <IndicatorSettings
                             instance={indicatorOf(target.id)!}
                             output={
                                 readout().indicators.find((each) => each.id === target.id)?.output
                             }
                             onPatch={(patch) =>
-                                props.actions.updateIndicator(props.index, target.id, patch)
+                                page.actions.updateIndicator(props.index, target.id, patch)
                             }
                             latest={latestOf(target.id)}
-                            onClose={() => props.settings!.set(null)}
-                            variant={props.phone ? 'sheet' : 'panel'}
+                            onClose={() => page.settings!.set(null)}
+                            variant={page.phone ? 'sheet' : 'panel'}
                             style={{ ...panelBox(), ...atRight() }}
                             restoreFocus={() => focusBack(target.opener)}
                             t={tt}
-                            locale={props.locale}
+                            locale={page.locale}
                         />
                     </LazyPanel>
                 )}
             </Show>
             <Show when={props.active && store}>
-                {(s) => <MeasureReadout measure={s().view.measure} locale={props.locale} />}
+                {(s) => <MeasureReadout measure={s().view.measure} locale={page.locale} />}
             </Show>
-            {/* Bấm đúp lên thanh tiêu đề (chú giải) phóng to ô, như BI; nút trong đó thì không. */}
+            {/* Bấm đúp lên thanh tiêu đề (chú giải) phóng to ô; nút trong đó thì không. */}
             <div
                 ref={(el) => (overlay = el)}
                 class="chart-overlay"
@@ -1037,57 +1041,56 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                     timeframe={props.slot.timeframe}
                     chartType={props.slot.chartType}
                     unit={ready()?.unit ?? null}
-                    locale={props.locale}
+                    locale={page.locale}
                     indicators={props.slot.indicators}
                     paneRects={pane().rects}
                     containerWidth={pane().width}
-                    phone={props.phone !== undefined}
+                    phone={page.phone !== undefined}
                     onToggle={(id) =>
-                        props.actions.updateIndicator(props.index, id, {
+                        page.actions.updateIndicator(props.index, id, {
                             hidden: indicatorOf(id)?.hidden ? undefined : true,
                         })
                     }
                     onRemove={removeIndicator}
                     onCompareToggle={(symbol) =>
-                        props.actions.toggleComparisonHidden(props.index, symbol)
+                        page.actions.toggleComparisonHidden(props.index, symbol)
                     }
-                    notices={props.notices}
+                    notices={page.notices}
                     onCompareRemove={(symbol) =>
                         removeComparisonWithUndo(
-                            props.actions,
-                            props.notices,
+                            page.actions,
+                            page.notices,
                             props.index,
                             symbol,
                             () => props.slot.compare,
                         )
                     }
-                    onSettings={props.settings ? openSettings : undefined}
+                    onSettings={page.settings ? openSettings : undefined}
                     onUpgrade={upgradeIndicator}
                     onRetry={retryIndicator}
                     onEdit={
-                        props.onEdit &&
+                        page.onEdit &&
                         ((id) => {
                             const defId = indicatorOf(id)?.defId;
                             if (defId?.startsWith('custom:'))
-                                props.onEdit!({
+                                page.onEdit!({
                                     kind: 'draft',
                                     id: defId.slice('custom:'.length),
                                 });
                         })
                     }
                     onTest={
-                        props.onTool &&
-                        ((id) =>
-                            props.onTool!('tester', toolTarget(indicatorOf(id)!, props.locale)))
+                        page.onTool &&
+                        ((id) => page.onTool!('tester', toolTarget(indicatorOf(id)!, page.locale)))
                     }
                     onAlert={
-                        props.onTool &&
+                        page.onTool &&
                         ((id, plotId, name) => {
                             const ref = mounted()?.barsRef();
                             if (!ref) return;
-                            const target = toolTarget(indicatorOf(id)!, props.locale);
+                            const target = toolTarget(indicatorOf(id)!, page.locale);
                             const { defId } = target;
-                            props.onTool!('alerts', {
+                            page.onTool!('alerts', {
                                 kind: 'INDICATOR',
                                 symbol: ref.symbol,
                                 priceBasis: ref.priceBasis,
@@ -1100,13 +1103,13 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                             });
                         })
                     }
-                    onMove={(id, delta) => props.actions.moveIndicator(props.index, id, delta)}
+                    onMove={(id, delta) => page.actions.moveIndicator(props.index, id, delta)}
                     onPlace={(id, where) => {
                         const inst = indicatorOf(id);
                         if (!inst) return;
                         // Về đúng chỗ của công thức thì xoá trường: Vol MA lại về khung khối lượng.
                         const own = placementOf({ ...inst, pane: undefined });
-                        props.actions.updateIndicator(props.index, id, {
+                        page.actions.updateIndicator(props.index, id, {
                             pane: where === own ? undefined : where,
                         });
                     }}
@@ -1148,11 +1151,11 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             </Show>
             <Show when={replayAsk() && mounted()}>
                 {(c) => (
-                    <LazyPanel onFail={() => setReplayAsk(null)} notices={props.notices}>
+                    <LazyPanel onFail={() => setReplayAsk(null)} notices={page.notices}>
                         <LazyReplayController
                             cell={c()}
                             ask={replayAsk()!}
-                            locale={props.locale}
+                            locale={page.locale}
                             width={pane().width}
                             top={pane().top}
                             height={pane().hostHeight}
@@ -1164,13 +1167,13 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             </Show>
             <RangeBar
                 range={offPreset() ? null : props.slot.range}
-                locale={props.locale}
+                locale={page.locale}
                 onRange={onRange}
                 scaleMode={props.slot.scale.mode}
                 scaleLocked={scaleLocked(props.slot)}
                 autoScaled={view().autoScaled}
                 onScaleMode={(mode) =>
-                    props.actions.setSlot(props.index, toggleScaleMode(props.slot, mode))
+                    page.actions.setSlot(props.index, toggleScaleMode(props.slot, mode))
                 }
                 onAutoScale={() => {
                     cell?.chart.setAutoScale('main', true);
@@ -1180,9 +1183,9 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                 onGoToDate={() => setGoingTo(true)}
             />
             <Show when={goingTo()}>
-                <LazyPanel onFail={closeGoTo} notices={props.notices}>
+                <LazyPanel onFail={closeGoTo} notices={page.notices}>
                     <GoToDate
-                        locale={props.locale}
+                        locale={page.locale}
                         onGo={goTo}
                         onClose={closeGoTo}
                         held={heldGoTo}

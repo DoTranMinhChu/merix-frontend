@@ -272,7 +272,7 @@ describe('errors', () => {
     });
 
     it("a fault only the run can see points at the caller's own line, a stored one at nothing", () => {
-        const source = 'indicator("X")\nfn g(x) {\nif x > 0 {\nplot(x)\n}\nx\n}\nplot(g(close))';
+        const source = 'indicator("X")\nfn g(x) {\nif x > 0 {\ny = 1\n}\nx\n}\nplot(g(close))';
         const reply = run(draft(source));
         expect(reply).toMatchObject({ ok: false, reason: 'SOURCE', at: { code: 'FL3001' } });
         expect(runStored(source)).toEqual(refused('FAILED'));

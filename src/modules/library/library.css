@@ -1,7 +1,3 @@
-/* Thư viện, trang chỉ báo và danh sách ở trang tác giả. Khung trang và nút dùng của `shell.css`. */
-
-/* ── Chung ───────────────────────────────────────────────────────────────────────────────── */
-
 /* Chữ của người dùng: một chuỗi dài không dấu cách không được đẩy trang rộng ra. */
 .lib-item,
 .lib-title,
@@ -12,7 +8,6 @@
     overflow-wrap: anywhere;
 }
 
-/* Tên của chỉ báo hay tác giả: thứ nổi nhất của trang. */
 .lib-title {
     font-size: var(--fs-5);
     font-weight: 650;
@@ -76,7 +71,6 @@
     color: var(--color-ink2);
 }
 
-/* ── `/library` ──────────────────────────────────────────────────────────────────────────── */
 .lib {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
@@ -150,7 +144,6 @@
     padding: 0 var(--sp-4);
 }
 
-/* Ba hàng vừa khung nhìn và chừa chỗ cho tiêu đề phần cộng đồng, để người xem biết còn phần dưới. */
 .tiles {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
@@ -249,7 +242,6 @@
     padding: var(--sp-5) 0 var(--sp-2);
 }
 
-/* Không có ô nào phía trên thì không cần khoảng cách. */
 .lib-pane > section:first-child > .lib-bar {
     padding-top: 0;
 }
@@ -264,7 +256,6 @@
     margin-top: var(--sp-3);
 }
 
-/* Nằm sát đáy khung khi danh sách ngắn. */
 .lib .foot {
     margin-top: auto;
     padding-inline: 0;
@@ -274,7 +265,6 @@
     padding-bottom: var(--sp-5);
 }
 
-/* Một dòng: tên, câu mô tả, rồi ai viết và bao nhiêu người dùng. Cả dòng bấm được. */
 .lib-item {
     position: relative;
     display: grid;
@@ -337,7 +327,6 @@
     margin-right: auto;
 }
 
-/* Hàng thứ hai: nhóm, và bản sửa thì ghi bản gốc. */
 .lib-item .lib-more-facts {
     grid-column: 1 / -1;
     justify-content: flex-start;
@@ -349,8 +338,6 @@
     color: var(--color-accent);
 }
 
-/* ── `/indicator/[slug]` ───────────────────────────────────────────────────────────────────
-   Cột trái để đọc, cột phải để tra; không khung, chỉ mã nguồn có nền. */
 .ind,
 .lib-page {
     padding: var(--sp-6) var(--sp-5);
@@ -457,7 +444,6 @@
     color: var(--color-ink);
 }
 
-/* Chỉ cuộn ngang: khung cuộn dọc duy nhất là cả trang. */
 .ind-source,
 .ind-call {
     margin: var(--sp-2) 0 0;
@@ -470,7 +456,6 @@
     tab-size: 4;
 }
 
-/* Một dòng để chép: bấm là chọn cả dòng, dài thì cuộn trong khung của nó. */
 .ind-call {
     -webkit-user-select: all; /* Safari chỉ hiểu tên này. */
     user-select: all;
@@ -512,7 +497,6 @@
     font-weight: 600;
 }
 
-/* ── Dưới 1024 px ────────────────────────────────────────────────────────────────────────── */
 @media (max-width: 1023px) {
     /* Đầu trang cuộn theo danh sách, nên cả trang vẫn là một khung cuộn. */
     .lib {
@@ -549,7 +533,6 @@
         padding: var(--sp-2) 0;
     }
 
-    /* Hai tên cùng phần đầu phải phân biệt được: tên và mô tả xuống tới hai hàng. */
     .lib-name,
     .lib-item .lib-text:not(:empty) {
         display: -webkit-box;
@@ -583,7 +566,6 @@
 }
 
 @media (max-width: 639px) {
-    /* Nút chữ xuống hàng riêng: chữ thẳng lề với phần trên và dưới nó. */
     .ind-actions > .btn-text {
         margin-left: calc(-1 * var(--sp-2));
     }
@@ -598,7 +580,6 @@
     }
 
     #preview-symbol {
-        /* Như ô tìm: dưới 16px thì iPhone tự phóng to trang. */
         width: 7em;
         font-size: 16px;
     }
@@ -613,14 +594,12 @@
         padding-right: var(--sp-2);
     }
 
-    /* Màn hẹp: dòng dài thì xuống hàng, đọc được mà không phải kéo ngang. */
     .ind-source {
         white-space: pre-wrap;
         overflow-wrap: anywhere;
     }
 }
 
-/* Màn cảm ứng: mọi đích bấm cao ít nhất 40 px. */
 @media (pointer: coarse) {
     .lib-author,
     .lib-back,

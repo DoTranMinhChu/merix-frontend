@@ -1,5 +1,3 @@
-/* Trang mã: dãy số, hàng thẻ của điện thoại, terminal, và ngăn máy chủ dựng sẵn. Kiểu của các ngăn ở
-   `terminal/components/symbol/symbol-panels.css`. */
 .symbol-page {
     position: relative;
     display: flex;
@@ -15,7 +13,6 @@
     min-height: 0;
 }
 
-/* ── Dãy số ───────────────────────────────────────────────────────────────────────────────── */
 .facts {
     display: flex;
     flex: none;
@@ -36,7 +33,6 @@
     margin: 0;
 }
 
-/* Số dài bất thường thì cuộn ngang, không đè lên nhau. */
 .facts-row {
     flex: 1;
     align-items: center;
@@ -85,7 +81,6 @@
     display: none;
 }
 
-/* Ngăn dự báo đang mở đã nói chính con số ấy. */
 .symbol-page[data-tab='forecast'] .f-up {
     display: none;
 }
@@ -119,14 +114,14 @@
     fill: currentColor;
 }
 
-/* ── Hàng thẻ: chỉ khi terminal ở bố cục điện thoại (`LAYOUT_QUERIES.phone`) ──────────────── */
+/* Chỉ khi terminal ở bố cục điện thoại (`LAYOUT_QUERIES.phone`). */
 .symbol-tabs {
     display: none;
     flex: none;
     padding: 0 var(--sp-2);
 }
 
-/* ── Ngăn dựng sẵn: đúng chỗ thanh bên sẽ hiện, tới khi thanh bên có nội dung ─────────────── */
+/* Đúng chỗ thanh bên sẽ hiện, tới khi thanh bên có nội dung. */
 .symbol-aside {
     position: absolute;
     top: 82px;
@@ -163,7 +158,6 @@
     }
 }
 
-/* Dãy số một dòng: thiếu chỗ thì khoảng 52 tuần xuống dòng và khuất, khả năng tăng ở lại. */
 @media (min-width: 1024px) and (max-width: 1099px) {
     .facts dl:last-of-type {
         flex: 1 1 0;
@@ -212,10 +206,6 @@
         line-height: 20px;
     }
 
-    /*
-     * Dòng cuối: khả năng tăng rồi khoảng 52 tuần. Cổ phiếu thì chỉ có một dòng cho cả hai, không đủ chỗ
-     * thì khoảng 52 tuần xuống dòng và khuất; chỉ số có ít ô nên được hai dòng.
-     */
     .facts dl:last-of-type {
         display: flex;
         flex-wrap: wrap;
@@ -239,7 +229,6 @@
         white-space: normal;
     }
 
-    /* Câu ấy đã chiếm hai dòng: các ô còn lại chung một dòng. */
     .facts .facts-row:has(p) dl {
         display: contents;
     }
@@ -253,17 +242,12 @@
         grid-column: span 2;
     }
 
-    /*
-     * Nhiều nhất ba dòng ở mọi thẻ. Thẻ không có biểu đồ thêm mã, giá và %: giá trị nhường chỗ. Mã nghỉ
-     * phiên này thêm ô "Phiên": giá trị và khối ngoại của phiên cũ nhường. Mã đã thôi giao dịch thêm một câu.
-     */
     .symbol-page[data-tab]:not([data-tab='chart']) .f-value,
     .facts dl:has(.f-session) ~ dl > :is(.f-value, .f-foreign),
     .facts-row:has(p) :is(.f-ref, .f-ceil, .f-floor, .f-value, .f-foreign) {
         display: none;
     }
 
-    /* Nút theo dõi đứng ở cuối hàng thẻ: dãy số cần cả bề ngang. */
     .watch {
         position: absolute;
         top: 80px;
@@ -306,7 +290,6 @@
     }
 }
 
-/* Điện thoại nằm ngang: chiều cao là thứ thiếu, thẻ và dãy số chung một hàng, dãy số cuộn ngang. */
 @media (max-height: 499px) and (pointer: coarse) {
     .symbol-page {
         display: grid;
@@ -337,7 +320,6 @@
         flex-wrap: nowrap;
     }
 
-    /* Khả năng tăng đứng đầu, 52 tuần khuất trước. */
     .facts dl,
     .facts dl:last-of-type {
         display: contents;
@@ -352,7 +334,6 @@
     }
 }
 
-/* Điện thoại, thẻ không có biểu đồ: dãy số mở đầu bằng mã, giá và %. */
 @media (max-width: 599px), (max-height: 499px) and (pointer: coarse) {
     .symbol-page[data-tab]:not([data-tab='chart']) .f-now {
         display: flex;

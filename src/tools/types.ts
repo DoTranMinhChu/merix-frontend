@@ -1,4 +1,3 @@
-/** Kiểu của "Hợp đồng API" lọc mã, kiểm thử và cảnh báo (kế hoạch 6a). JSON camelCase. */
 import type { AlertCondition, Axis, Cell, LineGeometry, Report, Trade } from '@merix/analysis';
 import type { BarWindow } from '../library/types';
 import type { Params } from '../terminal/formula/protocol';
@@ -9,7 +8,6 @@ export interface ScanRequest {
     target: FormulaTarget;
     params: Params;
     timeframe: '1D' | '1W' | '1M';
-    /** Thoả trong bao nhiêu nến gần nhất, 1–20. */
     within: number;
 }
 
@@ -22,7 +20,6 @@ export interface ScanStatus {
     done: number;
     total: number;
     reason: ScanFailure | null;
-    /** Phiên mới nhất của thị trường. */
     session: string | null;
     /** Số mã đã có phiên đó. */
     current: number;
@@ -70,7 +67,6 @@ export type StopReason = 'REMOVED' | 'FAILED' | 'DELISTED' | 'EXPIRED';
 export interface AlertInput {
     symbol: string;
     kind: AlertKind;
-    /** `null` khi `FORMULA`. */
     condition: AlertCondition | null;
     /** Đơn vị của biểu đồ. `INDICATOR`: `null` là so với giá đóng cửa. */
     level: number | null;
@@ -87,7 +83,7 @@ export interface AlertInput {
 
 /**
  * Bật lại (`ACTIVE`) hay đổi mức, đổi điều kiện thì xét tiếp từ phiên mới nhất. `level` luôn đi kèm
- * `priceBasis` của nến mà người đặt đang nhìn: thiếu là `BASIS_CHANGED` với mã từng được điều chỉnh giá.
+ * `priceBasis` của nến đang nhìn: thiếu là `BASIS_CHANGED` với mã từng được điều chỉnh giá.
  */
 export type AlertPatch = { state?: 'ACTIVE' | 'PAUSED' } & Partial<
     Pick<AlertInput, 'condition' | 'level' | 'priceBasis' | 'repeat' | 'expiresOn' | 'message'>
@@ -111,10 +107,7 @@ export interface AlertView extends Omit<AlertInput, 'target' | 'geometry' | 'pri
     } | null;
 }
 
-/**
- * Một lần báo. Xoá cảnh báo thì các lần báo của nó cũng mất, nên mã và mô tả tra được trong danh sách
- * cảnh báo.
- */
+/** Xoá cảnh báo thì các lần báo của nó cũng mất, nên mã và mô tả tra được trong danh sách cảnh báo. */
 export interface AlertFire extends NonNullable<AlertView['lastFire']> {
     alertId: string;
 }

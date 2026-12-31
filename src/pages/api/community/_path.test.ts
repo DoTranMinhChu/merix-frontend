@@ -1,4 +1,4 @@
-/** Proxy `/api/community`. Tên file bắt đầu bằng `_` để Astro không biến nó thành một route. */
+/** Tên file bắt đầu bằng `_` để Astro không biến nó thành một route. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
@@ -28,9 +28,7 @@ interface Call {
     origin?: string;
     type?: string;
     token?: string | null;
-    /** Tài khoản trang nói nó thuộc về; null là không gửi (trang dựng cho khách). */
     account?: string | null;
-    /** Middleware chưa hỏi được backend về phiên. */
     unknown?: boolean;
 }
 
@@ -66,7 +64,7 @@ function call(method: string, path: string, options: Call = {}): Promise<Respons
 
 const sent = () => calls.map((c) => `${c.init.method} ${c.url.replace('http://backend.test', '')}`);
 
-/** Mọi cặp được phép: phương thức, đường của trình duyệt, đường của backend, có thân không. */
+/** Phương thức, đường của trình duyệt, đường của backend, có thân không. */
 const ROUTES = [
     ['PUT', 'likes/12', 'likes/12', false],
     ['DELETE', 'likes/12', 'likes/12', false],
@@ -258,7 +256,6 @@ describe('/api/community', () => {
     });
 
     it.each(ROUTES)('a page built for another account is refused: %s %s', async (method, path) => {
-        // `null`: trang dựng lúc chưa đăng nhập.
         for (const account of ['8', '', '07', null]) {
             const res = await call(method, path, { account });
             expect(res.status).toBe(401);

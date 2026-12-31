@@ -1,20 +1,5 @@
-/**
- * Kieu du lieu khop API THAT cua main-service.
- *
- * # Phase 1 viet bang phong doan, Phase 4 sua theo thuc te
- *
- * Ban Phase 1 doan `asset` la ban ghi day du va `level` la chu thuong; API that tra mot tham
- * chieu gon (`AssetRef`) voi `level` SCREAMING_SNAKE theo ADR-019. `DataStatus` cung khac han.
- * Giu lai ghi chu nay de lan sau nho: kieu viet tay theo phong doan se lech, va cho no lech im
- * lang la cach de trang hien `undefined`.
- *
- * Doi chieu that nam o `src/core/api/types.test.ts` — no doc truc tiep
- * `contracts/openapi.json` (sinh tu backend) nen hai ben khong the lech nhau ma van xanh.
- */
-/** Cap tai san. SCREAMING_SNAKE theo ADR-019, khop enum `asset_level` cua Postgres. */
 export type AssetLevel = 'MARKET' | 'SECTOR' | 'STOCK';
 
-/** Tham chieu tai san trong phan hoi du bao. Gon hon ban ghi `asset` day du. */
 export interface AssetRef {
     level: AssetLevel;
     symbol: string;
@@ -24,18 +9,16 @@ export interface AssetRef {
 
 export interface DataStatus {
     latestTradingDate: string | null;
-    /** So ngay lich tu phien moi nhat toi hom nay. Lon nghia la du lieu dang cu. */
     lagDays: number | null;
     assetsWithPrices: number;
     priceRows: number;
-    /** Dang `"229/1754"` — ty le that, khong phai phan tram lam tron. */
+    /** Dạng `"229/1754"`. */
     corporateActionCoverage: string;
-    /** When the counts were computed (off the request path); null if never. */
+    /** Lúc tính các số đếm; null khi chưa tính lần nào. */
     refreshedAt: string | null;
     disclaimer: string;
 }
 
-/** Một phiên ngày của biểu đồ engine (`GET /api/v1/chart/{symbol}/bars`). */
 export interface ChartBarDto {
     date: string;
     /** OHLC theo `adjust`; phiên chỉ có giá đóng cửa thì open/high/low bằng close và `ohlcFilled`. */
@@ -61,18 +44,13 @@ export interface ChartBars {
     level: AssetLevel;
     exchange: string | null;
     unit: 'VND' | 'POINT';
-    /**
-     * Lúc giá điều chỉnh của mã bị tính lại lần gần nhất (RFC3339 UTC, sáu chữ số phần giây, ví dụ
-     * `2026-12-09T14:20:31.123456Z`): giá đã điều chỉnh tính theo mốc này. Null khi mã chưa từng
-     * bị tính lại.
-     */
+    /** Lúc giá điều chỉnh của mã bị tính lại lần gần nhất (RFC3339 UTC, sáu chữ số phần giây); null khi chưa từng. */
     priceBasis: string | null;
     bars: ChartBarDto[];
     /** Truyền làm `before` để lấy trang cũ hơn; null là hết lịch sử. */
     nextBefore: string | null;
 }
 
-/** Sự kiện làm đổi giá ở ngày giao dịch không hưởng quyền. */
 export interface ChartEventDto {
     exDate: string;
     code: 'DIV' | 'ISS';
@@ -90,9 +68,7 @@ export interface ChartEvents {
  * [sessionTime(from), sessionTime(to) + 1 ngày) nhân với `factor`; ngoài mọi đoạn thì giữ nguyên.
  */
 export interface ChartAdjustmentDto {
-    /** Phiên đầu của đoạn, YYYY-MM-DD. */
     from: string;
-    /** Phiên cuối của đoạn (bao gồm), YYYY-MM-DD. */
     to: string;
     factor: number;
 }
@@ -104,5 +80,4 @@ export interface ChartAdjustments {
     items: ChartAdjustmentDto[];
 }
 
-/** Du lieu cu hon nguong nay thi trang phai noi ro. */
 export const STALE_LAG_DAYS = 5;

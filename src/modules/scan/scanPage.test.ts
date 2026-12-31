@@ -2,7 +2,6 @@
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import type { TerminalProps } from '../../terminal/components/Terminal';
 
-// Trang ở trình duyệt; biểu đồ và bảng "của tôi" là bản giả, chỉ ghi ai gọi gì theo thứ tự.
 const calls = vi.hoisted(() => [] as unknown[][]);
 const fake = vi.hoisted(() => ({
     props: null as unknown,
@@ -94,7 +93,6 @@ const press = (key: string) =>
         new KeyboardEvent('keydown', { key, bubbles: true, cancelable: true }),
     );
 
-/** Trang của ca trước không được nghe phím của ca sau. */
 const heard: [string, EventListener][] = [];
 beforeEach(() => {
     vi.useFakeTimers();
@@ -201,7 +199,6 @@ it('another condition changes the table, the address and the indicators, and kee
     expect(current()).toBe('BBB');
     expect(calls).toContainEqual(['indicators', [{ defId: 'rsi' }]]);
     expect(document.querySelector('[data-set=kl]')!.hasAttribute('hidden')).toBe(true);
-    // Mã đổi từ chính biểu đồ: đánh dấu dòng, không gọi biểu đồ lần nữa.
     calls.length = 0;
     (fake.props as TerminalProps).onSymbol!('DDD');
     await settle();
@@ -252,7 +249,6 @@ it('coming back to my own results finds the row and the place in the list', asyn
     const { onListed } = fake.mine as { onListed(): void };
     onListed();
     expect([current(), pane.scrollTop]).toEqual(['FPT', 90]);
-    // Danh sách lọc lại sau đó thì không nhảy nữa.
     pane.scrollTop = 0;
     onListed();
     expect(pane.scrollTop).toBe(0);

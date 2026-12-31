@@ -1,11 +1,7 @@
 /**
- * Proxy `/api/library/*` → thư viện chỉ báo của backend.
- *
- * Chỉ đúng các cặp phương thức và đường dẫn dưới đây: không bao giờ chuyển tiếp đường dẫn tuỳ ý
- * (kể cả `/api/v1/admin/*`). Mọi phản hồi `no-store`: bundle mang `latest` và trạng thái gỡ.
- *
- * Lớp chặn thứ hai cho công thức ẩn, phòng khi backend trả sai: danh sách, bundle và kết quả chạy
- * chỉ gồm các trường của hợp đồng, bundle bỏ mã của bản không mở, lỗi không kèm `message`.
+ * Chỉ chuyển tiếp các cặp phương thức và đường dẫn dưới đây. Mọi phản hồi `no-store`: bundle mang `latest` và
+ * trạng thái gỡ. Lớp chặn thứ hai cho công thức ẩn, phòng khi backend trả sai: phản hồi chỉ gồm các trường của
+ * hợp đồng, bundle bỏ mã của bản không mở, lỗi không kèm `message`.
  */
 import type { APIRoute } from 'astro';
 import { tokenClaims } from '@core/api/account-types';
@@ -16,12 +12,11 @@ import { readTextLimited } from '@core/api/body';
 import { isSameOrigin, readSession } from '@core/api/session';
 
 const MAX_BODY_BYTES = 200_000;
-/** Đăng, chạy và đọc mã ẩn: phải dài hơn hạn 5 giây của `main-service`. */
+/** Dài hơn hạn 5 giây của `main-service`, để nhận được mã lỗi của chính nó. */
 const SLOW_TIMEOUT_MS = 6000;
 const ID = '[1-9]\\d{0,14}';
 /** Mã định danh của một chỉ báo, như `slugError`. */
 const SLUG = '[a-z][a-z0-9_]{2,39}';
-/** Ba giá trị của hợp đồng; `SELL` không nằm trong đó. */
 const SIGNALS: readonly string[] = ['FILTER', 'COLUMN', 'BUY'] satisfies Signal[];
 
 type Method = 'GET' | 'POST' | 'PATCH' | 'PUT';
@@ -36,10 +31,8 @@ interface Route {
     guest?: true;
     /** Thân mang mã nguồn của người gọi: chỉ khi đó vị trí của lỗi mới được trả về. */
     sendsSource?: true;
-    /** Tham số truy vấn được chuyển tiếp. */
     query?: string[];
     timeoutMs?: number;
-    /** Lọc dữ liệu trước khi trả cho trình duyệt. */
     clean?: (data: unknown) => unknown;
     /** Trình duyệt bỏ request thì bỏ luôn lời gọi backend. Không dùng cho request ghi. */
     abortable?: true;
@@ -112,7 +105,6 @@ export const ALL: APIRoute = async ({ url, request, cookies, locals, clientAddre
 
     let token: string | undefined;
     if (!target.open) {
-        // Middleware đã thử làm mới phiên trước khi tới đây.
         const session = readSession(cookies).token;
         const claims = session && tokenClaims(session);
         const account = request.headers.get('x-merix-account');
@@ -133,7 +125,6 @@ export const ALL: APIRoute = async ({ url, request, cookies, locals, clientAddre
         if (text === null) {
             // `run` không mang mã nguồn.
             const res = fail(413, target.guest ? 'REQUEST_TOO_LARGE' : 'SOURCE_TOO_LARGE');
-            // Phần thân còn lại không được đọc: kết nối này không dùng lại được.
             res.headers.set('Connection', 'close');
             return res;
         }

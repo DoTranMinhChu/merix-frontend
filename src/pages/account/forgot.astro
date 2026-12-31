@@ -1,5 +1,4 @@
 ---
-/** Quên mật khẩu. Câu trả lời không cho biết email có tài khoản hay không. */
 import { errorMessage, localePath } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
 import { forgotPassword } from '@core/api/account';
@@ -24,7 +23,7 @@ if (Astro.request.method === 'POST') {
     const form = await Astro.request.formData();
     email = String(form.get('email') ?? '').trim();
     const res = await forgotPassword(email, Astro.clientAddress);
-    // Lỗi ở đây là giới hạn tần suất hay mất kết nối, không phụ thuộc email có tài khoản hay không.
+    // Lỗi ở đây không phụ thuộc email có tài khoản hay không, nên hiện ra không làm lộ điều đó.
     if (res.kind === 'ok') sent = true;
     else error = errorMessage(t, res);
 }

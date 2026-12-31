@@ -16,7 +16,8 @@ import { encodeView } from '../workspace/share';
 import { createWorkspaceStore } from '../state/workspace';
 import { ChartGrid } from './ChartGrid';
 import { fakeMarket } from './symbol/fixture';
-import { loadShare, Terminal } from './Terminal';
+import { loadShare } from './pageLinks';
+import { Terminal } from './Terminal';
 
 interface FakeCell {
     symbol: string;
@@ -250,6 +251,22 @@ describe('Terminal', () => {
         expect(heard).toEqual(['HPG']);
         expect(data.get(WORKSPACE_KEY)).toBe(saved);
         expect(location.href).toBe(before);
+    });
+
+    it('a workspace of a newer version stays as it is, and one notice says why', async () => {
+        const saved = JSON.stringify({ ...DEFAULT_WORKSPACE, version: 99 });
+        data.set(WORKSPACE_KEY, saved);
+        render(() => <Terminal symbol="HPG" locale="vi" />);
+        const shown = () =>
+            document.body.textContent!.split(terminalT('vi')('notice.newerData')).length - 1;
+        const press = (n: number) =>
+            fireEvent.keyDown(document.body, { key: `${n}`, code: `Digit${n}`, altKey: true });
+        press(2);
+        await vi.waitFor(() => expect(shown()).toBe(1));
+        press(1);
+        await new Promise((r) => setTimeout(r, 50));
+        expect(shown()).toBe(1);
+        expect(data.get(WORKSPACE_KEY)).toBe(saved);
     });
 
     it('puts the URL symbol in the active slot, upper-cased', () => {
@@ -1624,11 +1641,13 @@ describe('ChartGrid', () => {
         );
         render(() => (
             <ChartGrid
-                ws={store.ws}
-                actions={store.actions}
-                link={new ChartLink()}
-                mode={() => 'desktop'}
-                locale="vi"
+                page={{
+                    ws: store.ws,
+                    actions: store.actions,
+                    link: new ChartLink(),
+                    mode: () => 'desktop',
+                    locale: 'vi',
+                }}
             />
         ));
         expect(slots()).toHaveLength(4);

@@ -1,7 +1,4 @@
-/**
- * Lọc câu trả lời của lọc mã, kiểm thử và cảnh báo trước khi gửi cho trình duyệt: lớp chặn thứ hai
- * cho công thức ẩn, phòng khi backend trả thừa mã nguồn, dãy tín hiệu hay lệnh của từng tổ hợp.
- */
+/** Lọc câu trả lời trước khi gửi cho trình duyệt: lớp chặn thứ hai cho công thức ẩn, phòng khi backend trả thừa. */
 import type { Cell, Report, Trade } from '@merix/analysis';
 import type { AlertFire, AlertView, ScanStatus, TestReply } from '../../tools/types';
 import { pick, type ShapeOf } from './pick';
@@ -108,13 +105,11 @@ export function pickScan(data: unknown): unknown {
     return scan && scan.state !== 'DONE' ? { ...scan, rows: [] } : scan;
 }
 
-/** `null` khi không phải một lần kiểm thử hay một lượt dò. */
 export function pickTest(data: unknown): unknown {
     const kind = (data as { kind?: unknown } | null)?.kind;
     return kind === 'test' || kind === 'sweep' ? pick(data, TEST[kind]) : null;
 }
 
-/** Một cảnh báo, hay cả danh sách. */
 export const pickAlerts = (data: unknown): unknown => pick(data, ALERT);
 export const pickFires = (data: unknown): unknown =>
     pick(data, { alertId: null, ...FIRE } satisfies ShapeOf<AlertFire>);

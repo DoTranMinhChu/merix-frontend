@@ -109,6 +109,7 @@ describe('diagnostic', () => {
         ['notCallable', 'plot(close[1](1))', 'series'],
         ['inputDefaultMismatch', 'input n = int("a")', 'this input'],
         ['unknownArgument', 'plot(close, nope = 1)', 'nope'],
+        ['unknownChoice', 'plot(close, style = "dotz")', '"dotz"'],
         ['recursion', 'fn f(x) = f(x)', 'f'],
     ] as const)('%s for `%s` names %s', (code, body, name) => {
         const found = compile(`indicator("T")\n${body}`).diagnostics.filter(

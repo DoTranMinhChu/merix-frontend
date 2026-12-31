@@ -1,10 +1,4 @@
-/**
- * Proxy `/api/tools/*` → lọc mã, kiểm thử ở máy chủ và cảnh báo của backend.
- *
- * Chỉ đúng các cặp phương thức và đường dẫn dưới đây: không bao giờ chuyển tiếp đường dẫn hay truy
- * vấn tuỳ ý (kể cả `/api/v1/admin/*`, `/api/v1/dev/*`). Mọi phản hồi `no-store`, và chỉ gồm các
- * trường của hợp đồng.
- */
+/** Chỉ chuyển tiếp các cặp phương thức và đường dẫn dưới đây. Mọi phản hồi `no-store`, và chỉ gồm các trường của hợp đồng. */
 import type { APIRoute } from 'astro';
 import { tokenClaims } from '@core/api/account-types';
 import { readTextLimited } from '@core/api/body';
@@ -27,9 +21,7 @@ interface Route {
     /** `$1` là id trong `pattern`. */
     path: string;
     methods: Method[];
-    /** Chỉ giữ các trường của hợp đồng. */
     clean: (data: unknown) => unknown;
-    /** Khách cũng dùng được: không có phiên thì gửi không kèm token. */
     guest?: true;
     /** Trình duyệt bỏ request thì bỏ luôn lời gọi backend. Không dùng cho request ghi. */
     abortable?: true;
@@ -105,7 +97,6 @@ export const ALL: APIRoute = async ({ url, request, cookies, locals, clientAddre
     const type = request.headers.get('content-type')?.toLowerCase() ?? '';
     if (hasBody && !type.startsWith('application/json')) return fail(415, 'UNSUPPORTED_MEDIA_TYPE');
 
-    // Middleware đã thử làm mới phiên trước khi tới đây.
     const { token } = readSession(cookies);
     const claims = token && tokenClaims(token);
     const account = request.headers.get('x-merix-account');
@@ -123,7 +114,7 @@ export const ALL: APIRoute = async ({ url, request, cookies, locals, clientAddre
     let rawBody: string | undefined;
     if (hasBody) {
         const text = await readTextLimited(request, MAX_BODY_BYTES);
-        // Phần thân còn lại không được đọc: kết nối này không dùng lại được.
+        // Thân còn lại không được đọc: kết nối này không dùng lại được.
         if (text === null) return fail(413, 'SOURCE_TOO_LARGE', { Connection: 'close' });
         rawBody = text;
     }
@@ -149,7 +140,6 @@ export const ALL: APIRoute = async ({ url, request, cookies, locals, clientAddre
                 : { 'Retry-After': String(result.retryAfter) },
             sentSource(path, rawBody) ? result.position : undefined,
         );
-    // Đã xoá là 204, không gì khác.
     if (method === 'DELETE')
         return result.data === null && !result.unreadable
             ? new Response(null, { status: 204, headers: NO_STORE })

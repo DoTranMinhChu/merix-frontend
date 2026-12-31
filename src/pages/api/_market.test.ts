@@ -1,6 +1,4 @@
-/**
- * Proxy `/api/market`. Tên file bắt đầu bằng `_` để Astro không biến nó thành một route.
- */
+/** Tên file bắt đầu bằng `_` để Astro không biến nó thành một route. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));

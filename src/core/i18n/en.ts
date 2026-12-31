@@ -1,10 +1,3 @@
-/**
- * Catalog tiếng Anh.
- *
- * Gõ kiểu là `Catalog` — hình dạng lấy từ `vi.ts`. Thiếu một khoá, thừa một khoá, hay một hàm
- * nhận sai tham số đều là lỗi lúc `astro check`. Đó là toàn bộ lý do `vi` là nguồn sự thật thay
- * vì hai file song song tự do.
- */
 import type { Catalog } from './vi';
 
 export const en: Catalog = {
@@ -45,7 +38,6 @@ export const en: Catalog = {
     'load.sourceHealth': 'Could not read the source route health',
     'load.generic': 'Could not read',
 
-    // ── Bổ sung cho trang chủ và bảng cổ phiếu ─────────────────────────────────────────────
     'home.noscriptNote':
         'Enable JavaScript to switch tabs, sort the board and watch stocks. Search still works without it.',
     'home.filterBySector': 'Filter by sector',
@@ -194,6 +186,5 @@ export const en: Catalog = {
     'board.noSector': 'No stock of this sector in the list you are viewing.',
     'board.none': 'No stock in this list.',
 
-    // ── Indicator library (`/library`, `/indicator/[slug]`) ────────────────────────────────
     'shell.library': 'Library',
 };

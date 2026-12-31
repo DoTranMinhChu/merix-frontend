@@ -133,7 +133,10 @@ describe('readWorkspace', () => {
     it('trang "objects" của thanh bên đọc lại được', () => {
         const sidebar = { collapsed: false, width: 320, page: 'objects' };
         let raw: string | null = null;
-        const storage = { setItem: (_k: string, v: string) => void (raw = v) } as Storage;
+        const storage = {
+            getItem: () => null,
+            setItem: (_k: string, v: string) => void (raw = v),
+        } as unknown as Storage;
         writeWorkspace(ws({ sidebar: sidebar as TerminalWorkspace['sidebar'] }), storage);
         expect(readWorkspace(raw).sidebar).toEqual(sidebar);
     });
@@ -171,7 +174,10 @@ describe('readWorkspace', () => {
         ];
         const saved = setSlot(ws({ layout: 'quad', activeSlot: 2 }), 2, { indicators });
         let raw: string | null = null;
-        const storage = { setItem: (_k: string, v: string) => void (raw = v) } as Storage;
+        const storage = {
+            getItem: () => null,
+            setItem: (_k: string, v: string) => void (raw = v),
+        } as unknown as Storage;
         writeWorkspace(saved, storage);
         expect(JSON.parse(raw!).version).toBe(4);
         expect(readWorkspace(raw)).toEqual(saved);
@@ -556,13 +562,36 @@ describe('rememberSymbol, openSymbol, writeWorkspace', () => {
         expect(r.recentSymbols[0]).toBe('HPG');
     });
 
-    it('writeWorkspace trả false khi setItem ném lỗi hoặc không có kho', () => {
+    it('writeWorkspace trả failed khi setItem ném lỗi hoặc không có kho', () => {
         const bad = {
             setItem: () => {
                 throw new Error('SecurityError');
             },
         } as unknown as Storage;
-        expect(writeWorkspace(DEFAULT_WORKSPACE, bad)).toBe(false);
-        expect(writeWorkspace(DEFAULT_WORKSPACE, null)).toBe(false);
+        expect(writeWorkspace(DEFAULT_WORKSPACE, bad)).toBe('failed');
+        expect(writeWorkspace(DEFAULT_WORKSPACE, null)).toBe('failed');
+    });
+
+    it('indicators this version does not know survive a read and a write, in place', () => {
+        const indicators = [
+            { id: 'next:a', defId: 'next', params: { length: 5 } },
+            { id: 'sma:a', defId: 'sma' },
+            { id: 'later:a', defId: 'later' },
+        ];
+        const read = readWorkspace(JSON.stringify({ version: 4, slots: [{ indicators }] }));
+        expect(read.slots[0]!.indicators).toEqual([{ id: 'sma:a', defId: 'sma' }]);
+        let written = '';
+        const storage = {
+            getItem: () => null,
+            setItem: (_k: string, v: string) => void (written = v),
+        } as unknown as Storage;
+        expect(writeWorkspace(read, storage)).toBe('saved');
+        const [slot] = JSON.parse(written).slots;
+        expect(slot.indicators).toEqual(indicators);
+        expect(slot).not.toHaveProperty('unknownIndicators');
+        // Bản của máy khác cũng qua một lần đọc rồi ghi.
+        const older = JSON.stringify({ version: 3, slots: [{ indicators }] });
+        const device = JSON.stringify({ version: 4, sidebar: { page: 'watchlist' } });
+        expect(JSON.parse(keepChosenPage(older, device)).slots[0].indicators).toEqual(indicators);
     });
 });

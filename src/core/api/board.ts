@@ -1,8 +1,4 @@
-/**
- * Hàm thuần cho bảng giá: biên độ trần/sàn, bước giá, màu giá, báo giá cuối phiên.
- * Giá cổ phiếu lưu bằng đồng (FPT 47050): mọi phép tính ở đây chạy trên đồng, chỉ khi hiển thị
- * mới chia 1.000 (xem `formatBoardPrice`).
- */
+/** Giá cổ phiếu tính bằng đồng; chỉ khi hiển thị mới chia 1.000 (`formatBoardPrice`). */
 import type { MarketAsset } from './market';
 
 export type Exchange = 'HSX' | 'HNX' | 'UPCOM';
@@ -14,14 +10,12 @@ function isExchange(x: string | null): x is Exchange {
     return x === 'HSX' || x === 'HNX' || x === 'UPCOM';
 }
 
-/** Bước giá. Chỉ HSX có ba bậc; HNX và UPCOM cố định 100đ. */
 export function tickSize(price: number, exchange: Exchange): number {
     if (exchange !== 'HSX') return 100;
     if (price < 10_000) return 10;
     return price < 50_000 ? 50 : 100;
 }
 
-/** Trần làm tròn xuống, sàn làm tròn lên theo bước giá; `null` khi không có biên độ để tính. */
 export function priceLimits(
     ref: number,
     exchange: string | null,

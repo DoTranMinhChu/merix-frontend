@@ -49,12 +49,12 @@ describe('cachedApiGet', () => {
 
     it('evicts the oldest entry when full', async () => {
         for (let i = 0; i < 500; i++) await cachedApiGet(`/p${i}`, { timeoutMs: 100 });
-        await cachedApiGet('/p0', { timeoutMs: 100 }); // still cached
+        await cachedApiGet('/p0', { timeoutMs: 100 });
         expect(calls).toHaveLength(500);
-        await cachedApiGet('/new', { timeoutMs: 100 }); // 501st: evicts /p0 only
-        await cachedApiGet('/p1', { timeoutMs: 100 }); // still cached
+        await cachedApiGet('/new', { timeoutMs: 100 }); // mục thứ 501: chỉ đẩy /p0
+        await cachedApiGet('/p1', { timeoutMs: 100 });
         expect(calls).toHaveLength(501);
-        await cachedApiGet('/p0', { timeoutMs: 100 }); // refetched
+        await cachedApiGet('/p0', { timeoutMs: 100 });
         expect(calls).toHaveLength(502);
     });
 
@@ -64,7 +64,6 @@ describe('cachedApiGet', () => {
             await cachedApiGet(`/search${i}`, { timeoutMs: 100, fromVisitor: true });
         await cachedApiGet('/page', { timeoutMs: 100 });
         expect(calls.filter((url) => url.endsWith('/page'))).toHaveLength(1);
-        // Kho của khách vẫn có trần của nó.
         await cachedApiGet('/search0', { timeoutMs: 100, fromVisitor: true });
         expect(calls.filter((url) => url.endsWith('/search0'))).toHaveLength(2);
     });
@@ -88,7 +87,6 @@ describe('cachedApiGet', () => {
             answer(status);
             expect(await get(61_000)).toBe(good);
             expect(calls).toHaveLength(2);
-            // Mười giây đầu không hỏi lại, sau đó hỏi lại.
             expect(await get(9_000)).toBe(good);
             expect(calls).toHaveLength(2);
             answer(200);

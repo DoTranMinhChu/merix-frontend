@@ -1,7 +1,6 @@
 /**
- * Lưới chặn ngân sách tải của trang mã (`/asset/[symbol]`): duyệt import tĩnh từ điểm vào của nó và
- * khẳng định các phần nạp chậm không lọt vào gói đầu.
- * Import kiểu (`import type`, `export type`) bị xoá khi build nên không tính; `import()` động cũng không.
+ * Duyệt import tĩnh từ điểm vào của trang mã: các phần nạp chậm không được lọt vào gói đầu.
+ * Import kiểu bị xoá khi build nên không tính; `import()` động cũng không.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { dirname, relative, resolve } from 'node:path';
@@ -22,7 +21,6 @@ const ALIASES: [string, string][] = [
 const FROM = /^\s*(?:import|export)\s+(?!type\b)[^;'"]*?\bfrom\s*['"]([^'"]+)['"]/gm;
 const BARE = /^\s*import\s*['"]([^'"]+)['"]/gm;
 
-/** Đường file của một import, hoặc null với gói npm và file CSS. */
 function resolveImport(spec: string, from: string): string | null {
     if (spec.endsWith('.css')) return null;
     let base: string;
@@ -43,7 +41,6 @@ function resolveImport(spec: string, from: string): string | null {
     return hit;
 }
 
-/** Nhiều đồ thị đi qua cùng các file: mỗi file chỉ đọc một lần. */
 const known = new Map<string, [string, string | null][]>();
 function importsOf(file: string): [string, string | null][] {
     let found = known.get(file);
@@ -79,9 +76,6 @@ function staticGraph(entry: string): { files: string[]; packages: string[] } {
 }
 
 describe('asset page imports', () => {
-    /**
-     * Dãy số và phần ngoài terminal nằm trong lượt tải đầu; bảng, tin và cách đọc dự báo thì không.
-     */
     it('the symbol panels are only loaded with import()', () => {
         const { files } = staticGraph(resolve(ROOT, 'src/terminal/main.ts'));
         expect(files).toContain('src/terminal/components/symbol/facts.ts');
@@ -94,7 +88,6 @@ describe('asset page imports', () => {
         '%s loads account sync only with import()',
         (entry) => {
             const { files } = staticGraph(resolve(ROOT, 'src', entry));
-            // Trang mã có cả hai: phần nạp ngay của tài khoản nằm ở `boot.ts`.
             expect(files).toContain('src/account/boot.ts');
             expect(
                 files.filter(
@@ -103,9 +96,7 @@ describe('asset page imports', () => {
                         !/^src\/account\/(boot|announce|editorBuffer|keptAge)\.ts$/.test(f),
                 ),
             ).toEqual([]);
-            // Câu báo cũng vậy: `state/accountSync.ts` và catalog của nó.
             expect(files.filter((f) => f.endsWith('/accountSync.ts'))).toEqual([]);
-            // Chuông và phần cộng đồng cũng nạp chậm.
             expect(files.filter((f) => /^src\/community\/|i18n\/community/.test(f))).toEqual([]);
         },
     );

@@ -1,5 +1,3 @@
-/** Chỉ giữ các trường của hợp đồng trong câu trả lời của backend, ở mọi tầng. */
-
 /**
  * Các trường được giữ lại; `null` là một giá trị đơn, hay một dãy giá trị đơn. `'params'`: tên trường
  * do công thức đặt nên giữ mọi tên, nhưng chỉ giá trị đơn.

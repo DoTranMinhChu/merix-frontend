@@ -1,8 +1,5 @@
 ---
-/**
- * Một bình luận hay câu trả lời, với các việc người xem làm được. Đã xoá hay đang ẩn thì chỉ còn một
- * câu, giống nhau với mọi người, dù backend có gửi thừa gì.
- */
+/** Đã xoá hay đang ẩn thì chỉ còn một câu, dù backend có gửi thừa gì. */
 import '@modules/library/library.css';
 import './comments.css';
 import { communityT } from '@core/i18n/community';
@@ -21,7 +18,6 @@ interface Props {
     /** Nơi mở sau khi trả lời; thiếu thì ở lại trang. */
     replyGoto?: string;
     pinned?: boolean;
-    /** Có nút ghim: chỉ bình luận gốc, chỉ với tác giả chỉ báo. */
     canPin?: boolean;
 }
 const { comment, indicatorId, href, replyGoto, pinned = false, canPin = false } = Astro.props;

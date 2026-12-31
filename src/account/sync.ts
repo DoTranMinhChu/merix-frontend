@@ -44,12 +44,14 @@ import {
     type SyncMeta,
 } from './meta';
 import {
+    baseOf,
     diffLists,
     isDrawingsDoc,
     listDigest,
     listPositions,
     mergeDrawings,
     planPull,
+    type EditedList,
     type PullPlan,
     type SyncSnapshot,
 } from './plan';
@@ -296,13 +298,15 @@ function note(
         const positions = listPositions(state.lists, meta);
         for (const id of put) {
             const at = state.lists.findIndex((l) => l.id === id);
-            const { v = 0, sent } = own(meta.lists, id) ?? {};
-            const seen = listDigest(state.lists[at]!, positions[at]!);
-            meta.lists[id] = { v, digest: seen, dirty: true, sent };
+            const last = own(meta.lists, id);
+            const digest = listDigest(state.lists[at]!, positions[at]!);
+            const next: EditedList = { v: last?.v ?? 0, digest, dirty: true, base: baseOf(last) };
+            meta.lists[id] = { ...next, sent: last?.sent };
         }
         for (const id of del) {
-            const { v, digest: last, sent } = meta.lists[id]!;
-            meta.lists[id] = { v, digest: last, dirty: true, deleted: true, sent };
+            const { v, digest, sent } = meta.lists[id]!;
+            const next: EditedList = { v, digest, dirty: true, base: baseOf(meta.lists[id]) };
+            meta.lists[id] = { ...next, deleted: true, sent };
         }
         return false;
     }
@@ -556,7 +560,7 @@ function createEngine(userId: number, deps: SyncDeps) {
             else if (entry.sent?.includes(theirs)) meta.docs[id] = { ...base, dirty: true };
         }
         for (const s of snap.watchlists) {
-            const entry = own(meta.lists, s.id);
+            const entry: EditedList | undefined = own(meta.lists, s.id);
             if (!entry?.dirty || entry.v === s.version) continue;
             const sort = s.sort && { column: s.sort.column, dir: s.sort.dir };
             const theirs = listDigest({ ...s, sort }, s.position);
@@ -564,6 +568,7 @@ function createEngine(userId: number, deps: SyncDeps) {
                 meta.lists[s.id] = { v: s.version, digest: theirs };
             else if (entry.sent?.includes(theirs)) {
                 entry.v = s.version;
+                entry.base = theirs;
                 delete entry.sent;
             }
         }
@@ -809,7 +814,18 @@ function createEngine(userId: number, deps: SyncDeps) {
 
         for (const key of plan.removeKeys) {
             const lost = plan.conflictDocs.some((ref) => storageKeyOf(ref) === key);
-            if (lost && storage.getItem(key) !== null) conflicts.push(key);
+            const old = storage.getItem(key);
+            if (lost && old !== null) {
+                if (backUp([[key, old]]).size) {
+                    unbacked.push(key);
+                    const id = unitId(docRefOf(key)!);
+                    const { v } = own(before.docs, id)!;
+                    const held = { dirty: true, refetch: true, error: 'held' } as const;
+                    meta.docs[id] = { v, digest: digest(old), ...held };
+                    continue;
+                }
+                conflicts.push(key);
+            }
             put(key, null);
         }
         // Máy khác đã xoá cả tài liệu hình hay nháp mà máy này còn sửa: nó quay lại máy chủ.
@@ -891,20 +907,21 @@ function createEngine(userId: number, deps: SyncDeps) {
                 hold('newer');
                 continue;
             }
-            // Một trong hai bản hình, hay nháp trên máy, không đọc được thì không gộp hay tách được: bản
-            // trên máy bị thay cả bộ.
-            const broken =
+            // Bản trên máy bị thay cả bộ: loại không gộp hay tách, hoặc hình hay nháp không đọc được.
+            const whole =
                 old !== null &&
-                ((merging && !(isDrawingsDoc(body.raw) && isDrawingsDoc(old))) ||
-                    (splitting && !readDraft(old)));
+                conflict &&
+                (merging
+                    ? !(isDrawingsDoc(body.raw) && isDrawingsDoc(old))
+                    : !splitting || !readDraft(old));
             const same = digest(old) === digest(value);
-            if (failed.has(key) || (broken && !same && backUp([[key, old]]).size)) {
+            if (failed.has(key) || (whole && !same && backUp([[key, old]]).size)) {
                 hold('unbacked');
                 continue;
             }
             // Bản tách được ghi trước khi bản máy chủ đè lên: ngắt giữa chừng thì lần sau gặp lại đúng nó.
             const copy =
-                splitting && !same && !broken && old !== null
+                splitting && !same && !whole && old !== null
                     ? draftCopy(storage, body.raw, old)
                     : null;
             if ((copy && !put(...copy)) || (!same && !put(key, value))) {
@@ -922,7 +939,7 @@ function createEngine(userId: number, deps: SyncDeps) {
                 meta.docs[at] = { v, digest: digest(copy[1]), dirty: true, refetch };
             }
             const lost =
-                broken ||
+                whole ||
                 (merging
                     ? losesDrawing(body.raw, old, last?.ids)
                     : splitting
@@ -949,7 +966,9 @@ function createEngine(userId: number, deps: SyncDeps) {
             (listsUnbacked || !put(WATCHLISTS_STORAGE_KEY, JSON.stringify(plan.watchlists)))
         ) {
             (listsUnbacked ? unbacked : full).push(WATCHLISTS_STORAGE_KEY);
-            const wasThere = (key: string) => own(owed, key) !== undefined || failed.has(key);
+            // Đọc được danh mục mà chưa sao được thì đó là xung đột: dấu cũ của chúng vẫn đúng.
+            const wasThere = (key: string) =>
+                own(owed, key) !== undefined || (failed.has(key) && !oldLists);
             const fresh = listKeys.some(wasThere);
             meta.lists = fresh ? {} : (before?.lists ?? {});
             // Đẩy danh mục xung đột chỉ gặp lại 409: để yên tới khi nó đổi hay tới lượt kéo sau.
@@ -958,15 +977,9 @@ function createEngine(userId: number, deps: SyncDeps) {
             for (const key of listKeys)
                 if (fresh && storage.getItem(key) !== null) keepUnsaved(key);
         } else if (plan.watchlists) {
-            const next = plan.watchlists;
             // Trang nhận bản này qua sự kiện `storage`, thay cho danh mục của người trước.
             strange.delete(WATCHLISTS_STORAGE_KEY);
-            const digestIn = (state: typeof oldLists, id: string) => {
-                const at = state?.lists.findIndex((l) => l.id === id) ?? -1;
-                return at < 0 ? null : listDigest(state!.lists[at]!, at);
-            };
-            if (plan.conflictLists.some((id) => digestIn(oldLists, id) !== digestIn(next, id)))
-                conflicts.push(WATCHLISTS_STORAGE_KEY);
+            if (plan.overruledLists.length) conflicts.push(WATCHLISTS_STORAGE_KEY);
         }
 
         // Kế hoạch dựng lại mục của đơn vị chưa có trên máy chủ: chuyển sang những gì nó không biết.
@@ -1118,7 +1131,8 @@ function createEngine(userId: number, deps: SyncDeps) {
                 entry.v = version;
                 if (unchanged && !deleted) delete entry.dirty;
                 if (entry.error !== 'held') delete entry.error;
-                if (!job.list) {
+                if (job.list) (entry as EditedList).base = entry.dirty && job.digest;
+                else {
                     delete meta.docs[job.id]!.pulled;
                     meta.docs[job.id]!.ids = job.ids;
                 }

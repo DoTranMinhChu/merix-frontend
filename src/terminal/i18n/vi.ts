@@ -82,8 +82,11 @@ const first = {
     'sync.crosshair': 'Chữ thập',
     'sync.timeRange': 'Khoảng thời gian',
 
-    // Nút của thông báo đồng bộ tài khoản; câu báo ở catalog nạp chậm `accountSync.ts`.
     'notice.reload': 'Tải lại',
+    'notice.newerData':
+        'Dữ liệu này đã được lưu bằng phiên bản MERIX mới hơn, nên thay đổi ở trang này không được lưu. Hãy tải lại trang để cập nhật.',
+    'notice.layoutNotSaved':
+        'Không lưu được bố cục biểu đồ: bộ nhớ trình duyệt đầy hoặc bị chặn. Thay đổi sẽ mất khi đóng trang.',
     // Biểu đồ nằm trong trang Lọc mã.
     'notice.unsaved': 'Thay đổi trên biểu đồ ở trang này không được lưu, trừ hình vẽ.',
     'notice.openSymbol': 'Mở trang mã',

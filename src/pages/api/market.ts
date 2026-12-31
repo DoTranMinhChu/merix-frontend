@@ -2,14 +2,11 @@ import type { APIRoute } from 'astro';
 import { apiGet, SSR_BUDGET_MS } from '@core/api/client';
 import { cachedApiGet } from '@core/api/cache';
 
-// Route nay tra MA, khong tra chu hien thi (ADR-035): no la mot API, va chu cua no do
-// catalog i18n cua ben goi quyet dinh — dung mot lop voi loi tu backend.
-// Fixed upstream allowlist: never proxy arbitrary URLs or admin endpoints.
+// Danh sách đường dẫn cố định: không chuyển tiếp địa chỉ tuỳ ý hay đường quản trị. Lỗi trả mã, không trả chữ.
 export const GET: APIRoute = async ({ url, clientAddress: clientIp }) => {
     const kind = url.searchParams.get('kind');
-    // `uncached`: phản hồi của biểu đồ lớn (một trang nến tới ~1 MB), mà cache phản hồi chỉ giới
-    // hạn số mục chứ không giới hạn cỡ, nên khách ẩn danh có thể làm đầy bộ nhớ tiến trình SSR.
-    // `pick`: chỉ trả các trường này, kẻo trang công khai lộ số đếm nội bộ của trạng thái dữ liệu.
+    // `uncached`: phản hồi lớn (một trang nến tới ~1 MB), mà cache chỉ giới hạn số mục chứ không giới hạn cỡ.
+    // `pick`: chỉ trả các trường này, kẻo lộ số đếm nội bộ.
     const routes: Record<
         string,
         { path: string; params: string[]; uncached?: true; pick?: readonly string[] }
@@ -18,14 +15,12 @@ export const GET: APIRoute = async ({ url, clientAddress: clientIp }) => {
             path: '/api/v1/market-snapshot',
             params: ['level', 'search', 'sector', 'symbols', 'after', 'limit'],
         },
-        // Mã đang theo dõi nằm ngoài 250 mã dựng sẵn, mã gợi ý của ô tìm, và các mã cùng ngành.
         board: {
             path: '/api/v1/market-board',
             params: ['symbols', 'limit', 'sector'],
             uncached: true,
         },
         forecast: { path: '/api/v1/m0-forecasts', params: ['symbol'] },
-        // Trang mã: số liệu, phiên, tin của mã đang xem.
         overview: { path: '/api/v1/symbol-overview/{symbol}', params: [] },
         bars: {
             path: '/api/v1/chart/{symbol}/bars',
@@ -38,7 +33,6 @@ export const GET: APIRoute = async ({ url, clientAddress: clientIp }) => {
             params: ['since'],
             uncached: true,
         },
-        // Terminal tự làm mới sau lần nạp dữ liệu ngày (`terminal/data/freshness.ts`).
         status: {
             path: '/api/v1/data-status',
             params: [],

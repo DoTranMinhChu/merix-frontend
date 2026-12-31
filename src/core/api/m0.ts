@@ -1,7 +1,4 @@
-/**
- * Dự báo phát trước giờ mở cửa: `GET /api/v1/m0-forecasts`. `contract.test.ts` đối chiếu với hợp đồng.
- * Tệp này nằm trong lượt tải đầu của trang mã: giữ nhỏ.
- */
+/** Tệp này nằm trong lượt tải đầu của trang mã: giữ nhỏ. */
 import type { AssetRef } from './types';
 
 export type M0State = 'ABSTAIN' | 'NOT_VALIDATED' | 'NO_SIGNAL' | 'SIGNAL';
@@ -41,22 +38,17 @@ export interface M0Forecast {
 export interface M0Forecasts {
     asset: AssetRef;
     originSession: string;
-    /** Phiên đầu tiên sau `originSession`; dự báo được phát trong ngày này, trước 09:00. */
     forecastSession: string;
-    /** 09:00 của phiên kế tiếp theo lịch nghỉ: từ lúc này phải có dự báo mới hơn. */
+    /** 09:00 của phiên kế tiếp: từ lúc này phải có dự báo mới hơn. */
     staleFrom: string;
     issuedAt: string;
     items: M0Forecast[];
 }
 
-/** Con số "1 tuần tới" ở mọi nơi: bảng giá, dòng 1 tuần của trang mã và dãy số trên điện thoại. */
 export const weekOf = (f: M0Forecasts): M0Forecast | undefined =>
     f.items.find((i) => i.target === 'T2' && i.horizonSessions === 5);
 
-/**
- * Lớp của một khả năng tăng: `sig` khác mức nền (`hot` khi số viết ra từ 70%), `ok` đã kiểm chứng mà không khác mức nền.
- * Mức nền không có lớp nào, nên không bao giờ trông như một tín hiệu.
- */
+/** `sig` khác mức nền, `ok` đã kiểm chứng mà không khác mức nền; mức nền không có lớp nào. */
 export const chanceClass = (state: M0State | null, up: number | null): string =>
     state === 'SIGNAL'
         ? Math.round((up ?? 0) * 100) >= 70
@@ -73,14 +65,10 @@ const HOUR = 3_600_000;
 
 export function ageOf(staleFrom: string, now = Date.now()): M0Age {
     const late = now - Date.parse(staleFrom);
-    // Từ 09:00 tới hết ngày là 15 giờ.
     return late < 0 ? 'fresh' : late < 15 * HOUR ? 'missed' : 'old';
 }
 
-/**
- * Đã tới 08:40 của phiên kế tiếp, nên máy chủ có thể đang có dự báo mới hơn. Chưa có lượt phát nào thì chỉ
- * trong giờ phát, 08:40 tới 09:00. Cuối tuần thì không.
- */
+/** Máy chủ có thể đang có dự báo mới hơn: từ 20 phút trước `staleFrom`, hoặc 08:40–09:00 khi chưa có lượt phát nào. */
 export function awaited(staleFrom: string | null | undefined, now = Date.now()): boolean {
     const vietnam = new Date(now + 7 * HOUR);
     if (vietnam.getUTCDay() % 6 === 0) return false;
@@ -88,5 +76,5 @@ export function awaited(staleFrom: string | null | undefined, now = Date.now()):
     return vietnam.getUTCHours() === 8 && vietnam.getUTCMinutes() >= 40;
 }
 
-/** Trang đang mở hỏi dự báo mới nhiều nhất năm phút một lần; bớt một giây cho đồng hồ của trình duyệt. */
+/** Bớt một giây khỏi năm phút cho đồng hồ của trình duyệt. */
 export const ASK_MS = 299_000;

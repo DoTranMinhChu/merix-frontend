@@ -8,6 +8,7 @@ import type { Locale } from '@core/i18n';
 import { terminalT } from '../i18n';
 import '../i18n/vi-panels';
 import type { NoticeStore } from '../state/notices';
+import { noticeNewer } from '../state/workspace';
 import type { WorkspaceActions } from '../state/workspace';
 import { nameError, type NameError } from '../workspace/names';
 import { applySync, SLOTS_PER_LAYOUT, type TerminalWorkspace } from '../workspace/storage';
@@ -138,6 +139,7 @@ export function ChartTemplateMenu(props: {
                 },
             });
         else if (result === 'full') props.notices.push('template.full');
+        else if (result === 'newer') noticeNewer(props.notices);
         else if (result === 'failed') props.notices.push('indicators.notSaved');
         stopNaming();
     };

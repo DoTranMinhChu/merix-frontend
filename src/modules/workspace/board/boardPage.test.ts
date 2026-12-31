@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-/** Script của trang Thị trường: mã đang theo dõi ngoài 250 mã, tên danh mục, và phiên của hai bên. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useTranslations } from '@core/i18n';
 import type { BoardItem, MarketBoard } from '@core/api/marketBoard';
@@ -48,7 +47,6 @@ const shown = () =>
         .filter((r) => !r.hidden && !r.closest('[hidden]'))
         .map((r) => r.dataset.s);
 
-/** Trang như máy chủ dựng, một mã VIC, rồi chạy script. */
 async function open(items: BoardItem[] = [boardItem()], said = '', count = '', over = {}) {
     const { forecast, staleFrom, age } = {
         forecast: '2026-12-30',
@@ -157,9 +155,7 @@ describe('a page left open', () => {
     /** Đồng hồ của người xem chạy trước máy chủ bao nhiêu. */
     let ahead = 0;
     const at = (time: string) => vi.setSystemTime(Date.parse(time) + ahead);
-    /** Trang như máy chủ viết ra lúc này, theo đồng hồ của nó. */
     const render = () => {
-        // Trang trước đã đóng.
         const now = Date.now();
         vi.clearAllTimers(); // Lệnh này còn đặt đồng hồ về lúc đầu.
         vi.setSystemTime(now);
@@ -212,7 +208,6 @@ describe('a page left open', () => {
         expect($('table').dataset.age).toBe('missed');
         expect(await wait(3 * HOUR)).toBe(1);
         expect($('table').dataset.age).toBe('old');
-        // Thứ Sáu 1/1/2027 lỡ, trang để mở tới thứ Bảy.
         answer = () =>
             marketBoard({ forecastSession: '2026-12-31', staleFrom: '2027-01-01T02:00:00Z' });
         at('2027-01-01T16:00:00Z');
@@ -235,7 +230,6 @@ describe('a page left open', () => {
         await render();
         expect(await wait(3 * HOUR)).toBe(1);
         expect($('table').dataset.age).toBe('fresh');
-        // Có dự báo mới thì vẫn nhận được.
         answer = () => marketBoard(S31);
         expect(await wait(3 * HOUR)).toBe(1);
         expect($('table').dataset.forecast).toBe('2026-12-31');
@@ -263,7 +257,6 @@ describe('a page left open', () => {
         expect(await wait(2)).toBe(0);
         expect(asked).toEqual([]);
         $('[role="dialog"]').remove();
-        // Hỏi xong rồi mới bắt đầu gõ: cũng không tải lại.
         await vi.advanceTimersByTimeAsync(300_000);
         expect(asked).toHaveLength(1);
         search.value = 'hoa';

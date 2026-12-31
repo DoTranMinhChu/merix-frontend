@@ -1,9 +1,4 @@
 ---
-/**
- * Thanh đầu trang của trang công khai và trang biểu đồ (kiểu ở `core/styles/shell.css`): logo, bốn
- * mục, ô tìm mã, ngày phiên, nút đổi nền, chuông và tài khoản. Trên điện thoại bốn mục và tài
- * khoản nằm ở `TabBar.astro`.
- */
 import { localePath, pathInLocale } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
 import { communityT } from '@core/i18n/community';
@@ -15,11 +10,8 @@ import { signInUrl } from '@modules/account/forms';
 import { PUBLIC_APP_NAME } from 'astro:env/client';
 
 interface Props {
-    /** Ngày phiên mới nhất (`YYYY-MM-DD`). Trang không biết thì bỏ trống, thanh này tự hỏi. */
     dataThrough?: string | null;
-    /** Mục đang mở. */
     active?: 'market' | 'scan' | 'library' | 'method';
-    /** Trên điện thoại: nút quay lại thay cho logo (trang không có thanh dưới). */
     back?: boolean;
 }
 const { dataThrough, active, back } = Astro.props;
@@ -124,7 +116,7 @@ const tabs = [
             <ul id="suggest-list" role="listbox" aria-label={t('search.results')}></ul>
         </div>
     </form>
-    {/* Góc phải chỉ có ngày và hình; tên của mỗi hình ở `title`. */}
+    {/* Tên của mỗi hình ở `title`. */}
     {through && (
         <time
             class="clock"

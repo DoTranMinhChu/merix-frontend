@@ -1,7 +1,4 @@
-/**
- * Chín chỉ báo có sẵn ở đầu thư viện: hình nhỏ của mỗi cái vẽ từ giá bốn tháng gần nhất của một mã. Chạy ở
- * máy chủ, bằng chính công thức mà biểu đồ dùng, nên hình ở đây và đường trên biểu đồ là một.
- */
+/** Chạy ở máy chủ, bằng chính công thức mà biểu đồ dùng. */
 import { compile, run, type CompiledProgram, type RunOutcome } from '@merix/formula';
 import { apiGet, SSR_BUDGET_MS } from '@core/api/client';
 import type { MarketBoard } from '@core/api/marketBoard';
@@ -9,15 +6,13 @@ import type { ChartBarDto, ChartBars } from '@core/api/types';
 import { builtinById, type BuiltinId } from '../../terminal/indicators/registry';
 import type { Category } from '../../library/types';
 
-/** Bốn tháng. */
 const SHOWN = 84;
 /** Đủ dài để EMA 26 ở phiên đầu của hình đã ổn định. */
 const LOADED = 250;
 const HOUR = 3_600_000;
-/** Số mã giữ hình; người xem gõ mã nào cũng được. */
+/** Số mã giữ hình: người xem gõ mã nào cũng được, nên phải có trần. */
 const KEPT = 100;
 
-/** Mã của các hình khi người xem chưa chọn: khối lượng lớn nhất phiên gần nhất. */
 export const busiest = (board: MarketBoard | null): string =>
     board?.items.reduce<MarketBoard['items'][number] | null>(
         (top, item) => ((item.volume ?? 0) > (top?.volume ?? 0) ? item : top),
@@ -72,11 +67,9 @@ export const TILES: readonly Tile[] = [
     },
 ];
 
-/** Nhóm lấy từ trình duyệt chỉ báo của biểu đồ, để một chỉ báo có một tên nhóm ở cả hai nơi. */
 export const tileCategory = (tile: Tile): Category =>
     builtinById(tile.link.split(/[:,]/)[0]!)!.category.toUpperCase() as Category;
 
-/** Một nét của hình; kiểu nét ở `library.css`, lớp `pv-<kind>`. */
 export interface Stroke {
     readonly kind: 'price' | 'one' | 'two' | 'band' | 'bars' | 'level';
     readonly d: string;
@@ -146,7 +139,6 @@ export function draw(
     }
     strokes.push({ kind: 'price', d: line(price, y) });
     lines.forEach((values, i) => {
-        // Ba đường là hai mép và đường giữa: đường giữa kẻ đứt.
         const dashed = i === 1;
         strokes.push({ kind: dashed ? 'two' : 'one', d: line(values, under) });
     });
@@ -190,10 +182,7 @@ export function drawAll(bars: readonly ChartBarDto[]): Map<string, Stroke[]> {
 type Pictures = Map<string, Stroke[]>;
 const kept = new Map<string, { at: number; pictures: Pictures }>();
 
-/**
- * Hình của từng chỉ báo trên một mã; `null` là không có mã này hay nó chưa đủ giá. Lần này không lấy được
- * giá thì giữ hình trước; chưa có lần nào thì rỗng.
- */
+/** `null` là không có mã này hay nó chưa đủ giá. Lần này không lấy được giá thì giữ hình trước; chưa có lần nào thì rỗng. */
 export async function previews(symbol: string, clientIp: string): Promise<Pictures | null> {
     const known = kept.get(symbol);
     if (known && Date.now() - known.at < HOUR) return known.pictures;

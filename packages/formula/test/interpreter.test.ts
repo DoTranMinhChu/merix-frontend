@@ -89,8 +89,8 @@ describe('running a formula', () => {
         });
     });
 
-    it('falls back to a line for a style nobody implements, rather than drawing nothing', () => {
-        expect(run('plot(close, style = "spirograph")').plots[0]!.kind).toBe('line');
+    it('falls back to a line for a computed style nobody implements', () => {
+        expect(run('s = "spirograph"\nplot(close, style = s)').plots[0]!.kind).toBe('line');
     });
 
     it('gives each plot a stable id derived from its title', () => {

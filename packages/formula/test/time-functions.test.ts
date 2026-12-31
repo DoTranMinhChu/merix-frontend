@@ -152,6 +152,17 @@ describe('time functions', () => {
             ]);
         });
 
+        it.each([
+            // 02:00 thành 03:00 lúc 07:00 UTC.
+            ['forward', Date.UTC(2026, 2, 8), [0, 6.5, 7, 23], [19, 1, 3, 19]],
+            // 02:00 lùi về 01:00 lúc 06:00 UTC.
+            ['back', Date.UTC(2026, 10, 1), [0, 5.5, 6, 23], [20, 1, 1, 18]],
+        ])('is right on both sides of a clock going %s', (_name, midnight, at, hours) => {
+            const time = at.map((hour) => midnight + hour * 3_600_000);
+            const request = { bars: { time }, timeZone: 'America/New_York' };
+            expect(runSource('indicator("t")\nplot(hour())', request)).toEqual(hours);
+        });
+
         it("falls back to the exchange rather than to the machine's own zone", () => {
             expect(runSource('indicator("t")\nplot(hour())', { bars })).toEqual([9, 9, 9, 10]);
         });

@@ -1,4 +1,3 @@
-/** Kiểu của "Hợp đồng API" cộng đồng (kế hoạch 5a). JSON camelCase; mọi mã là chuỗi. */
 import type { AlertCondition } from '@merix/analysis';
 import type { AlertKind, StopReason } from '../tools/types';
 
@@ -65,12 +64,11 @@ export interface NotificationItem {
     detail: {
         version?: string;
         reason?: string;
-        /** Khoá và mở khoá thì báo bằng thư. */
         action?: 'HIDE' | 'RESTORE';
         rule?: Rule;
         note?: string;
         targetKind?: TargetKind;
-        // Từ đây là của `ALERT`. Có `stopReason` là cảnh báo đã dừng, khi đó chỉ còn mã và tên.
+        // Từ đây là của `ALERT`. Có `stopReason` thì chỉ còn mã và tên.
         symbol?: string;
         kind?: AlertKind;
         condition?: AlertCondition;
@@ -84,11 +82,9 @@ export interface NotificationItem {
         close?: number;
         /** Phiên gần nhất đã xảy ra, YYYY-MM-DD. */
         session?: string;
-        /** Tên và lời nhắn do chính chủ cảnh báo gõ. */
         label?: string;
         message?: string;
         stopReason?: Exclude<StopReason, 'EXPIRED'>;
-        /** `false`: báo một lần, nay đã thôi theo dõi. Thông báo cũ không có. */
         repeat?: boolean | null;
     };
 }
@@ -99,19 +95,16 @@ export interface CaseView {
     closedAt: string | null;
     reportCount: number;
     lastReportedAt: string;
-    /** `lockedByAdmin`: chỉ quản trị viên mở khoá được. */
     owner: Person & { createdAt: string; locked: boolean; lockedByAdmin: boolean; staff: boolean };
     target: {
         label: string;
         text: string;
         href: string | null;
         hidden: boolean;
-        /** Chỉ quản trị viên khôi phục được. */
         hiddenByAdmin: boolean;
         visibility: 'OPEN' | 'PROTECTED' | null;
         version: string | null;
     };
-    /** 10 cái mới nhất, như `decisions`. */
     reports: { reporter: Person; rule: Rule; note: string; at: string; snapshot: string | null }[];
     decisions: {
         decisionId: string;
@@ -121,9 +114,7 @@ export interface CaseView {
         note: string;
         at: string;
     }[];
-    /** 20 người, chỉ khi `INDICATOR`. */
     recentLikers: (Person & { createdAt: string; likedAt: string })[];
-    /** Chỉ khi chỉ báo đang ẩn: bản khác của cùng tác giả, cùng công thức, chưa ẩn. */
     copies: { slug: string; name: string }[];
 }
 

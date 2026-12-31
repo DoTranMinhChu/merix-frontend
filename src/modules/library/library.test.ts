@@ -1,4 +1,3 @@
-/** Render thật hai trang thư viện với backend giả. */
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -94,7 +93,6 @@ let calls: string[] = [];
 let reply: () => Response;
 /** Nến FPT cho hình của phần có sẵn; `null` là backend không trả. */
 let fpt: ChartBarDto[] | null = null;
-/** Bảng giá, nơi trang lấy mã có khối lượng lớn nhất; `null` là backend không trả. */
 let board: unknown = null;
 function stub(body: unknown, status = 200) {
     calls = [];
@@ -102,10 +100,8 @@ function stub(body: unknown, status = 200) {
     vi.stubGlobal(
         'fetch',
         vi.fn(async (url: string) => {
-            // Phần bình luận có test riêng (`modules/community/comments.test.ts`).
             if (url.includes('/indicator-social/')) return Response.json({}, { status: 503 });
-            // Ngày phiên trên thanh đầu trang: trang nào cũng hỏi, không phải lời gọi của trang này.
-            // Giá FPT cho hình của phần có sẵn cũng vậy.
+            // Mọi trang đều hỏi ngày phiên; giá FPT là cho hình của phần có sẵn.
             if (url.endsWith('/market-board'))
                 return board ? Response.json(board) : Response.json({}, { status: 503 });
             if (url.includes('/chart/ZZZ/bars')) return Response.json({}, { status: 404 });
@@ -173,9 +169,7 @@ describe('/library', () => {
         expect(links).toContain('/asset/FPT#indicator=rsi');
         expect(main.indexOf('class="tile"')).toBeLessThan(main.indexOf('lib-item'));
         expect(shown).toContain('RSI 14 phiên Động lượng Dưới 30 là vừa giảm nhanh');
-        // Nhóm là nhóm của trình duyệt chỉ báo trên biểu đồ.
         expect(shown).toContain('Kênh đỉnh đáy 20 phiên Biến động');
-        // Chưa lấy được giá: ô vẫn đứng đó, chỉ thiếu hình.
         expect(main).not.toContain('class="pv-price"');
         expect((await page(Library, '/en/library', 'en')).main).toContain('"/en/asset/FPT#');
     });
@@ -205,7 +199,6 @@ describe('/library', () => {
         expect(usual.main).toMatch(/<option value="HDB">\s*Tên HDB/);
         const own = await drawnOn('/library?symbol=vic');
         expect([own.box, ...own.links]).toEqual(['VIC', '/asset/VIC']);
-        // Mã không có, hay chữ không phải mã: nói ra, và vẽ mã thường lệ.
         for (const [typed, shown] of [
             ['ZZZ', 'ZZZ'],
             ['<b>', '&lt;B&gt;'],
@@ -214,7 +207,6 @@ describe('/library', () => {
                 box: 'SHB',
                 main: expect.stringContaining(`Không có giá của mã ${shown}.`),
             });
-        // Xoá trống là về mã thường lệ.
         const empty = await drawnOn('/library?symbol=');
         expect([empty.box, empty.main.includes('Không có giá')]).toEqual(['SHB', false]);
         board = null;
@@ -255,9 +247,7 @@ describe('/library', () => {
             return [...main.matchAll(/#indicator=([^"]*)"/g)].map((m) => m[1]);
         };
         expect(await tiles('/library?q=bollinger')).toEqual(['bbands']);
-        // Bỏ dấu, và tìm được cả theo tên nhóm.
         expect(await tiles('/library?q=khoi+luong')).toEqual(['volumeMa']);
-        // Tên người giao dịch hay gõ, ở cả hai ngôn ngữ.
         const averages = 'sma:20,sma:50';
         for (const path of ['/library', '/en/library']) {
             for (const q of ['sma', 'SMA+20', 'ma20', 'đường+trung+bình+động'])
@@ -281,7 +271,6 @@ describe('/library', () => {
         const none = await page(Library, '/library?q=khongco');
         expect(none.shown).toContain('Không tìm thấy chỉ báo nào.');
         expect(none.shown).not.toContain('Chưa ai chia sẻ');
-        // Có ô khớp ở trên thì chỉ nói về phần cộng đồng.
         const some = await page(Library, '/library?q=rsi');
         expect(some.shown).toContain('Chưa có chỉ báo nào của cộng đồng khớp');
         expect(some.shown).not.toContain('Không tìm thấy');
@@ -305,7 +294,6 @@ describe('/library', () => {
         expect(rows[1]).not.toContain('lib-more-facts');
         expect(text[2]).toContain('Dựa trên một chỉ báo đã bị gỡ');
         expect(text[2]).not.toContain('Name of rsi');
-        // Tác giả bị khoá không còn trang.
         expect(text[3]).toContain('Name of base của @anh');
         expect(rows[3]).not.toContain('/u/anh');
     });
@@ -317,7 +305,6 @@ describe('/library', () => {
         expect(open).not.toContain('Ẩn công thức');
         expect(open).not.toContain('<svg');
         expect(hidden).toContain('Ẩn công thức');
-        // Khoá chỉ để trang trí: chữ bên cạnh đã nói đủ.
         expect(hidden).toMatch(/<svg[^>]*aria-hidden="true"/);
     });
 
@@ -344,12 +331,11 @@ describe('/library', () => {
         expect(calls).toEqual(['/api/v1/indicators?q=du&category=TREND&sort=liked&after=1%3A2']);
         const sorts = /<nav[\s\S]*?<\/nav>/.exec(main)![0];
         expect(sorts).toContain('aria-label="Sắp xếp"');
-        // Đổi cách xếp thì về trang đầu: `after` của cách xếp cũ không còn nghĩa.
+        // `after` của cách xếp cũ không còn nghĩa.
         expect(sorts).toContain('href="/library?q=du&#38;category=TREND&#38;sort=popular"');
         expect(sorts).toContain('href="/library?q=du&#38;category=TREND&#38;sort=new"');
         expect(sorts).toMatch(/sort=liked"[^>]*aria-current="true"[^>]*>\s*Được thích nhiều/);
         expect(sorts.match(/aria-current/g)).toHaveLength(1);
-        // Tìm lại thì vẫn xếp như đang xếp.
         expect(main).toMatch(/<input[^>]*type="hidden"[^>]*name="sort"[^>]*value="liked"/);
         expect(main).toContain('sort=liked&#38;after=5%3A2"');
         expect(shown).toContain('Dùng nhiều');
@@ -369,14 +355,11 @@ describe('/library', () => {
         expect(calls).toEqual([
             '/api/v1/indicators?q=du&category=TREND&signal=BUY&sort=new&after=1%3A2',
         ]);
-        // Mã của backend không hiện ra.
         expect(shown).not.toMatch(/FILTER|COLUMN|BUY|SELL/);
-        // Cùng form với ô tìm, nên lọc theo nhãn vẫn giữ chữ đang tìm, loại và cách xếp.
         const form = /<form[\s\S]*?<\/form>/.exec(main)![0];
         expect(form).toMatch(/<select[^>]* name="signal" aria-label="Dùng để"/);
         expect(form).toMatch(/<option value="BUY" selected[^>]*>\s*Chiến lược/);
         expect(form).toContain('value="du"');
-        // Đổi cách xếp và sang trang sau thì giữ nhãn.
         expect(main).toContain(
             'href="/library?q=du&#38;category=TREND&#38;signal=BUY&#38;sort=popular"',
         );
@@ -399,12 +382,10 @@ describe('/library', () => {
         stub({ items: [card()], nextCursor: null });
         const { main, shown } = await page(Library, '/en/library', 'en');
         const item = /<li class="lib-item">[\s\S]*?<\/li>/.exec(main)![0];
-        // Không cái nào nằm trong cái nào.
         expect(
             item.match(/<a [^>]*href="[^"]*"/g)?.map((a) => /href="([^"]*)"/.exec(a)![1]),
         ).toEqual(['/en/indicator/rsi_plus', '/en/u/anh']);
         expect(item).not.toMatch(/<a [^>]*>(?:(?!<\/a>)[\s\S])*<a /);
-        // Handle luôn đứng cạnh tên: tên thì ai cũng đặt được.
         expect(shown.split(/Anh \(@anh\)/)).toHaveLength(2);
         stub(detail({ lineage: [ref('base')] }));
         const lineage = await page(Indicator, '/indicator/rsi_plus');
@@ -502,7 +483,6 @@ describe('names are isolated', () => {
         expect(list.main.split(isolated)).toHaveLength(2);
         stub(detail({ card: card({ author: by, name: spoof }), lineage: [base] }));
         const one = await page(Indicator, '/indicator/rsi_plus');
-        // Tiêu đề, tác giả, tên trong phả hệ.
         expect(one.main.split(isolated)).toHaveLength(4);
         expect(one.shown).toContain('(@anh)');
     });
@@ -537,7 +517,6 @@ describe('/indicator/[slug]', () => {
                 max: 1000,
             },
             { name: 'nho', type: { kind: 'number' }, defaultValue: 0.0001 },
-            // Chữ của tác giả thì giữ nguyên, dù trùng tên một dãy giá.
             { name: 'nhan', type: { kind: 'string' }, defaultValue: 'close' },
             { name: 'la', type: { kind: 'int' }, defaultValue: null },
         ];
@@ -618,7 +597,6 @@ describe('/indicator/[slug]', () => {
     });
 
     it('an indicator that only draws has no scan link', async () => {
-        // Nhãn trên thẻ là của bản mới nhất; bản đang xem thì không có gì.
         stub(detail({ card: card({ signals: ['FILTER'] }) }));
         const { html, main } = await page(Indicator, '/indicator/rsi_plus?version=1.1.0');
         expect(html).not.toContain('#scan=');
@@ -635,7 +613,6 @@ describe('/indicator/[slug]', () => {
     });
 
     it('a protected page has no source block and no fork link', async () => {
-        // Câu trả lời sai: bản ẩn mà vẫn kèm mã, và thẻ (bản mới nhất) thì mở.
         const data = detail({ lineage: [ref('base')] });
         Object.assign(data.selected, {
             visibility: 'PROTECTED',
@@ -673,7 +650,6 @@ describe('/indicator/[slug]', () => {
         expect(html).not.toContain('plot(close)');
         expect(html).not.toContain('#fork=');
         expect(shown).toContain('Tác giả giữ kín công thức này');
-        // Ở đầu trang và ở dòng của phiên bản đó.
         expect(shown.split('Ẩn công thức')).toHaveLength(3);
     });
 
@@ -811,7 +787,6 @@ describe('lineage', () => {
         const { shown } = await render(detail({ forks: [ref('forked')], forkCount: 1 }));
         expect(shown).toMatch(/^Nguồn gốc Các bản sửa \(1\) Name of forked/);
         expect((await render(detail())).shown).toBe('');
-        // Có bản sửa mà không bản nào kể tên được: vẫn nói con số.
         expect((await render(detail({ forkCount: 3 }))).shown).toContain('Các bản sửa (3)');
     });
 
@@ -823,7 +798,6 @@ describe('lineage', () => {
         expect(shown).not.toContain('Secret name');
     });
 
-    // Cả hai trang đó trả 410 và 404: liên kết tới chúng là liên kết hỏng.
     it('an indicator of a locked author is named without links', async () => {
         // Backend gửi handle ở chỗ tên của người bị khoá.
         const author = { handle: 'anh', displayName: 'anh' };

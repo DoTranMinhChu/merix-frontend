@@ -1,7 +1,3 @@
-/**
- * Trang Lọc mã ở trình duyệt: đổi bảng nào hiện, chọn dòng bằng chuột hay mũi tên, và gắn biểu đồ sau khi
- * bảng đã dùng được. Màn hẹp hơn 1024px không có biểu đồ: bấm dòng là mở trang mã.
- */
 import { DEFAULT_LOCALE, isLocale, localePath } from '@core/i18n';
 import { keepNews, takeEarlyEvents, waitForAccount } from '../../account/boot';
 import type { PageContext } from '../../terminal/components/Terminal';
@@ -14,7 +10,6 @@ const LIST_KEY = 'merix.scanList';
 const MINE = 'mine';
 /** Giữ phím mũi tên thì lướt qua nhiều mã: chỉ tải biểu đồ của mã dừng lại. */
 const CHART_WAIT = 150;
-/** Phần sau `#` của các liên kết "Lọc mã bằng chỉ báo này". */
 const LINK = /^#scan=(.*)$/;
 
 interface Kept {
@@ -40,16 +35,13 @@ function start(page: HTMLElement) {
         el.id = 'terminal-root';
         void waitForAccount(0);
     };
-    // Ngay từ đầu, trước `shell.ts`: biểu đồ gắn muộn, mà dữ liệu của người trước phải được dọn trước đó.
+    // Trước `shell.ts`: biểu đồ gắn muộn, mà dữ liệu của người trước phải được dọn trước đó.
     if (wide.matches) expectChart();
 
     let now = page.dataset.now!;
     let symbol = '';
     let chart: TerminalHandle | null = null;
-    /** Chỉ báo mà kết quả của điều kiện của tôi đã chạy bằng. */
     let own: readonly WantedIndicator[] = [];
-
-    /* ------------------------------------------------------------------ dòng */
 
     const rows = () => [
         ...pane.querySelectorAll<HTMLTableRowElement>('[data-set]:not([hidden]) tr[data-s]'),
@@ -72,7 +64,6 @@ function start(page: HTMLElement) {
         clearTimeout(timer);
         timer = setTimeout(() => chart?.setSymbol(symbol), CHART_WAIT);
     };
-    /** Mã đang xem không có trong bảng thì xem mã đầu bảng. */
     const pickFirst = () => {
         const list = rows().map((row) => row.dataset.s!);
         if (list.length > 0 && !list.includes(symbol)) pick(list[0]!);
@@ -85,7 +76,6 @@ function start(page: HTMLElement) {
         const target = event.target as Element;
         const row = target.closest<HTMLElement>('tr[data-s]');
         if (!row) return;
-        // Không có biểu đồ: cả dòng là liên kết tới trang mã.
         if (!wide.matches) {
             if (!target.closest('a')) row.querySelector('a')!.click();
             return;
@@ -112,8 +102,6 @@ function start(page: HTMLElement) {
         if (pane.contains(target)) next.querySelector('a')!.focus({ preventScroll: true });
         next.scrollIntoView({ block: 'nearest' });
     });
-
-    /* ------------------------------------------------------------- điều kiện */
 
     const indicators = (): readonly WantedIndicator[] => {
         if (now === MINE) return own;
@@ -148,13 +136,10 @@ function start(page: HTMLElement) {
             choose(link.dataset.c!);
         });
 
-    /* ------------------------------------------------------ điều kiện của tôi */
-
     let context: PageContext | null = null;
     let mine: Promise<MinePanel> | null = null;
     const openMine = async () => {
         mine ??= import('./mine').then((m) => {
-            // Lời báo của lần tải hỏng trước.
             mineSet.textContent = '';
             return m.mountMine(mineSet, {
                 locale,
@@ -191,8 +176,6 @@ function start(page: HTMLElement) {
         (await openMine())?.open(id);
     };
     window.addEventListener('hashchange', () => void openLink());
-
-    /* --------------------------------------------------------------- biểu đồ */
 
     let failed = false;
     let mounting = false;
@@ -234,8 +217,6 @@ function start(page: HTMLElement) {
     };
     wide.addEventListener('change', () => void mountChart());
 
-    /* ------------------------------------------------- danh sách mở hay đóng */
-
     const setList = (state: string | undefined) => (page.dataset.list = state);
     try {
         setList(localStorage.getItem(LIST_KEY) ?? undefined);
@@ -255,9 +236,6 @@ function start(page: HTMLElement) {
             }
         });
 
-    /* ------------------------------------------------------------- lần mở này */
-
-    // Quay lại hay tải lại thì về đúng dòng và chỗ cuộn cũ.
     const kept = (history.state as { scan?: Kept } | null)?.scan;
     if (kept) symbol = kept.symbol;
     /** Chỗ cuộn cũ ở kết quả của tôi, chờ bảng ấy hiện ra. */
@@ -268,7 +246,6 @@ function start(page: HTMLElement) {
     if (LINK.test(location.hash)) void openLink();
     else show(now);
     if (kept) pane.scrollTop = kept.top;
-    // Bảng dùng được trước, biểu đồ sau.
     const idle = window.requestIdleCallback ?? ((run: () => void) => setTimeout(run, 200));
     idle(() => void mountChart());
 }

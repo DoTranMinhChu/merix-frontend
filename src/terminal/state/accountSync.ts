@@ -69,11 +69,17 @@ export function showSyncEvent(event: SyncEvent, notices: NoticeStore, locale: Lo
     const keys = 'keys' in event ? event.keys : 'key' in event ? [event.key] : [];
     if (event.type === 'conflict') {
         const isDraft = (key: string) => docRefOf(key)?.kind === 'customIndicators';
+        const isDrawing = (key: string) => docRefOf(key)?.kind === 'drawings';
         const parts: [AccountSyncKey, string[]][] = [
             ['keptDamaged', keys.filter(isKeptKey)],
             // Nháp thì hai bản cùng ở lại (`splitConflict`), không bản nào bị thay.
             ['draftConflict', keys.filter(isDraft)],
-            ['conflict', keys.filter((key) => !isKeptKey(key) && !isDraft(key))],
+            // Hình thì hai bản được gộp, không có bản sao.
+            ['conflict', keys.filter(isDrawing)],
+            [
+                'conflictCopied',
+                keys.filter((key) => !isKeptKey(key) && !isDraft(key) && !isDrawing(key)),
+            ],
         ];
         for (const [textKey, its] of parts)
             if (its.length) say(textKey, its, event, notices, locale);

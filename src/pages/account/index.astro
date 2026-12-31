@@ -1,7 +1,4 @@
 ---
-/**
- * `/account` — hồ sơ, đổi mật khẩu, đăng xuất. Middleware đã chặn người chưa đăng nhập.
- */
 import { errorMessage, localePath } from '@core/i18n';
 import { communityT } from '@core/i18n/community';
 import { usePageTranslations } from '@core/i18n/page';
@@ -35,7 +32,7 @@ const signIn = () => {
 };
 
 let token = readToken(Astro.cookies);
-// Chỉ 401 mới xoá phiên: thiếu access token thì refresh token vẫn còn dùng được.
+// Không xoá phiên ở đây: refresh token vẫn còn dùng được.
 if (!token) return Astro.redirect(loginUrl(Astro.url, locale), 303);
 const clientIp = Astro.clientAddress;
 const secure = isSecureRequest(Astro.request, Astro.url);
@@ -94,12 +91,10 @@ if (Astro.request.method === 'POST') {
 const me = await getMe({ token, clientIp });
 if (me.kind === 'error' && me.status === 401) return signIn();
 const account = me.kind === 'ok' ? me.data : null;
-// Thanh trên hiện tên mới nhất; `merix_me` thiếu hay cũ thì được ghi lại.
 if (account) {
     Astro.locals.profile = account;
     saveProfile(Astro.cookies, secure, account);
 }
-// Lưu hỏng thì form giữ chữ vừa gõ, kể cả khi hồ sơ cũng không đọc được.
 const typed = refused?.typed ?? account;
 const was = refused?.was ?? account;
 const role = account?.role === 'admin' || account?.role === 'moderator' ? account.role : null;
@@ -116,7 +111,6 @@ const noticeKey =
         : null;
 
 const invalid = code === 'PASSWORD_WRONG' ? ['currentPassword'] : errorFields(code);
-// Lỗi của đúng một ô thì nằm ngay dưới ô đó, lỗi chung thì cạnh nút vừa bấm.
 const beside = invalid.length === 1 ? error : null;
 // Có `action`: thiếu nó thì trình duyệt gửi kèm `#profile` của mục lục, và trang trả lời bỏ qua `autofocus`.
 const here = localePath(locale, '/account');

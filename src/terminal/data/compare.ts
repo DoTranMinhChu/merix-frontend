@@ -5,7 +5,7 @@
  * dùng ngoài test chép theo: để lại cho lần dọn bản chép sau.
  */
 import type { Bar, IChart, ILineSeries, LinePoint } from '@merix/chart';
-import { aggregateBars, timeframeCount, timeframeUnit, type ChartTimeframe } from '@merix/market';
+import { aggregateBars, periodStart, type ChartTimeframe } from '@merix/market';
 import type { CompareReading } from '../chartCell';
 import type { CompareEntry } from '../workspace/storage';
 import { BASIS_CHANGED, dailyHistory, sessionsPerBar, type DailyHistory } from './merixBars';
@@ -137,29 +137,6 @@ export function compareColours(
 
 // --- Phần mới của MERIX: lớp so sánh của một ô.
 
-/**
- * Khung `nD`: mốc cuối của từng nến chính, để giá so sánh là giá ngày cuối không sau mốc ấy. Nhóm
- * `nD` của mã so sánh tự đếm lùi từ phiên cuối của chính nó, nên lệch nhóm khi hai mã khác phiên
- * (tạm ngừng, niêm yết sau): giá của nhóm có thể sau nến chính, lộ tương lai khi phát lại. Nến có
- * nến kế: ngay trước nến kế. Nến cuối (đang phát lại thì nến kế chưa vẽ): phiên thứ `n` của nó trong
- * lịch sử ngày `sessions` của mã chính, không có thì chính thời gian của nến.
- * shortcut: nhóm cũ nhất có thể thiếu phiên, nên phát lại đúng ở nến đầu vẫn có thể đọc trước tới
- * n−1 phiên; nâng cấp khi nguồn trả kèm phiên cuối của từng nhóm.
- */
-export function groupEnds(
-    main: readonly Bar[],
-    sessions: readonly Bar[],
-    n: number,
-): { time: number }[] {
-    return main.map((bar, i) => {
-        const next = main[i + 1];
-        if (next) return { time: next.time - 1 };
-        const start = indexAtOrBefore(sessions, bar.time);
-        const end = start < 0 ? undefined : sessions[Math.min(start + n - 1, sessions.length - 1)];
-        return { time: end?.time ?? bar.time };
-    });
-}
-
 export type CompareStatus = 'loading' | 'ready' | 'error';
 
 export interface CompareLayer {
@@ -192,8 +169,6 @@ interface Item {
 export function createCompareLayer(
     chart: IChart,
     onStatus: (status: ReadonlyMap<string, CompareStatus>) => void,
-    /** Lịch sử ngày của mã chính, cho mốc nhóm của khung `nD` (`groupEnds`). */
-    sessions: () => readonly Bar[] = () => [],
 ): CompareLayer {
     const items = new Map<string, Item>();
     let colours = new Map<string, string>();
@@ -225,17 +200,16 @@ export function createCompareLayer(
         dirty = false;
         stale = true;
         main = chart.bars();
-        const n = timeframeUnit(timeframe) === 'D' ? timeframeCount(timeframe) : 1;
-        // Khung `nD` canh theo phiên của mã chính; ngày và tuần/tháng (mốc lịch cố định, chung cho
-        // hai mã) thì gộp mã so sánh theo khung.
-        const ends = n > 1 ? groupEnds(main, sessions(), n) : null;
+        // Canh theo ngày mở đầu nhóm, không theo `time` của nến: mã nghỉ phiên đầu nhóm thì nến của
+        // nó mang phiên sau đó, và sẽ bị coi là sau nến cùng nhóm của mã kia.
+        const byPeriod = <T extends Bar>(bars: readonly T[]) =>
+            bars.map((bar) => ({ ...bar, time: periodStart(bar.time, timeframe) }));
+        const at = byPeriod(main);
         for (const it of items.values())
             it.closes =
-                it.status !== 'ready'
-                    ? null
-                    : ends
-                      ? alignedCloses(ends, it.history.bars())
-                      : alignedCloses(main, aggregateBars(it.history.bars(), timeframe));
+                it.status === 'ready'
+                    ? alignedCloses(at, byPeriod(aggregateBars(it.history.bars(), timeframe)))
+                    : null;
     };
     const draw = () => {
         frame = null;
