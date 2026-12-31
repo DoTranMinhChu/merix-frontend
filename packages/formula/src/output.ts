@@ -114,6 +114,8 @@ export const COLUMN_SCALES = ['none', 'sequential', 'diverging'] as const;
 
 export type ColumnScale = (typeof COLUMN_SCALES)[number];
 
+export const COLUMN_ALIGNS = ['left', 'right'] as const;
+
 /** Mỗi nến một ô. */
 export interface ColumnOutput {
     /** Giữ nguyên giữa các lần chạy. */
@@ -122,7 +124,7 @@ export interface ColumnOutput {
     readonly format: ColumnFormat;
     readonly decimals: number | null;
     readonly colorScale: ColumnScale;
-    readonly align: 'left' | 'right';
+    readonly align: (typeof COLUMN_ALIGNS)[number];
     readonly values: readonly (number | null)[];
 }
 
@@ -156,7 +158,7 @@ const SHAPE_STYLE_SET = new Set<string>(SHAPE_STYLES);
 const SHAPE_LOCATION_SET = new Set<string>(SHAPE_LOCATIONS);
 const SHAPE_SIZE_SET = new Set<string>(SHAPE_SIZES);
 
-/** Tên không hợp lệ thì dùng mặc định thay vì báo lỗi. */
+/** Tên không hợp lệ thì dùng mặc định: chữ viết thẳng đã bị báo lỗi lúc biên dịch. */
 export function asPlotKind(value: string | null): PlotKind {
     return value !== null && PLOT_KIND_SET.has(value) ? (value as PlotKind) : 'line';
 }

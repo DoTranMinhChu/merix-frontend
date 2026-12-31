@@ -16,11 +16,9 @@ export interface CivilTime {
 }
 
 const ONE_DAY_MS = 86_400_000;
+/** Múi giờ ngày nay đều đổi giờ vào đầu một khoảng 15 phút UTC. */
+const QUARTER_MS = 900_000;
 
-/**
- * Độ lệch múi giờ được nhớ theo ngày UTC, vì `Intl` chậm: múi giờ có đổi giờ mùa thì có thể sai
- * trong đúng ngày đổi giờ.
- */
 export function createClock(timeZone: string): Clock {
     const format = new Intl.DateTimeFormat('en-US', {
         timeZone,
@@ -35,9 +33,8 @@ export function createClock(timeZone: string): Clock {
 
     const offsets = new Map<number, number>();
 
-    const offsetAt = (timeMs: number): number => {
-        const bucket = Math.floor(timeMs / ONE_DAY_MS);
-        const cached = offsets.get(bucket);
+    const measured = (timeMs: number): number => {
+        const cached = offsets.get(timeMs);
         if (cached !== undefined) return cached;
 
         const parts = new Map(
@@ -48,10 +45,17 @@ export function createClock(timeZone: string): Clock {
         const hour = read('hour') % 24;
         const asUtc = Date.UTC(read('year'), read('month') - 1, read('day'), hour, read('minute'));
 
-        // Bỏ phần giây ở cả hai vế.
-        const offset = asUtc - (timeMs - (timeMs % 60_000));
-        offsets.set(bucket, offset);
+        const offset = asUtc - timeMs;
+        offsets.set(timeMs, offset);
         return offset;
+    };
+
+    /** `Intl` chậm nên chỉ đo ở hai đầu ngày UTC, trừ ngày đổi giờ. */
+    const offsetAt = (timeMs: number): number => {
+        const day = Math.floor(timeMs / ONE_DAY_MS) * ONE_DAY_MS;
+        const offset = measured(day);
+        if (offset === measured(day + ONE_DAY_MS)) return offset;
+        return measured(Math.floor(timeMs / QUARTER_MS) * QUARTER_MS);
     };
 
     const shifted = (timeMs: number): Date => new Date(timeMs + offsetAt(timeMs));

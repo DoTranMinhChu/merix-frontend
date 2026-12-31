@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { compile, run } from '../src/index.js';
 import { check } from '../src/checker.js';
 import { DIAGNOSTIC_CODES } from '../src/diagnostics.js';
+import { EMIT_FORMS } from '../src/ir.js';
 import { lower } from '../src/lower.js';
 import { parse } from '../src/parser.js';
 
@@ -226,6 +227,47 @@ plot(g(m))`,
             expect(codes('fn g(p) {\n  q = p\n  q(1)\n}\nplot(g(2))')).toEqual([
                 DIAGNOSTIC_CODES.notCallable,
             ]);
+        });
+
+        it.each(EMIT_FORMS)('refuses %s in a helper, however it is written', (form) => {
+            for (const body of [
+                `${form}(close)\nx`,
+                `y = ${form}(close)\nx`,
+                `if 1 > 0 {\nif 1 > 0 {\n${form}(close)\n}\n}\nx`,
+                `if 1 > 0 {\n} else {\n${form}(close)\n}\nx`,
+            ]) {
+                const found = compile(`${HEADER}fn f(x) {\n${body}\n}\nplot(f(close))`);
+                expect(found.diagnostics.map((item) => [item.code, item.name])).toContainEqual([
+                    DIAGNOSTIC_CODES.unexpectedToken,
+                    form,
+                ]);
+            }
+            const short = compile(`${HEADER}fn f(x) = ${form}(close)`).diagnostics;
+            expect(short.map((item) => item.name)).toContain(form);
+        });
+
+        it('refuses an output in a helper once, at its name', () => {
+            const found = compile(`${HEADER}fn f(x) {\nif x > 0 {\n  filter(x > 1)\n}\nx\n}`);
+            expect(found.diagnostics).toMatchObject([
+                { code: 'FL2002', name: 'filter', start: { line: 4, column: 3 } },
+            ]);
+            expect(codes('fn f(x) {\nx\nplot(x)\n}')).toEqual([DIAGNOSTIC_CODES.unexpectedToken]);
+        });
+
+        it.each([
+            ['input', 'input n = int(3)'],
+            ['import', 'import a@1.0.0 as m'],
+            ['fn', 'fn g(y) = y'],
+        ])('refuses %s in a block of a helper', (keyword, line) => {
+            const found = compile(`${HEADER}fn f(x) {\nif 1 > 0 {\n${line}\n}\nx\n}`);
+            expect(found.diagnostics).toMatchObject([
+                { code: 'FL2002', name: keyword, start: { line: 4, column: 1 } },
+            ]);
+        });
+
+        it('still takes an output and an input in a block outside a helper', () => {
+            const body = 'fn f(x) {\nif 1 > 0 {\ny = 1\n}\nx\n}\n';
+            expect(codes(`${body}if 1 > 0 {\ninput n = int(3)\nplot(f(n))\n}`)).toEqual([]);
         });
 
         const CALLS = 'import a@1.0.0 as m\nfn f(x) = x * 2\n';

@@ -18,6 +18,7 @@ const NAMED = new Set([
     'FL3007',
     'FL3008',
     'FL3009',
+    'FL3010',
 ]);
 
 /** FL3005 khi gọi một biểu thức thì `name` là tên kiểu, không phải chữ của tác giả. */

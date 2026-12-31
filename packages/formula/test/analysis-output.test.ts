@@ -94,8 +94,8 @@ describe('analysis output', () => {
             expect(result.columns[0]!.colorScale).toBe('diverging');
         });
 
-        it('falls back rather than failing on a format it does not know', () => {
-            const result = output('column("X", close, format = "nonsense")');
+        it('falls back rather than failing on a computed format it does not know', () => {
+            const result = output('f = "nonsense"\ncolumn("X", close, format = f)');
             expect(result.columns[0]!.format).toBe('number');
         });
 

@@ -70,18 +70,6 @@ function describe(token: Token): string {
     }
 }
 
-const EMIT_CALLS = new Set(['plot', 'hline', 'fill', 'plotShape']);
-
-function calleeName(expression: Expression): string {
-    return expression.kind === 'call' && expression.callee.kind === 'identifier'
-        ? expression.callee.name
-        : '';
-}
-
-function isEmitCall(expression: Expression): boolean {
-    return EMIT_CALLS.has(calleeName(expression));
-}
-
 class Parser {
     readonly #source: string;
     readonly #tokens: readonly Token[];
@@ -93,6 +81,7 @@ class Parser {
     readonly #heights = new Map<Expression, number>();
     /** Bật sau một lỗi nặng: không báo thêm cho tới câu lệnh sau. */
     #panic = false;
+    #inFunction = false;
 
     constructor(source: string) {
         this.#source = source;
@@ -324,10 +313,21 @@ class Parser {
         return { kind: 'function', name, parameters, body, start, end: this.#peek(-1).end };
     }
 
-    /** Từ khoá và `EMIT_CALLS` chỉ bị chặn ở tầng ngoài của thân hàm, không ở trong khối `if`. */
     #functionBody(): Statement[] {
+        if (!this.#expect(TokenKind.Punctuation, '{', '"{"')) return [];
+
+        this.#inFunction = true;
+        const statements = this.#statements();
+        this.#inFunction = false;
+        return statements;
+    }
+
+    /**
+     * Các câu lệnh tới hết `}`. Trong thân hàm, ở mọi độ sâu, chỉ có gán, biểu thức và `if`; bước
+     * kiểm kiểu chặn lời gọi vẽ.
+     */
+    #statements(): Statement[] {
         const statements: Statement[] = [];
-        if (!this.#expect(TokenKind.Punctuation, '{', '"{"')) return statements;
 
         this.#skipNewlines();
         while (!this.#at(TokenKind.Punctuation, '}') && !this.#at(TokenKind.EndOfFile)) {
@@ -335,7 +335,12 @@ class Parser {
             this.#panic = false;
 
             const token = this.#peek();
-            if (token.kind === TokenKind.Keyword && token.value !== 'not' && token.value !== 'if') {
+            if (
+                this.#inFunction &&
+                token.kind === TokenKind.Keyword &&
+                token.value !== 'not' &&
+                token.value !== 'if'
+            ) {
                 this.#report(DIAGNOSTIC_CODES.unexpectedToken, token, String(token.value));
                 while (!this.#at(TokenKind.Newline) && !this.#at(TokenKind.EndOfFile))
                     this.#advance();
@@ -344,17 +349,7 @@ class Parser {
             }
 
             const statement = this.#statement();
-            if (statement !== null) {
-                if (statement.kind === 'expression' && isEmitCall(statement.expression)) {
-                    this.#report(
-                        DIAGNOSTIC_CODES.unexpectedToken,
-                        token,
-                        calleeName(statement.expression),
-                    );
-                } else {
-                    statements.push(statement);
-                }
-            }
+            if (statement !== null) statements.push(statement);
             this.#endStatement();
 
             if (this.#index === before) this.#index += 1;
@@ -376,27 +371,12 @@ class Parser {
     }
 
     #block(): Statement[] {
-        const statements: Statement[] = [];
-        if (this.#tooDeep()) return statements;
-        if (!this.#expect(TokenKind.Punctuation, '{', '"{"')) return statements;
+        if (this.#tooDeep()) return [];
+        if (!this.#expect(TokenKind.Punctuation, '{', '"{"')) return [];
 
         this.#depth += 1;
-        this.#skipNewlines();
-        while (!this.#at(TokenKind.Punctuation, '}') && !this.#at(TokenKind.EndOfFile)) {
-            const before = this.#index;
-            this.#panic = false;
-
-            const statement = this.#statement();
-            if (statement !== null) statements.push(statement);
-            this.#endStatement();
-
-            if (this.#index === before) this.#index += 1;
-            this.#skipNewlines();
-        }
-
+        const statements = this.#statements();
         this.#depth -= 1;
-        this.#panic = false;
-        this.#expect(TokenKind.Punctuation, '}', '"}"');
         return statements;
     }
 

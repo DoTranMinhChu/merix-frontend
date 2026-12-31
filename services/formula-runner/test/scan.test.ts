@@ -362,7 +362,7 @@ filter(h(close, count) + h(close, lastValue(floor(sma(close, 200) / 10))) > 0)`;
     it('a fault only the run can see costs its symbols, never the whole scan', () => {
         // Backend coi `SOURCE` của một lô là hỏng cả lượt lọc.
         const source =
-            'indicator("X")\nfn g(x) {\nif x > 0 {\nfilter(true)\n}\nx\n}\nplot(g(close))';
+            'indicator("X")\nfn g(x) {\nif x > 0 {\ny = 1\n}\nx\n}\nfilter(g(close) > 0)';
         expect(scan(draft(source))).toMatchObject({ ok: true, rows: [], failed: 1, heavy: 0 });
     });
 

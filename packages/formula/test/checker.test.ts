@@ -3,6 +3,17 @@ import { parse } from '../src/parser.js';
 import { check } from '../src/checker.js';
 import { MAX_INPUT_TITLE, controlBounds, typeName } from '../src/types.js';
 import { DIAGNOSTIC_CODES } from '../src/diagnostics.js';
+import { compile } from '../src/index.js';
+import {
+    COLUMN_ALIGNS,
+    COLUMN_FORMATS,
+    COLUMN_SCALES,
+    LINE_STYLES,
+    PLOT_KINDS,
+    SHAPE_LOCATIONS,
+    SHAPE_SIZES,
+    SHAPE_STYLES,
+} from '../src/output.js';
 
 const HEADER = 'indicator("Test")\n';
 
@@ -134,6 +145,31 @@ describe('calls', () => {
                     ' offset = 1, trackPrice = true)',
             ),
         ).toEqual([]);
+    });
+
+    it.each([
+        ['plot(close, style = "', PLOT_KINDS],
+        ['plot(close, lineStyle = "', LINE_STYLES],
+        ['hline(1, lineStyle = "', LINE_STYLES],
+        ['column("X", close, format = "', COLUMN_FORMATS],
+        ['column("X", close, colorScale = "', COLUMN_SCALES],
+        ['column("X", close, align = "', COLUMN_ALIGNS],
+        ['plotShape(close > 1, shape = "', SHAPE_STYLES],
+        ['plotShape(close > 1, location = "', SHAPE_LOCATIONS],
+        ['plotShape(close > 1, size = "', SHAPE_SIZES],
+    ])('knows every choice of %s and reports any other', (call, choices) => {
+        for (const choice of choices) expect(codes(`${call}${choice}")`)).toEqual([]);
+        expect(codes(`${call}nonsense")`)).toEqual([DIAGNOSTIC_CODES.unknownChoice]);
+    });
+
+    it('reports an unknown choice at its argument, positional or named', () => {
+        const [found] = compile('indicator("T")\nplot(close, "a", "#fff", 1, "dotz")').diagnostics;
+        expect(found).toMatchObject({ code: 'FL3010', name: '"dotz"', severity: 'error' });
+        expect(found!.start).toMatchObject({ line: 2, column: 29 });
+    });
+
+    it('leaves a choice it cannot read before the run alone', () => {
+        expect(codes('input kind = text("dotz")\nplot(close, style = kind)')).toEqual([]);
     });
 
     it('accepts a band fill between two series and between two levels', () => {

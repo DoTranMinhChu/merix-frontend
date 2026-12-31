@@ -55,6 +55,7 @@ const COMPILE_CASES: [code: string, source: string, shown: string | null][] = [
     ['FL3005', 'fn f(a) = a\ny = f(1)(2)', null],
     ['FL3006', 'input a = int("x")', null],
     ['FL3007', 'x = sma(close, speed = 2)', 'speed'],
+    ['FL3010', 'plot(close, style = "dotz")', 'dotz'],
     ['FL3009', 'fn f(a) {\n f(a)\n}\nx = f(1)', 'f'],
 ];
 
