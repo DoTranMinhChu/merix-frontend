@@ -38,8 +38,8 @@ quy tắc, nên con số bạn thấy đúng là con số mô hình đã dùng.
 ## Con số đến từ đâu
 
 **Mặc định, con số bạn thấy là mức nền.** Mức nền là tỉ lệ tăng trung bình trong quá khứ của các cổ phiếu, có
-chỉnh theo việc giá của mã ấy hay đứng yên tới đâu. Nó gần như giống nhau ở mọi mã, nên không phải là tín
-hiệu riêng của mã nào.
+chỉnh theo việc giá của mã ấy hay đứng yên tới đâu. VN-Index thì dùng tỉ lệ của chính nó. Mức nền gần như
+giống nhau ở mọi mã, nên không phải là tín hiệu riêng của mã nào.
 
 MERIX có một mô hình riêng, nhưng chỉ cho hiện con số của nó ở những kỳ hạn đã chứng minh được là đoán tốt
 hơn mức nền. Việc đó được quyết định bằng một lần chấm duy nhất trên số liệu 2015–2024, theo các tiêu chuẩn

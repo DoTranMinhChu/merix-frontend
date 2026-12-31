@@ -39,8 +39,8 @@ and the model follow the same rule, so the number you see is exactly the number 
 ## Where the number comes from
 
 **By default, the number you see is the base rate.** The base rate is the average rate of rises of all stocks
-in the past, adjusted for how often the price of that stock stays flat. It is nearly the same for every
-stock, so it is not a signal about any one of them.
+in the past, adjusted for how often the price of that stock stays flat. The
+VN-Index uses its own rate. The base rate is nearly the same for every stock, so it is not a signal about any one of them.
 
 MERIX has a model of its own, but shows its numbers only at the horizons where it was shown to guess better
 than the base rate. That is decided by one single scoring on the data of 2015–2024, against criteria written

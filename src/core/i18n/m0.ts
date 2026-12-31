@@ -113,7 +113,7 @@ const en: typeof vi = {
     'abstain.RESUMED_AFTER_SUSPENSION': 'newly listed, or just back after a long break',
     'abstain.MISSING_INPUT': 'some input data is missing',
 
-    'board.headOld': (date) => `Chance of a rise\n1 week after ${date}`,
+    'board.headOld': (date) => `Chance of a rise\nweek after ${date}`,
     'board.old': (date) => `The chance of a rise shown here starts from the session of ${date}.`,
     'board.phone': 'The small figure on the right is the chance of a rise over the next week.',
     'board.phoneOld': (date) =>
