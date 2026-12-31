@@ -426,7 +426,6 @@ export const pageEn: PageCatalog = {
     'jobTable.result': 'Result',
     'jobTable.attempts': (n: number) => `·${n} attempts`,
 
-
     'admin.footerNote': 'Administration page. These numbers are operational state, not forecasts.',
 
     'asset.metaDescription': (symbol: string) =>

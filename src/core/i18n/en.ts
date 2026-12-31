@@ -92,7 +92,6 @@ export const en: Catalog = {
         'This is the last active administrator, so it cannot be locked or demoted.',
     'error.CANNOT_CHANGE_SELF': 'You cannot change your own role or lock yourself.',
 
-
     'table.watchAsset': (symbol: string) => `Watch ${symbol}`,
 
     'load.stocks': 'Loading data…',
