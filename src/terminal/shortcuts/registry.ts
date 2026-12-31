@@ -1,11 +1,6 @@
 /**
- * Dựa trên broker_intelligence `frontend/src/shortcuts/registry.ts` (`750b1eb`); đã sửa: bảng phím
- * của MERIX (bỏ `editor`, `deleteSelected` (engine tự xử lý), khung 4–9), khớp phím vật lý
- * (`event.code`), ô nhập chữ chỉ cho Ctrl/Cmd+K đi qua.
- *
- * Every keyboard shortcut, in one list: one source for the handler and for the help dialog, so the
- * map cannot drift from what the keys do. `match` rather than a key string, because "Ctrl on
- * Windows, Cmd on a Mac" is a predicate.
+ * Một danh sách cho cả trình xử lý phím và hộp phím tắt. `match` là hàm vì phím chính khác nhau
+ * giữa Windows (Ctrl) và Mac (Cmd).
  */
 import type { TerminalKey } from '../i18n';
 
@@ -51,23 +46,23 @@ export type ShortcutId =
 
 export interface Shortcut {
     readonly id: ShortcutId;
-    /** How it is written in the help dialog. */
+    /** Cách viết trong hộp phím tắt. */
     readonly keys: string;
-    /** A second way to press it, shown after the first where it applies (not on a Mac). */
+    /** Cách bấm thứ hai, hiện sau cách đầu (trừ trên Mac). */
     readonly alias?: string;
     readonly labelKey: TerminalKey;
     readonly group: ShortcutGroup;
     readonly match: (event: KeyboardEvent) => boolean;
 }
 
-/** The platform's own modifier: Cmd on a Mac, Ctrl everywhere else. */
+/** Cmd trên Mac, Ctrl ở nơi khác. */
 function primary(event: KeyboardEvent): boolean {
     return event.metaKey || event.ctrlKey;
 }
 
 /**
- * Ctrl/Cmd with a letter: by the character, and by the key's position only on a layout that types
- * no Latin letter there (Cyrillic), so Ctrl+Z on AZERTY is the key printed Z.
+ * Theo ký tự; chỉ theo vị trí phím khi bố cục bàn phím không ra chữ Latinh ở đó (Cyrillic), nên
+ * Ctrl+Z trên AZERTY vẫn là phím in chữ Z.
  */
 function command(event: KeyboardEvent, letter: string, shift = false): boolean {
     if (!primary(event) || event.shiftKey !== shift || event.altKey) return false;
@@ -77,11 +72,8 @@ function command(event: KeyboardEvent, letter: string, shift = false): boolean {
 }
 
 /**
- * Alt (Option) with a key, read by the key's position as well as its character.
- *
- * On a Mac, Option changes the character: Option+L types "¬" and Option+0 "º", so a match on
- * `event.key` never fired on macOS or an iPad keyboard (K-44). The code still says which key it
- * was. The character is accepted too, so a layout whose L is elsewhere still reaches Alt+L.
+ * Option trên Mac đổi ký tự (Option+L ra "¬") nên phải đọc cả vị trí phím. Vẫn nhận ký tự, cho bố
+ * cục có chữ L ở chỗ khác.
  */
 function alt(event: KeyboardEvent, key: string, shift = false): boolean {
     if (!event.altKey || event.ctrlKey || event.metaKey || event.shiftKey !== shift) return false;
@@ -101,7 +93,7 @@ const plain = (event: KeyboardEvent, key: string) =>
 const shifted = (event: KeyboardEvent, key: string) =>
     event.shiftKey && !event.altKey && !primary(event) && event.key === key;
 
-/** Whether this is an Apple keyboard's platform, where Alt is ⌥ and Ctrl is ⌘. */
+/** Bàn phím Apple: Alt là ⌥, Ctrl là ⌘. */
 export function isMac(): boolean {
     const nav = globalThis.navigator as
         (Navigator & { userAgentData?: { platform?: string } }) | undefined;
@@ -109,7 +101,7 @@ export function isMac(): boolean {
     return /mac|iphone|ipad|ipod/iu.test(platform);
 }
 
-/** How a shortcut's keys are written for this reader: glyphs on a Mac, the words elsewhere. */
+/** Ký hiệu trên Mac, chữ ở nơi khác. */
 export function shortcutLabel(shortcut: Pick<Shortcut, 'keys' | 'alias'>, mac = isMac()): string {
     if (!mac)
         return shortcut.alias === undefined
@@ -135,7 +127,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
         '?',
         'panel',
         'shortcuts.help',
-        // Shift is how `?` is typed on most layouts, so it is not excluded.
+        // Phần lớn bố cục gõ `?` bằng Shift nên không loại Shift.
         (e) => !e.altKey && !primary(e) && (e.key === '?' || (e.shiftKey && e.code === 'Slash')),
     ),
     entry('commandPalette', 'Ctrl/Cmd + K', 'panel', 'shortcuts.commandPalette', (e) =>
@@ -152,8 +144,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
             'Ctrl/Cmd + Shift + Z',
             'edit',
             'shortcuts.redo',
-            // Ctrl+Y as well: it is redo in every Windows program (K-45). Cmd+Y is history in a
-            // Mac browser, so only Ctrl takes it.
+            // Ctrl+Y cũng là làm lại; Cmd+Y là lịch sử của trình duyệt trên Mac nên không nhận.
             (e) => command(e, 'z', true) || (!e.metaKey && command(e, 'y')),
         ),
         alias: 'Ctrl + Y',
@@ -185,7 +176,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
     entry('goToDate', 'Alt + G', 'chart', 'shortcuts.goToDate', (e) => alt(e, 'g')),
     entry('goToRealtime', 'End', 'chart', 'shortcuts.goToRealtime', (e) => plain(e, 'End')),
     entry('goToStart', 'Home', 'chart', 'shortcuts.goToStart', (e) => plain(e, 'Home')),
-    // Shift, because the bare arrows belong to whatever has the focus — a list, a field, a menu.
+    // Kèm Shift vì phím mũi tên đơn thuộc về phần tử đang có tiêu điểm.
     entry('panLeft', 'Shift + ←', 'chart', 'shortcuts.panLeft', (e) => shifted(e, 'ArrowLeft')),
     entry('panRight', 'Shift + →', 'chart', 'shortcuts.panRight', (e) => shifted(e, 'ArrowRight')),
     entry('zoomIn', 'Shift + ↑', 'chart', 'shortcuts.zoomIn', (e) => shifted(e, 'ArrowUp')),
@@ -199,7 +190,7 @@ export const SHORTCUTS: readonly Shortcut[] = [
     entry('dataWindow', 'Alt + D', 'chart', 'shortcuts.dataWindow', (e) => alt(e, 'd')),
 ];
 
-/** Whether a key landed in something the reader types into. */
+/** Phím rơi vào ô nhập chữ. */
 export function inField(target: EventTarget | null): boolean {
     return (
         typeof HTMLElement !== 'undefined' &&
@@ -211,11 +202,7 @@ export function inField(target: EventTarget | null): boolean {
     );
 }
 
-/**
- * Which shortcut an event is, or none.
- *
- * Trong ô nhập chữ, phím (kể cả Ctrl+Z, Ctrl+V, Alt+chữ) là của ô: chỉ bảng lệnh đi qua.
- */
+/** Trong ô nhập chữ, phím (kể cả Ctrl+Z, Alt+chữ) là của ô: chỉ bảng lệnh đi qua. */
 export function shortcutFor(
     event: KeyboardEvent,
     resolve: (shortcut: Shortcut, event: KeyboardEvent) => boolean = (s, e) => s.match(e),

@@ -3,27 +3,13 @@ import type { PriceScale } from '../scales/price-scale.js';
 import type { TimeScale } from '../scales/time-scale.js';
 import type { EpochMs, Rect } from '../types.js';
 
-/**
- * Converts between a drawing's data coordinates and pane pixels.
- *
- * Drawings are anchored in (time, price) but the horizontal transform works in
- * bar index, so something has to bridge them. Putting that bridge behind an
- * interface keeps the drawing code independent of the store and the scales,
- * and makes every drawing test readable arithmetic rather than decoded
- * coordinates.
- */
+/** Neo theo (thời điểm, giá), còn trục ngang tính theo chỉ số nến; lớp này đổi giữa hai bên. */
 export interface DrawingProjection {
     timeToX(time: EpochMs): number;
     priceToY(price: number): number;
     xToTime(x: number): EpochMs;
     yToPrice(y: number): number;
-    /**
-     * Where a time sits in the series, fractionally.
-     *
-     * A measuring tool that reports "14 bars" has to be able to count them,
-     * and counting them is this calculation — which already exists here for
-     * placing anchors, and which nothing else can do without the store.
-     */
+    /** Có phần lẻ khi thời điểm nằm giữa hai nến. */
     timeToIndex(time: EpochMs): number;
 }
 
@@ -35,13 +21,8 @@ export interface ProjectionDeps {
 }
 
 /**
- * Build the projection for one pane.
- *
- * A time with no bar at it — a weekend, a holiday, or a timeframe that never
- * had that minute — resolves to the insertion point, so the drawing lands
- * between the surrounding bars rather than snapping to the series edge.
- * Fractional positioning within the gap is deliberate: it keeps a trendline
- * drawn on a 1m chart pointing at the same instant when viewed on 1D.
+ * Thời điểm không có nến thì nằm giữa hai nến kề, theo tỉ lệ, để hình giữ đúng thời điểm khi đổi
+ * khung thời gian.
  */
 export function createProjection(deps: ProjectionDeps): DrawingProjection {
     const { store, timeScale, priceScale, rect } = deps;
@@ -50,19 +31,16 @@ export function createProjection(deps: ProjectionDeps): DrawingProjection {
         const index = store.indexOfTime(time);
         const atIndex = store.at(index);
 
-        // Exactly on a bar.
         if (atIndex !== undefined && atIndex.time === time) return index;
 
-        // Inside a gap: interpolate between the bars either side so the anchor
-        // keeps its position rather than jumping to the next session.
+        // Trong khoảng trống: nội suy giữa hai nến kề.
         const previous = store.at(index - 1);
         if (previous !== undefined && atIndex !== undefined) {
             const span = atIndex.time - previous.time;
             return span > 0 ? index - 1 + (time - previous.time) / span : index;
         }
 
-        // Beyond either end: extrapolate using the series' own spacing, so a
-        // drawing placed to the right of the last bar stays where it was put.
+        // Ngoài hai đầu: ngoại suy theo khoảng cách nến của chuỗi.
         if (store.length >= 2) {
             const first = store.at(0)!;
             const last = store.at(store.length - 1)!;

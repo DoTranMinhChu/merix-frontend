@@ -1,15 +1,7 @@
 /**
- * Bảng thuộc tính của một hình vẽ, luôn nạp chậm (`lazy`) từ `ChartCell`. Dựa trên
- * broker_intelligence `components/DrawingProperties.tsx` (`750b1eb`); đã sửa:
- * - viết lại bằng Solid trên store vẽ: hình đọc từ `view.objects` (hoàn tác, làm lại khi bảng đang
- *   mở hiện ngay), mỗi đổi là `update`, `setLevels` hay `rename` của store (kiểm `ready`, hoàn tác
- *   được); ô chưa `ready` thì mọi điều khiển tắt;
- * - là hộp thoại không chặn (`role="dialog"`, tên là tên hình, tiêu điểm vào bảng khi mở và về chỗ
- *   mở khi đóng, Esc đóng), đặt trong ô; dạng `sheet` là cùng nội dung ở đáy màn hình (điện thoại);
- * - bảng mức Fibonacci mở ngay trong bảng; mẫu kiểu tách ra `TemplateMenu`;
- * - phạm vi chỉ còn "Mọi khung" / "Chỉ khung này" (tài liệu đã thuộc về một mã);
- * - thêm ô nhập hex và ô tên; bỏ nút nhân bản, ẩn, xoá (menu chuột phải có), giữ nút khoá;
- * - hồ sơ khối lượng ẩn tuỳ chọn bỏ phiên đấu giá: chỉ có nghĩa với nến trong phiên.
+ * Hình đọc từ `view.objects`, nên hoàn tác và làm lại hiện ngay khi bảng đang mở; mỗi đổi đi qua
+ * store (kiểm `ready`, hoàn tác được). Hộp thoại không chặn: Esc đóng, tiêu điểm về chỗ mở. `sheet`
+ * là cùng nội dung ở đáy màn hình.
  */
 import { createSignal, createUniqueId, For, Show, type JSX } from 'solid-js';
 import {
@@ -38,12 +30,12 @@ import { FibLevels } from './FibLevels';
 import { TemplateMenu } from './TemplateMenu';
 
 const WIDTHS = [1, 1.5, 2, 3, 4];
-/** A highlighter marks an area: its widths are a marker's, drawn at half size in an 18px button. */
+/** Bút dạ tô một vùng nên nét to; nút vẽ mẫu ở nửa cỡ. */
 const HIGHLIGHTER_WIDTHS = [6, 12, 18, 24];
 const OPACITIES = [1, 0.75, 0.5, 0.25];
 const LINE_STYLES: readonly DrawingLineStyle[] = ['solid', 'dashed', 'dotted'];
 const FONT_SIZES = [10, 12, 14, 18, 24];
-/** Kinds whose interior can be tinted. */
+/** Các loại tô được phần trong. */
 const FILLABLE = new Set<string>([
     'rectangle',
     'ellipse',
@@ -54,9 +46,9 @@ const FILLABLE = new Set<string>([
     'callout',
     'fixedRangeVolumeProfile',
 ]);
-/** Kinds that carry text worth sizing. */
+/** Các loại có chữ chỉnh cỡ được. */
 const TEXTUAL = new Set<string>([...TEXT_KINDS, ...LINE_OPTION_KINDS, 'fib', 'fibExtension']);
-/** Kinds drawn as a fan of Gann angles: the 1x1 and its neighbours, or every one. */
+/** Các loại vẽ bằng quạt góc Gann. */
 const GANN_FANS = new Set<string>(['gannFan', 'gannAngles']);
 const LINE_OPTIONS = [
     ['extendLeft', 'drawing.extendLeft'],
@@ -75,18 +67,17 @@ export interface DrawingPropertiesProps {
     drawingId: string;
     /** Khung của ô, cho lựa chọn "Chỉ khung này". */
     timeframe: string;
-    /** `sheet`: tấm ở đáy màn hình cho điện thoại (task 12 nối); cùng nội dung, cùng hộp thoại. */
+    /** `sheet`: tấm ở đáy màn hình cho điện thoại. */
     variant: 'panel' | 'sheet';
     onClose(): void;
     t: TerminalT;
     locale: Locale;
-    /** Nơi giữ mẫu kiểu; null khi trình duyệt chặn. */
+    /** null khi trình duyệt chặn kho. */
     storage: Storage | null;
-    /** Thông báo của trang, cho nút hoàn tác khi xoá mẫu. */
+    /** Cho nút hoàn tác khi xoá mẫu. */
     notices?: Pick<NoticeStore, 'push'>;
-    /** Chỗ đặt bảng trong ô (dạng `panel`). */
     style?: JSX.CSSProperties;
-    /** Trả tiêu điểm khi bảng đóng; mặc định về phần tử có tiêu điểm lúc bảng dựng. */
+    /** Mặc định về phần tử có tiêu điểm lúc bảng dựng. */
     restoreFocus?(): void;
 }
 
@@ -100,7 +91,7 @@ export function DrawingProperties(props: DrawingPropertiesProps): JSX.Element {
 
     const drawing = () => view.objects.find((d) => d.id === props.drawingId);
     const ready = () => view.docState === 'ready';
-    /** Kiểu và chữ: tắt khi ô chưa sửa được hay hình khoá (khoá giữ hình dạng và kiểu, như BI). */
+    /** Khoá giữ cả hình dạng, kiểu và chữ. */
     const off = () => !ready() || drawing()?.locked === true;
     const set = (patch: DrawingPatch) => act.update(props.drawingId, patch);
 
@@ -205,7 +196,7 @@ export function DrawingProperties(props: DrawingPropertiesProps): JSX.Element {
                         </For>
                     </div>
 
-                    {/* A bars pattern's ticks are always solid: dashing a 4px tick shows nothing. */}
+                    {/* Vạch của mẫu nến chỉ dài 4px: nét đứt không thấy gì, nên luôn liền. */}
                     <Show when={d().kind !== 'barsPattern'}>
                         <div class="props-row" role="group" aria-label={t('style.lineStyle')}>
                             <For each={LINE_STYLES}>
@@ -274,7 +265,6 @@ export function DrawingProperties(props: DrawingPropertiesProps): JSX.Element {
                         </Show>
                     </div>
 
-                    {/* A note's lettering and its box (K-90). */}
                     <Show when={TEXT_KINDS.has(d().kind)}>
                         <TextStyle d={d()} t={t} off={off()} set={set} />
                     </Show>
@@ -282,7 +272,7 @@ export function DrawingProperties(props: DrawingPropertiesProps): JSX.Element {
                     <Show when={TEXT_KINDS.has(d().kind) || LINE_OPTION_KINDS.has(d().kind)}>
                         <label class="props-field">
                             <span class="props-label">
-                                {/* A note's field says "Note…"; a trend line's says what it is (review M-4). */}
+                                {/* Nhãn ô chữ khác nhau giữa ghi chú và đường xu hướng. */}
                                 {t(
                                     TEXT_KINDS.has(d().kind)
                                         ? 'drawing.textPlaceholder'
@@ -298,7 +288,6 @@ export function DrawingProperties(props: DrawingPropertiesProps): JSX.Element {
                         </label>
                     </Show>
 
-                    {/* A trend line's own options (K-84). */}
                     <Show when={LINE_OPTION_KINDS.has(d().kind)}>
                         <label class="props-field">
                             <span class="props-label">{t('drawing.textAlong')}</span>
@@ -368,7 +357,7 @@ export function DrawingProperties(props: DrawingPropertiesProps): JSX.Element {
                         </div>
                     </Show>
 
-                    {/* The level table is opened from here: seven rows would bury every other control. */}
+                    {/* Bảng mức mở riêng: bảy hàng sẽ đẩy mọi điều khiển khác xuống dưới. */}
                     <Show when={hasLevels(d().kind)}>
                         <button
                             type="button"
@@ -503,7 +492,7 @@ function TextStyle(props: {
     );
 }
 
-/** Ô số nguyên kẹp trong `bounds` (số hàng, vùng giá trị của hồ sơ khối lượng). */
+/** Ô số nguyên kẹp trong `bounds`. */
 function Bounded(props: {
     label: string;
     bounds: { readonly min: number; readonly max: number; readonly default: number };

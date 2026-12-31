@@ -1,9 +1,6 @@
 /**
- * Ô tìm mã của thanh trên. Dựa trên phần `symbolSearch` của broker_intelligence
- * `components/TopBar.tsx` (`750b1eb`); đã sửa: lọc ở máy chủ (`searchSymbols`, chờ 200 ms, lượt
- * trước bị huỷ), thẻ loại thay ô chọn loại, ô chọn ngành chỉ ở thẻ Cổ phiếu, sao ưa thích trên
- * từng dòng (Shift+Enter cho dòng đang chọn). Ô trống ở thẻ Tất cả thì hiện mã ưa thích rồi mã
- * gần đây, không gọi mạng.
+ * Lọc ở máy chủ (`searchSymbols`), chờ 200 ms, lượt trước bị huỷ. Ô trống thì hiện mã ưa thích rồi
+ * mã gần đây, không gọi mạng.
  */
 import {
     createEffect,
@@ -34,12 +31,12 @@ export interface SymbolSearchProps {
     ws: TerminalWorkspace;
     actions: WorkspaceActions;
     locale: Locale;
-    /** Trả một câu thì hộp không đóng mà hiện câu ấy (so sánh: đã đủ mã, mã trùng). */
+    /** Trả một câu thì hộp không đóng mà hiện câu ấy. */
     onPick(symbol: string): string | void;
     onClose(): void;
     /** Chữ đã gõ trên biểu đồ. */
     initialQuery?: string;
-    /** Nhãn ô nhập; thiếu là "Mã" (chế độ so sánh: "Chọn mã để so sánh"). */
+    /** Nhãn ô nhập; thiếu là "Mã". */
     label?: string;
 }
 
@@ -61,7 +58,7 @@ const KINDS: readonly {
 ];
 const DEBOUNCE_MS = 200;
 
-// Danh sách ngành ít đổi: nạp một lần cho cả phiên, lần mở thẻ Cổ phiếu đầu tiên.
+// Ít đổi: nạp một lần cho cả phiên, lần mở thẻ Cổ phiếu đầu tiên.
 let sectorList: Promise<readonly { code: string; name: string }[]> | null = null;
 
 export function SymbolSearch(props: SymbolSearchProps): JSX.Element {
@@ -140,8 +137,8 @@ export function SymbolSearch(props: SymbolSearchProps): JSX.Element {
             meta: levelName(h),
         }));
         if (result.key === lookupKey()) return hits;
-        // Kết quả chưa về (hay của lượt cũ): mã vừa gõ đứng đầu, để Enter mở đúng mã đó ngay.
-        // Chữ không giống mã (tên công ty) thì chưa hiện dòng nào, kẻo Enter mở một kết quả cũ.
+        // Kết quả chưa về: mã vừa gõ đứng đầu để Enter mở đúng mã đó. Chữ không giống mã (tên công
+        // ty) thì chưa hiện dòng nào, tránh Enter mở một kết quả cũ.
         const typed = query().trim().toUpperCase();
         if (!SYMBOL_PATTERN.test(typed)) return [];
         return [
@@ -236,7 +233,7 @@ export function SymbolSearch(props: SymbolSearchProps): JSX.Element {
                             aria-pressed={on()}
                             aria-label={`${tt('search.toggleFavourite')} ${row.id}`}
                             title={tt('search.toggleFavourite')}
-                            // Như dòng: nhấn chuột không lấy tiêu điểm của ô nhập.
+                            // Nhấn chuột không lấy tiêu điểm của ô nhập.
                             onMouseDown={(event) => event.preventDefault()}
                             onClick={() => toggleStar(row.id)}
                         >

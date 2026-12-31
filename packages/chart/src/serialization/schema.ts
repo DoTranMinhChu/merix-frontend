@@ -13,7 +13,7 @@ import {
 } from '../drawings/types.js';
 import { anchorCountFor, isDrawingKind, isVariableAnchorKind } from '../drawings/store.js';
 
-/** Reads a fib's level set. A bad level entry is dropped rather than failing the whole set. */
+/** Mức hỏng thì bỏ riêng nó. */
 function readLevels(value: unknown): readonly FibLevel[] | null {
     if (!Array.isArray(value)) return null;
 
@@ -45,18 +45,17 @@ function finite(value: unknown): value is number {
     return typeof value === 'number' && Number.isFinite(value);
 }
 
-/** Reads one drawing, or null if it is not usable. A corrupt drawing is dropped rather than failing the whole file. */
+/** Null khi không dùng được; nơi gọi bỏ riêng hình ấy. */
 function readDrawing(value: unknown): Drawing | null {
     if (!isRecord(value)) return null;
 
     const { id, kind, anchors } = value;
     if (typeof id !== 'string' || typeof kind !== 'string') return null;
-    // Every kind the engine draws. A list of six here dropped every other
-    // kind (a rectangle, a path, a Gann fan) whenever the chart was rebuilt.
+    // Mọi loại hình của engine.
     if (!isDrawingKind(kind)) return null;
     if (!Array.isArray(anchors)) return null;
     const needed = anchorCountFor(kind);
-    // A path is however long it was drawn; its count is a floor.
+    // Loại tự do: số neo trong bảng là tối thiểu.
     if (isVariableAnchorKind(kind) ? anchors.length < needed : anchors.length !== needed)
         return null;
 
@@ -82,7 +81,7 @@ function readDrawing(value: unknown): Drawing | null {
             lineWidth: finite(style['lineWidth'])
                 ? style['lineWidth']
                 : DEFAULT_DRAWING_STYLE.lineWidth,
-            // Fields added after a payload was written default rather than fail it.
+            // Trường thiếu thì lấy mặc định.
             lineStyle: (LINE_STYLES as readonly string[]).includes(String(style['lineStyle']))
                 ? (style['lineStyle'] as LineStyle)
                 : DEFAULT_DRAWING_STYLE.lineStyle,
@@ -134,8 +133,7 @@ function readDrawing(value: unknown): Drawing | null {
         visible: value['visible'] !== false,
         ...(typeof text === 'string' ? { text } : {}),
         ...(levels === null ? {} : { levels }),
-        // Where it applies, and its group: dropped here, a drawing kept to one
-        // symbol spread to every symbol the moment the chart was rebuilt.
+        // Phải giữ phạm vi và nhóm, kẻo hình của một mã hiện ở mọi mã.
         ...(strings(value['symbols']) === null ? {} : { symbols: strings(value['symbols'])! }),
         ...(strings(value['timeframes']) === null
             ? {}
@@ -148,7 +146,7 @@ function readDrawing(value: unknown): Drawing | null {
     };
 }
 
-/** A bars pattern's copied bars, or null unless every one is four finite prices. */
+/** Null trừ khi mọi nến đủ bốn giá hữu hạn. */
 function readPattern(value: unknown): PatternBar[] | null {
     if (!Array.isArray(value) || value.length === 0 || value.length > PATTERN_BARS_MAX) return null;
     const bars = value.map((bar) =>
@@ -163,7 +161,7 @@ function readPattern(value: unknown): PatternBar[] | null {
     return bars.some((bar) => bar === null) ? null : (bars as PatternBar[]);
 }
 
-/** The boolean style switches a payload set, and only those. */
+/** Chỉ các công tắc có trong dữ liệu. */
 function flags<K extends string>(
     style: Record<string, unknown>,
     names: readonly K[],
@@ -181,10 +179,7 @@ function strings(value: unknown): string[] | null {
         : null;
 }
 
-/**
- * Đọc một mảng hình đã lưu (tài liệu hình vẽ của một mã). Phần tử hỏng bị bỏ
- * từng cái và đếm vào `dropped`, để host biết mà sao lưu chuỗi gốc.
- */
+/** Phần tử hỏng bị bỏ từng cái và đếm vào `dropped`, để host biết mà sao lưu chuỗi gốc. */
 export function readDrawings(value: unknown): {
     drawings: Drawing[];
     dropped: number;

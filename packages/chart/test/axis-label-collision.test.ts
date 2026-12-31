@@ -10,7 +10,6 @@ import {
 } from './helpers/recording-context.js';
 import { makeBars } from './helpers/fixtures.js';
 
-/** Two boxes on one axis share no pixel. */
 function apart(a: { top: number; height: number }, b: { top: number; height: number }): boolean {
     return a.top + a.height <= b.top + 1e-6 || b.top + b.height <= a.top + 1e-6;
 }
@@ -34,7 +33,7 @@ describe('stacking price labels (K-40)', () => {
         const last = placed.find((label) => label.id === 'last')!;
         const previous = placed.find((label) => label.id === 'previous')!;
         expect(last.top).toBe(100);
-        // Below it, the nearer free spot to where it asked for.
+        // Chỗ trống gần nhất nằm phía dưới.
         expect(previous.top).toBe(120);
         expect(apart(last, previous)).toBe(true);
     });
@@ -84,8 +83,7 @@ describe('the price axis at first load', () => {
         });
         const bars = makeBars(200);
         chart.addCandlestickSeries().setData(bars);
-        // A previous close a hair from the last price: the case that hid one
-        // label half under the other (CHART-20).
+        // Sát giá cuối nên hai nhãn chồng nhau.
         chart.setPreviousClose(bars.at(-1)!.close + 0.4);
         raf.tick();
     });
@@ -128,12 +126,12 @@ describe('the price axis at first load', () => {
                     chart.bars().map((bar, index) => ({ index, value: bar.close * (1 + index) })),
                 );
         }
-        // A phone on its side.
+        // Điện thoại nằm ngang.
         chart.resize(700, 300);
         raf.tick();
         for (const pane of ['volume', 'a', 'b', 'c']) {
             const ys = chart.axisTicks(pane).map((tick) => tick.y);
-            // Nor one cut in half by its pane's edge: the volume pane's "0" was.
+            // Nhãn bị mép khung cắt cũng không được vẽ.
             const rect = chart.paneRect(pane);
             for (const y of ys) {
                 expect(y - 7, `${pane}: ${y} under its top`).toBeGreaterThanOrEqual(rect.y - 0.5);
@@ -161,14 +159,13 @@ describe('the price axis at first load', () => {
         chart
             .addLineSeries({ paneId: 'a' })
             .setPoints(chart.bars().map((_bar, index) => ({ index, value: 30 + (index % 40) })));
-        // A phone on its side: the pane is about two labels tall.
         chart.resize(700, 300);
         raf.tick();
         const levels = () =>
             chart.axisLabels().filter((label) => label.paneId === 'a' && label.kind === 'level');
         expect(chart.paneRect('a').height).toBeLessThan(60);
         expect(levels()).toHaveLength(0);
-        // Its ticks read the axis instead.
+        // Không còn mức nào thì số trục phải hiện lại.
         expect(chart.axisTicks('a').length).toBeGreaterThan(0);
 
         chart.resize(1000, 900);
@@ -189,7 +186,7 @@ describe('the price axis at first load', () => {
         expect(rsi.map((label) => label.kind)).toEqual(['level']);
         expect(rsi[0]!.text).toBe('70.00');
 
-        // An indicator's own value joins it once the reader asks for values.
+        // Bật nhãn giá trị thì có thêm giá trị của chỉ báo.
         chart.setIndicatorValueLabels(true);
         raf.tick();
         expect(
@@ -216,7 +213,7 @@ describe('the price axis at first load', () => {
 
 describe('a level label with no room left (WP-17)', () => {
     it('is left off rather than drawn under another', () => {
-        // RSI's 70, 50 and 30 on a pane two labels tall.
+        // Ba mức trên một khung chỉ cao hai nhãn.
         const placed = stackLabels(
             [
                 { id: '70', top: 0, height: 20, priority: 2 },
@@ -229,7 +226,7 @@ describe('a level label with no room left (WP-17)', () => {
         for (const one of placed) {
             for (const other of placed) if (one !== other) expect(apart(one, other)).toBe(true);
         }
-        // Two fit; the third has nowhere to go and is not drawn at all.
+        // Hai nhãn vừa, nhãn thứ ba bị bỏ.
         expect(placed).toHaveLength(2);
     });
 });

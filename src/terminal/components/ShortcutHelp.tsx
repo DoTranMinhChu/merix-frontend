@@ -1,8 +1,3 @@
-/**
- * Hộp phím tắt, đổi phím ngay trên dòng. Dựa trên broker_intelligence `components/ShortcutHelp.tsx`
- * (`750b1eb`); đã sửa: viết lại bằng Solid, Esc xử lý ở pha capture (không chép `escape.ts`), nút
- * "Về mặc định" luôn có trên dòng, thêm dòng báo phím bị việc khác lấy. Luôn nạp chậm.
- */
 import { createSignal, For, onCleanup, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { terminalT, type TerminalKey } from '../i18n';
@@ -42,7 +37,6 @@ export function ShortcutHelp(props: {
     onClose(): void;
 }): JSX.Element {
     const tt = terminalT(props.locale);
-    /** Phím tắt đang chờ tổ hợp mới. */
     const [listening, setListening] = createSignal<ShortcutId | null>(null);
     let panel: HTMLDivElement | undefined;
     holdDialogFocus(() => panel);
@@ -51,7 +45,7 @@ export function ShortcutHelp(props: {
     const onKey = (e: KeyboardEvent) => {
         if (e.isComposing || e.keyCode === 229) return;
         const id = listening();
-        // Tab vẫn đi tiêu điểm: bỏ ghi chứ không lấy phím.
+        // Tab vẫn chuyển tiêu điểm: bỏ ghi chứ không lấy phím.
         if (e.key === 'Tab') {
             setListening(null);
             if (panel) trapTab(e, panel, 'button:not([disabled])');
@@ -81,8 +75,8 @@ export function ShortcutHelp(props: {
         SHORTCUTS.filter((s) => s.group === group && props.available.has(s.id));
 
     /**
-     * Dòng báo của việc bị lấy phím (đặt sau cùng thắng). Chỉ phím phụ bị lấy (Ctrl+Y của làm lại)
-     * thì phím chính vẫn chạy: nói đúng thế.
+     * Dòng báo của việc bị lấy phím (đặt sau cùng thắng). Chỉ phím phụ bị lấy thì phím chính vẫn
+     * chạy: nói đúng thế.
      */
     const conflictNote = (shortcut: Shortcut): string | undefined => {
         const ids = Object.keys(props.overrides) as ShortcutId[];

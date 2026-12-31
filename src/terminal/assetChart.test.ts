@@ -10,8 +10,7 @@ import { statusText } from './assetChart';
 import { mountChartCell } from './chartCell';
 
 // happy-dom không có canvas thật: bọc `createChart` để cấp canvas giả, khung tay, kích thước cố
-// định, và theo dõi `addPriceLine`, `setEvents`, `addLineSeries` (engine không có hàm đọc lại
-// đường giá, sự kiện, điểm của đường).
+// định, và theo dõi những gì engine không có hàm đọc lại.
 const made = vi.hoisted(() => ({ charts: [] as IChart[] }));
 vi.mock('@merix/chart', async (importOriginal) => {
     const real = await importOriginal<typeof import('@merix/chart')>();
@@ -22,7 +21,7 @@ vi.mock('@merix/chart', async (importOriginal) => {
             const chart = real.createChart(el, { ...opts, ...fakeEngineOptions() });
             vi.spyOn(chart, 'addPriceLine');
             vi.spyOn(chart, 'setEvents');
-            // Mỗi đường chỉ báo ghi lại các lần đặt điểm (engine không có hàm đọc lại điểm).
+            // Ghi lại các lần đặt điểm (engine không có hàm đọc lại điểm).
             const addLine = chart.addLineSeries.bind(chart);
             vi.spyOn(chart, 'addLineSeries').mockImplementation((options) => {
                 const line = addLine(options);
@@ -35,7 +34,7 @@ vi.mock('@merix/chart', async (importOriginal) => {
     };
 });
 
-/** `count` phiên liên tiếp (bỏ cuối tuần) từ thứ Hai 02/11/2026, giá theo đồng. */
+/** `count` phiên liên tiếp (bỏ cuối tuần) từ thứ Hai 02/11/2026. */
 function dtos(count = 30): ChartBarDto[] {
     const out: ChartBarDto[] = [];
     for (let day = new Date(Date.UTC(2026, 10, 2)); out.length < count;) {
@@ -229,8 +228,8 @@ describe('một ô biểu đồ', () => {
     });
 
     it('trang lịch sử cũ hỏng: bấm vào biểu đồ thì tải lại và xoá dòng lỗi', async () => {
-        // Trang mới nhất có 600 phiên, đủ cho trang đầu (FIRST_PAGE_SESSIONS phiên), nên lần
-        // tải đầu không xin trang cũ; trang cũ chỉ được xin khi engine tải lùi, và trang ấy hỏng.
+        // 600 phiên đủ cho trang đầu (`FIRST_PAGE_SESSIONS`), nên trang cũ chỉ được xin khi engine
+        // tải lùi, và trang ấy hỏng.
         barsPage = { ...page(dtos(600)), nextBefore: '2026-11-02' };
         let older = 0;
         vi.stubGlobal(

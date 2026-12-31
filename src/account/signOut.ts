@@ -1,13 +1,13 @@
 /**
- * Script của trang có form đăng xuất (`/account`, `/admin`): đẩy nốt thay đổi rồi mới gửi form, và hỏi
- * trước khi còn thay đổi chưa lên tài khoản. Bấm trước khi file này tới thì form gửi như thường.
+ * Đẩy nốt thay đổi rồi mới gửi form, và hỏi trước khi còn thay đổi chưa gửi. Bấm trước khi file này
+ * nạp xong thì form gửi như thường.
  */
 import { leftBehind, reloadPage } from './boot';
 
-/** Cho mọi bước từ lúc bấm, kể cả tải câu hỏi. Quá hạn thì đăng xuất luôn, không chờ mạng. */
+/** Cho mọi bước từ lúc bấm, kể cả tải câu hỏi. Quá hạn thì đăng xuất luôn. */
 const MAX_MS = 5000;
 
-/** Câu phải hỏi thay cho việc gửi form; không có thì gửi. */
+/** Câu phải hỏi thay cho việc gửi form; `undefined` thì gửi. */
 async function question(form: HTMLFormElement): Promise<(() => void) | undefined> {
     if (!leftBehind()) {
         const sync = await import('./sync');
@@ -45,7 +45,7 @@ document.addEventListener('submit', (event) => {
     void Promise.race([question(form), timeout])
         .catch((error: unknown) => console.warn('account sync failed at sign-out', error))
         .then((ask) => {
-            // Gửi form chưa chắc đã rời trang (bấm Dừng, mất mạng): nút phải bấm lại được.
+            // Gửi form chưa chắc đã rời trang (bấm Dừng, mất mạng).
             busy.delete(form);
             restore();
             if (ask) ask();

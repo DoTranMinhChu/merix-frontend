@@ -6,8 +6,7 @@
 import { createEffect, onCleanup, type Accessor } from 'solid-js';
 import type { NoticeStore } from '../state/notices';
 
-/** Quá ngần này mà ô nhập chưa tới thì coi như không tải được. */
-// Dài tới 10 giây vì mạng di động chậm: chunk vẫn tải được mà huỷ sớm thì mất chữ đã gõ.
+/** Chunk treo quá chừng này thì huỷ. Dài vì mạng di động chậm: huỷ sớm thì mất chữ đã gõ. */
 const GIVE_UP_MS = 10_000;
 
 export interface Held {
@@ -27,11 +26,10 @@ export function holdKeys(
         if (!open()) return;
         const hold = (e: KeyboardEvent) => {
             if (field()) return;
-            // Không phím nào, kể cả tổ hợp, tới engine hay phím tắt của trang: engine chỉ đọc
-            // `key`, nên Ctrl+Backspace cũng xoá hình đang chọn.
+            // Kể cả tổ hợp phím: engine chỉ đọc `key`, nên Ctrl+Backspace cũng xoá hình đang chọn.
             e.stopImmediatePropagation();
             const combo = e.ctrlKey || e.metaKey || e.altKey;
-            // Trình duyệt vẫn nhận F1–F12 và tổ hợp của nó (tải lại, đóng tab, ô địa chỉ).
+            // Trình duyệt vẫn nhận F1–F12 và tổ hợp của nó.
             if (/^F\d/.test(e.key)) return;
             if (combo && !/^(Backspace|Delete|Enter|Escape|k)$/i.test(e.key)) return;
             e.preventDefault();

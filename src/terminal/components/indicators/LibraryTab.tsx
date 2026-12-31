@@ -1,7 +1,4 @@
-/**
- * Thẻ "Thư viện" của trình duyệt chỉ báo: chỉ báo người khác đã đăng, nhiều người dùng nhất trước.
- * Chỉ gọi mạng khi thẻ đang mở. Thêm từ đây là ghim đúng phiên bản đang thấy.
- */
+/** Chỉ gọi mạng khi thẻ đang mở. Thêm từ đây là ghim đúng phiên bản đang thấy. */
 import { batch, createEffect, createMemo, createSignal, on, onCleanup, Show } from 'solid-js';
 import { localePath } from '@core/i18n';
 import { recordUse, searchLibrary } from '../../../library/client';

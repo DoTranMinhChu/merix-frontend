@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// The measure the reader is drawing, or the one selected, told to the host
-// as numbers (WP-21): the status bar shows "+x% · n bars · diff" from it.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createChart } from '../src/index.js';
 import type { IChart, Measurement } from '../src/index.js';
@@ -53,7 +51,7 @@ describe('the measure readout', () => {
         expect(live!.percent).toBeGreaterThan(0);
         expect(live!.bars).toBeGreaterThan(0);
 
-        // Further: a new reading, not the old one again.
+        // Kéo xa hơn phải cho số mới.
         pointer('pointermove', 500, 150);
         raf.tick();
         expect(seen.at(-1)!.bars).toBeGreaterThan(live!.bars);
@@ -75,7 +73,7 @@ describe('the measure readout', () => {
         expect(seen.at(-1)).toBeNull();
     });
 
-    // Review M-1: another chart in front and back again must not leave the strip empty.
+    // Người nghe gắn lại phải nhận ngay số đo hiện tại.
     it('tells a new listener what is measured now, after another one let go', () => {
         chart.drawings().activate('priceRange');
         pointer('pointerdown', 200, 400);
@@ -90,7 +88,7 @@ describe('the measure readout', () => {
         expect(again[0]).not.toBeNull();
         stop();
 
-        // Nobody listening while it stays selected; a later listener still hears it.
+        // Không ai nghe lúc này; người nghe sau vẫn phải nhận được.
         raf.tick();
         const later: (Measurement | null)[] = [];
         chart.subscribeMeasure((measure) => later.push(measure));

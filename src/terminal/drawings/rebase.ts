@@ -1,6 +1,5 @@
 /**
- * Tính lại giá của hình vẽ khi giá điều chỉnh của mã được tính lại (cổ tức, phát hành thêm): neo
- * nằm trong một đoạn phiên bị tính lại thì nhân hệ số của đoạn, để hình vẫn bám đúng nến.
+ * Neo nằm trong một đoạn phiên bị tính lại giá thì nhân hệ số của đoạn, để hình vẫn bám đúng nến.
  */
 import type { Drawing } from '@merix/chart';
 import { sessionTime } from '@merix/market';
@@ -9,7 +8,7 @@ const DAY_MS = 86_400_000;
 /** Giờ Việt Nam là UTC+7; `sessionTime` là nửa đêm giờ Việt Nam. */
 const VN_OFFSET_MS = 7 * 3_600_000;
 
-/** Một đoạn thời gian (epoch ms) mà giá đã nhân `factor`. */
+/** Đoạn thời gian (epoch ms) mà giá đã nhân `factor`. */
 export interface AdjustmentSegment {
     readonly from: number;
     /** Loại trừ: nửa đêm giờ Việt Nam sau phiên cuối của đoạn. */
@@ -17,7 +16,7 @@ export interface AdjustmentSegment {
     readonly factor: number;
 }
 
-/** Đổi đoạn của API sang epoch ms; hệ số hay ngày hỏng thì ném lỗi, để không nhân sai hình. */
+/** Hệ số hay ngày hỏng thì ném lỗi, để không nhân sai hình. */
 export function toSegments(
     items: readonly { from: string; to: string; factor: number }[],
 ): AdjustmentSegment[] {
@@ -39,16 +38,14 @@ export function toSegments(
 }
 
 /**
- * Hệ số của mốc `time`: tích hệ số của mọi đoạn chứa phiên của nó (hai lần tính lại chồng nhau cho
- * hệ số tích).
+ * Tích hệ số của mọi đoạn chứa phiên của `time`.
  *
- * - Ngày thường là một phiên. Phiên ngoài mọi đoạn, dù nằm giữa hai đoạn hay sau đoạn cuối, là phiên
- *   backend coi như không đổi giá: `adjustment_segments` bỏ phiên có |f − 1| < 0,0005 và cắt đoạn ở
- *   đó, còn phiên không bị tính lại thì không có trong danh sách. Hệ số là 1.
- * - Thứ Bảy, Chủ Nhật không có phiên: mốc ở đó theo phiên thứ Sáu trước nó, như giá hiệu lực.
+ * - Ngày thường là một phiên. Phiên ngoài mọi đoạn, dù nằm giữa hai đoạn, là phiên backend coi như
+ * không đổi giá (`adjustment_segments` cắt đoạn ở đó): hệ số 1.
+ * - Thứ Bảy, Chủ Nhật không có phiên: theo phiên thứ Sáu trước nó.
  *
- * shortcut: ngày lễ rơi vào ngày thường bị coi như một phiên không đổi giá, nên mốc vào ngày lễ nằm
- * giữa hai đoạn kề nhau nhận 1 thay vì hệ số của đoạn trước; nâng cấp khi client có lịch phiên.
+ * shortcut: ngày lễ rơi vào ngày thường bị coi như một phiên không đổi giá, nên mốc ở đó nằm giữa
+ * hai đoạn kề nhau nhận 1 thay vì hệ số của đoạn trước; nâng cấp khi client có lịch phiên.
  */
 function factorAt(segments: readonly AdjustmentSegment[], time: number): number {
     const weekday = new Date(time + VN_OFFSET_MS).getUTCDay();
@@ -59,8 +56,7 @@ function factorAt(segments: readonly AdjustmentSegment[], time: number): number 
 }
 
 /**
- * Nhân giá từng neo theo hệ số của phiên của nó (`factorAt`). Nến mẫu (`pattern`) theo
- * neo đầu. Id, kiểu, chữ, mức Fibonacci (tỷ lệ, không phải giá) không đổi.
+ * Nến mẫu (`pattern`) theo neo đầu. Id, kiểu, chữ, mức Fibonacci (tỷ lệ, không phải giá) không đổi.
  */
 export function rebaseDrawings(
     drawings: readonly Drawing[],

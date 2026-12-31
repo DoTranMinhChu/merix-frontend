@@ -13,11 +13,7 @@ import { makeBars } from './helpers/fixtures.js';
 const WIDTH = 1000;
 const HEIGHT = 600;
 
-/**
- * The chart under a finger, through real DOM pointer events: the wiring
- * between the gesture layer, the drawing tools and the chart's own events.
- * The gestures themselves are covered in pointer.test.ts.
- */
+/** Phần nối cử chỉ, công cụ vẽ và sự kiện của biểu đồ, qua sự kiện DOM thật. */
 describe('a chart under a finger', () => {
     let container: HTMLElement;
     let raf: FakeRaf;
@@ -47,7 +43,6 @@ describe('a chart under a finger', () => {
         );
     }
 
-    /** A trendline from (300,250) to (500,350), drawn with the mouse. */
     function drawTrendline(): string {
         chart.drawings().activate('trendline');
         mouse('pointerdown', 300, 250);
@@ -113,7 +108,7 @@ describe('a chart under a finger', () => {
         drawTrendline();
         const before = chart.drawings().all()[0]!;
 
-        // Ấn khi ô còn sửa được; ô bị khoá trước khi ngón tay đi quá ngưỡng.
+        // Ấn khi còn tương tác được; bị khoá trước khi ngón tay đi quá ngưỡng.
         finger('pointerdown', 400, 300);
         chart.drawings().setInteractive(false);
         finger('pointermove', 450, 330);
@@ -136,7 +131,7 @@ describe('a chart under a finger', () => {
 
     it('reaches a line from a fingertip away, where a mouse would miss', () => {
         const id = drawTrendline();
-        // 18px below the line, measured straight down: ~16px from it.
+        // Thấp hơn đường 18px, tức cách nó khoảng 16px.
         mouse('pointerdown', 400, 318);
         mouse('pointerup', 400, 318);
         expect(chart.drawings().selectedId()).toBeNull();

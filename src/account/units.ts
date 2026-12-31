@@ -1,4 +1,4 @@
-/** Đơn vị đồng bộ: ánh xạ giữa khoá `localStorage` và tài liệu trên máy chủ. */
+/** Ánh xạ giữa khoá `localStorage` và tài liệu trên máy chủ. */
 import { DRAFT_ID, DRAFT_PREFIX } from '../terminal/indicators/drafts';
 import {
     LEGACY_WATCHLIST_KEY,
@@ -7,9 +7,8 @@ import {
 } from '../terminal/workspace/watchlists';
 
 /**
- * Đúng thứ tự CHECK của backend. `assetChart` không còn ai ghi, nhưng vẫn là dữ liệu của tài khoản: bỏ nó
- * khỏi đây thì đăng xuất để nó lại máy, và người kế tiếp mở biểu đồ với cài đặt của người trước
- * (`fromAssetChart`); máy chủ cũng còn trả các bản cũ.
+ * Đúng thứ tự CHECK của backend. `assetChart` không còn ai ghi, nhưng bỏ nó khỏi đây thì đăng xuất
+ * để lại khoá đó, và người kế tiếp mở biểu đồ với cài đặt của người trước.
  */
 export const DOC_KINDS = [
     'workspace',
@@ -36,8 +35,8 @@ const MANY = {
     customIndicators: { prefix: DRAFT_PREFIX, pattern: DRAFT_ID },
 } as const;
 /**
- * Cũng là các loại mà thay đổi trên máy được giữ khi gặp bản khác của máy chủ: hình thì gộp, nháp chỉ
- * báo thì tách thành hai. Loại khác thì bản máy chủ thay bản trên máy.
+ * Các loại mà thay đổi trên máy được giữ khi gặp bản khác của máy chủ: hình thì gộp, nháp thì tách
+ * thành hai. Loại khác thì bản máy chủ thay.
  */
 export const isMany = (kind: DocKind): kind is keyof typeof MANY => Object.hasOwn(MANY, kind);
 

@@ -1,8 +1,3 @@
-/**
- * Dựa trên broker_intelligence `frontend/src/components/ReplayBar.tsx` (`750b1eb`); đã sửa: viết
- * lại bằng Solid, bỏ nút "tới đầu phiên kế tiếp" (chỉ giá ngày), chữ vị trí là `replay.positionText`,
- * thêm `width` để gập gọn ở ô hẹp. Nạp chậm cùng `replay/state.ts` và `replay.css`.
- */
 import { For, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { terminalT } from '../../i18n';
@@ -14,21 +9,20 @@ import '../../styles/replay.css';
 
 /** Ô hẹp hơn mức này chỉ còn lùi, chạy, tiến và thoát (px). */
 const COMPACT_BELOW = 360;
-/** Hình chạy và tạm dừng (của BI `icons.tsx`) chỉ thanh này dùng: nằm trong chunk nạp chậm. */
+/** Chỉ thanh này dùng: nằm trong chunk nạp chậm. */
 const PLAY = () => <path d="M5 3l8 5-8 5z" fill="currentColor" />;
 const PAUSE = () => <path d="M5.5 3v10M10.5 3v10" />;
 
 export interface ReplayBarProps {
     locale: Locale;
     state: ReplayState;
-    /** Bề rộng ô (px): hẹp hơn 360 thì gập gọn. */
     width: number;
     onPlay(): void;
     onPause(): void;
     onStep(): void;
     onStepBack(): void;
     onSpeed(speed: number): void;
-    /** The cursor put at a bar by the scrubber (one-based). */
+    /** `index` đếm từ 1. */
     onSeek(index: number): void;
     onStop(): void;
 }
@@ -59,7 +53,6 @@ function ReplayButton(props: {
     );
 }
 
-/** Transport controls for a running replay. */
 export function ReplayBar(props: ReplayBarProps): JSX.Element {
     const tt = terminalT(props.locale);
     const done = () => atEnd(props.state);
@@ -105,7 +98,6 @@ export function ReplayBar(props: ReplayBarProps): JSX.Element {
                         )}
                     </For>
                 </select>
-                {/* How far through, in bars, and a scrubber to go anywhere in it. */}
                 <input
                     type="range"
                     class="replay-scrub"

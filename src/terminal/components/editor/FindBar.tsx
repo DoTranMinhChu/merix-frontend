@@ -1,4 +1,4 @@
-/** Tìm và thay trong công thức. Lý do so chữ thế nào: `editor/find.ts`. */
+/** Cách so chữ: `editor/find.ts`. */
 import { createEffect, createMemo, createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import { findAll, replaceAll } from '../../editor/find';
 import type { EditorT } from '../../i18n/editor';

@@ -1,7 +1,6 @@
 import { expect, type Page } from '@playwright/test';
 import {
     forgetAccounts,
-    me,
     newAccount,
     openChart,
     signIn,

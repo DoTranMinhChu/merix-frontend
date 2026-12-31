@@ -124,7 +124,7 @@ describe('createWatchlistStore', () => {
     });
 
     it('import caps at 2000 symbols', async () => {
-        // Toàn mã lạ: không cap thì tệp lớn thành hàng nghìn lượt gọi nối tiếp.
+        // Toàn mã lạ: không có trần thì tệp lớn thành hàng nghìn lượt gọi nối tiếp.
         fetchQuotes.mockImplementation(async () => new Map());
         const { state, actions } = make(memoryStorage());
         const symbols = Array.from({ length: 2050 }, (_v, i) => `S${i}`);
@@ -300,10 +300,14 @@ describe('createWatchlistStore: tabs, undo, saving', () => {
         const store = make(storage);
         expect(store.notSaved()).toBe(false);
         store.actions.add('FPT');
-        expect(store.notSaved()).toBe(true);
+        expect(store.notSaved()).toBe('failed');
         storage.setItem.mockImplementation((k: string, v: string) => void storage.data.set(k, v));
         store.actions.add('VCB');
         expect(store.notSaved()).toBe(false);
+        storage.data.set(WATCHLISTS_KEY, '{"version":2}');
+        store.actions.add('HPG');
+        expect(store.notSaved()).toBe('newer');
+        expect(storage.data.get(WATCHLISTS_KEY)).toBe('{"version":2}');
     });
 });
 

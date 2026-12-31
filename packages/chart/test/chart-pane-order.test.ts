@@ -1,7 +1,4 @@
 // @vitest-environment happy-dom
-//
-// Panes stack top to bottom in the order they were added; movePane lets a
-// reader reorder them without removing and re-adding one.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createChart } from '../src/index.js';
 import type { IChart } from '../src/core/chart.js';
@@ -56,7 +53,6 @@ describe('pane order', () => {
     });
 
     it('will not move a pane above the main pane', () => {
-        // The main pane is always first; every other pane's time axis lines up under it.
         chart.addPane('rsi', 0.3);
         chart.movePane('rsi', -1);
         expect(ids()).toEqual(['main', 'rsi']);
@@ -96,7 +92,7 @@ describe('pane order', () => {
         chart.addPane('macd', 0.3);
         chart.movePane('macd', -1);
 
-        // Checks the on-screen rect order, not just the array order.
+        // Kiểm thứ tự trên màn hình, không chỉ trong mảng.
         expect(chart.paneRect('macd').y).toBeLessThan(chart.paneRect('rsi').y);
     });
 });

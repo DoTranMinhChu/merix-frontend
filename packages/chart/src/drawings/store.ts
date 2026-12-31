@@ -13,7 +13,7 @@ import {
 
 export type { DrawingKind };
 
-/** A drawing was rejected: wrong shape, non-finite anchor, or a locked edit. */
+/** Sai dạng, neo không hữu hạn, hoặc sửa hình đang khoá. */
 export class InvalidDrawingError extends Error {
     readonly field: string;
 
@@ -33,17 +33,14 @@ const ANCHOR_COUNTS: Record<DrawingKind, number> = {
     extended: 2,
     arrow: 2,
     parallelChannel: 3,
-    // Two lines with nothing in common: a parallel channel's third anchor
-    // only offsets the first line, but a disjoint channel's second line has
-    // its own slope and needs both of its own ends.
+    // Đường thứ hai có độ dốc riêng, nên cần đủ hai đầu.
     disjointChannel: 4,
     horizontalChannel: 3,
     crossLine: 1,
     infoLine: 2,
-    // The smallest path worth drawing. The cap is the analyst's patience.
+    // Số neo tối thiểu; không có tối đa.
     path: 2,
-    // The smallest stroke worth keeping; a tap with no movement is discarded
-    // before it ever reaches the store.
+    // Số neo tối thiểu.
     freehand: 2,
     highlighter: 2,
     trendAngle: 2,
@@ -97,21 +94,15 @@ const ANCHOR_COUNTS: Record<DrawingKind, number> = {
     stamp: 1,
 };
 
-/**
- * Kinds whose anchor count is a floor rather than an exact number.
- *
- * A polyline is however long the analyst drew it; a fixed count would make
- * the tool a four-point tool with a different name.
- */
+/** Số neo trong bảng là tối thiểu, không phải chính xác. */
 const VARIABLE_ANCHORS = new Set<DrawingKind>(['path', 'freehand', 'highlighter']);
 
-/** Every kind the engine draws, in the order of its anchor table. */
-// Đóng băng: host nhận đúng mảng này, sửa nó sẽ làm hỏng danh sách của engine.
+// Đóng băng vì host nhận đúng mảng này.
 export const DRAWING_KINDS: readonly DrawingKind[] = Object.freeze(
     Object.keys(ANCHOR_COUNTS) as DrawingKind[],
 );
 
-/** Whether a string names a kind this engine draws: a saved payload's kind is only a string. */
+/** `kind` đọc từ dữ liệu lưu chỉ là chuỗi. */
 export function isDrawingKind(kind: string): kind is DrawingKind {
     return Object.hasOwn(ANCHOR_COUNTS, kind);
 }
@@ -120,12 +111,11 @@ export function isVariableAnchorKind(kind: DrawingKind): boolean {
     return VARIABLE_ANCHORS.has(kind);
 }
 
-/** A brush or a highlighter: drawn in one drag, finished on release, with no Done. */
+/** Vẽ bằng một lần kéo, thả là xong. */
 export function isStrokeKind(kind: DrawingKind): boolean {
     return STROKE_KINDS.has(kind);
 }
 
-/** How many anchors a kind is defined by. */
 export function anchorCountFor(kind: DrawingKind): number {
     return ANCHOR_COUNTS[kind];
 }
@@ -135,10 +125,9 @@ export interface NewDrawing {
     readonly anchors: readonly DrawingAnchor[];
     readonly style?: Partial<DrawingStyle>;
     readonly text?: string;
-    /** Symbols and timeframes it appears on; absent or empty means all of them. */
+    /** Vắng hay rỗng là mọi nơi. */
     readonly symbols?: readonly string[];
     readonly timeframes?: readonly string[];
-    /** A bars pattern's copied bars. */
     readonly pattern?: readonly PatternBar[];
 }
 
@@ -148,11 +137,11 @@ export interface DrawingPatch {
     readonly locked?: boolean;
     readonly visible?: boolean;
     readonly text?: string;
-    /** Timeframes this drawing appears on; empty means all of them. */
+    /** Rỗng là mọi khung thời gian. */
     readonly timeframes?: readonly string[];
-    /** Symbols this drawing appears on; empty means all of them. */
+    /** Rỗng là mọi mã. */
     readonly symbols?: readonly string[];
-    /** What to call it; blank takes the name off. */
+    /** Rỗng thì bỏ tên. */
     readonly name?: string;
 }
 
@@ -186,33 +175,19 @@ function validateAnchors(kind: DrawingKind, anchors: readonly DrawingAnchor[]): 
     }
 }
 
-/**
- * Ordered storage for a chart's drawings.
- *
- * Insertion order is z-order: a drawing added later sits on top, and
- * hit-testing walks the list backwards so the thing a user sees on top is the
- * thing their click selects.
- */
+/** Thứ tự chèn là thứ tự chồng: hình thêm sau nằm trên. */
 export class DrawingStore {
     #drawings: Drawing[] = [];
     #selectedId: string | null = null;
-    /**
-     * Everything selected, newest last.
-     *
-     * `selectedId` is the last of these rather than a second field: the
-     * floating toolbar reads one and the bulk operations read the set, and two
-     * sources of truth would mean a toolbar acting on something the reader did
-     * not select.
-     */
+    /** Mới nhất ở cuối; `selectedId` là phần tử cuối. */
     #selection: string[] = [];
     #nextGroup = 1;
     #hoveredId: string | null = null;
     #highlightedId: string | null = null;
     #nextId = 1;
     readonly #listeners = new Set<() => void>();
-    /** The host's id for a new drawing; absent, `d1`, `d2`… in this store. */
     readonly #newId: (() => string) | undefined;
-    /** Mã nhóm mới do host cấp (`g-<uuid>`); không có thì `g1`, `g2`… trong store này. */
+    /** Vắng thì `g1`, `g2`… trong store này. */
     readonly #newGroupId: (() => string) | undefined;
 
     constructor(newId?: () => string, newGroupId?: () => string) {
@@ -249,11 +224,10 @@ export class DrawingStore {
         return created;
     }
 
-    /** Restore a loaded set, replacing everything. Ids are kept as persisted. */
+    /** Thay toàn bộ, giữ nguyên id. */
     restore(drawings: readonly Drawing[]): void {
         this.#drawings = drawings.map((drawing) => ({ ...drawing, anchors: [...drawing.anchors] }));
-        // Giữ phần lựa chọn còn hình: hoàn tác hay bản mới từ ô khác không được
-        // làm mất thứ người dùng đang chọn, cũng không để lại id treo.
+        // Giữ phần lựa chọn còn hình, bỏ id không còn.
         const present = new Set(this.#drawings.map((drawing) => drawing.id));
         this.#selection = this.#selection.filter((id) => present.has(id));
         if (this.#selectedId === null || !present.has(this.#selectedId)) {
@@ -264,8 +238,7 @@ export class DrawingStore {
             this.#highlightedId = null;
         }
 
-        // Keep generated ids clear of restored ones, or a new drawing could
-        // collide with a persisted one and silently replace it in lookups.
+        // Id sinh ra phải lớn hơn mọi id vừa nạp, kẻo trùng.
         let highest = 0;
         let highestGroup = 0;
         for (const drawing of drawings) {
@@ -274,8 +247,7 @@ export class DrawingStore {
             const group = /^g(\d+)$/.exec(drawing.groupId ?? '');
             if (group !== null) highestGroup = Math.max(highestGroup, Number(group[1]));
         }
-        // Never lowered: an undo restoring older drawings must not hand a removed
-        // drawing's id to the next one (an alert bound to it would follow; M-1).
+        // Không bao giờ giảm: hoàn tác không được để hình mới nhận id của hình đã xoá.
         this.#nextId = Math.max(this.#nextId, highest + 1);
         this.#nextGroup = Math.max(this.#nextGroup, highestGroup + 1);
 
@@ -290,8 +262,7 @@ export class DrawingStore {
 
         const current = this.#drawings[index]!;
 
-        // Locking protects shape, not existence: hiding and unlocking stay allowed,
-        // because otherwise a user who locks a drawing can never undo that.
+        // Khoá giữ hình dạng; ẩn và mở khoá vẫn được.
         if (current.locked && (patch.anchors !== undefined || patch.text !== undefined)) {
             throw new InvalidDrawingError(
                 'locked',
@@ -323,11 +294,7 @@ export class DrawingStore {
     }
 
     /**
-     * Replace a fib's level set, or hand it back to the defaults with `null`.
-     *
-     * A kind with no levels is left alone rather than refused: the properties
-     * panel asks for the levels of whatever is selected, and a thrown error
-     * there would be a crash on a trendline.
+     * Null: về mặc định. Loại hình không có mức thì bỏ qua, vì bảng thuộc tính gọi cho mọi hình.
      */
     setLevels(id: string, levels: readonly FibLevel[] | null): void {
         const index = this.#drawings.findIndex((drawing) => drawing.id === id);
@@ -346,13 +313,7 @@ export class DrawingStore {
         this.#emit();
     }
 
-    /**
-     * What the pointer is over, which is not what is selected.
-     *
-     * A chart with forty drawings gives no sign which one a click will take
-     * until it has taken it, and selecting the wrong trendline and dragging it
-     * is a mistake the reader then has to notice and undo.
-     */
+    /** Khác lựa chọn. */
     setHovered(id: string | null): void {
         if (this.#hoveredId === id) return;
         this.#hoveredId = id;
@@ -363,13 +324,9 @@ export class DrawingStore {
         return this.#hoveredId;
     }
 
-    /**
-     * A drawing pointed out from outside the chart (a row of the object tree
-     * under the pointer), drawn with handles as if selected, without being so.
-     */
+    /** Vẽ có tay nắm như đang chọn, nhưng không chọn. */
     setHighlighted(id: string | null): void {
-        // Not an emit: only the picture changes, and every listener (a chart-state
-        // save, the object tree) would redo its work per row hovered (review M-4).
+        // Không báo thay đổi: chỉ hình ảnh đổi, người nghe sẽ lưu và dựng lại vô ích.
         this.#highlightedId = id;
     }
 
@@ -382,8 +339,7 @@ export class DrawingStore {
         if (index === -1) return;
 
         this.#drawings.splice(index, 1);
-        // A selection pointing at a removed drawing is a dangling reference, and
-        // every consumer would have to defend against it.
+        // Id của hình đã xoá không được ở lại trong lựa chọn.
         this.#selection = this.#selection.filter((candidate) => candidate !== id);
         if (this.#selectedId === id) this.#selectedId = this.#selection.at(-1) ?? null;
         if (this.#highlightedId === id) this.#highlightedId = null;
@@ -408,9 +364,7 @@ export class DrawingStore {
         if (id !== null && this.get(id) === undefined) {
             throw new InvalidDrawingError('id', `Cannot select unknown drawing "${id}"`);
         }
-        // Selecting a grouped drawing selects its group: that is what a group
-        // is for, and a member that could be dragged out of one would make the
-        // grouping decorative.
+        // Chọn một hình là chọn cả nhóm của nó.
         this.#selection = id === null ? [] : this.#withGroup(id);
         this.#selectedId = id;
         this.#emit();
@@ -424,7 +378,7 @@ export class DrawingStore {
         return this.#selection;
     }
 
-    /** Đặt lại đúng phần lựa chọn đã chụp (hoàn tác, làm lại); id không còn hình thì bỏ. */
+    /** Đặt lại lựa chọn đã chụp; id không còn hình thì bỏ. */
     setSelection(ids: readonly string[], primary: string | null): void {
         this.#selection = ids.filter((id) => this.get(id) !== undefined);
         this.#selectedId =
@@ -434,7 +388,6 @@ export class DrawingStore {
         this.#emit();
     }
 
-    /** Add to the selection, as ctrl-click does. */
     addToSelection(id: string): void {
         if (this.get(id) === undefined) return;
         for (const member of this.#withGroup(id)) {
@@ -451,19 +404,14 @@ export class DrawingStore {
         this.#emit();
     }
 
-    /**
-     * Select everything a predicate accepts, as a marquee does.
-     *
-     * A predicate rather than a rect, because the store knows prices and times
-     * and the caller is the one holding a projection.
-     */
+    /** Nhận hàm lọc vì store không biết toạ độ màn hình. */
     selectWithin(matches: (drawing: Drawing) => boolean): void {
         this.#selection = this.#drawings.filter(matches).map((drawing) => drawing.id);
         this.#selectedId = this.#selection.at(-1) ?? null;
         this.#emit();
     }
 
-    /** Last in the array is drawn last, so this is the top. */
+    /** Cuối mảng vẽ sau cùng, nên nằm trên. */
     bringToFront(id: string): void {
         const index = this.#drawings.findIndex((drawing) => drawing.id === id);
         if (index === -1) return;
@@ -480,10 +428,9 @@ export class DrawingStore {
         this.#emit();
     }
 
-    /** Bind drawings so they move and select together. */
     group(ids: readonly string[]): void {
         const members = ids.filter((id) => this.get(id) !== undefined);
-        // A group of one is a drawing with extra bookkeeping.
+        // Nhóm phải có từ hai hình.
         if (members.length < 2) return;
 
         let groupId = this.#newGroupId?.();
@@ -503,9 +450,7 @@ export class DrawingStore {
 
         this.#drawings = this.#drawings.map((drawing) => {
             if (drawing.groupId !== groupId) return drawing;
-            // Rebuilt without the key rather than set to undefined: an absent
-            // `groupId` is what every reader checks for, and `{ groupId: undefined }`
-            // serializes as a key that is there and means nothing.
+            // Bỏ hẳn khoá thay vì gán undefined, để JSON không còn `groupId`.
             const rest: Drawing = { ...drawing };
             delete (rest as { groupId?: string }).groupId;
             return rest;
@@ -513,13 +458,7 @@ export class DrawingStore {
         this.#emit();
     }
 
-    /**
-     * Whether a drawing belongs on this chart.
-     *
-     * Absent or empty means everywhere. Empty is the state an analyst leaves
-     * behind when they clear a restriction, and reading it as "nowhere" would
-     * make the drawing disappear instead of coming back.
-     */
+    /** Vắng hay rỗng nghĩa là mọi nơi. */
     appliesTo(drawing: Drawing, context: DrawingContext): boolean {
         const timeframes = drawing.timeframes ?? [];
         const symbols = drawing.symbols ?? [];
@@ -529,7 +468,6 @@ export class DrawingStore {
         return true;
     }
 
-    /** Drawings as plain data, for a clipboard. */
     copy(ids: readonly string[]): readonly Drawing[] {
         return ids
             .map((id) => this.get(id))
@@ -537,13 +475,7 @@ export class DrawingStore {
             .map((drawing) => ({ ...drawing, anchors: [...drawing.anchors] }));
     }
 
-    /**
-     * Add copies of drawings from a clipboard, and select them.
-     *
-     * New ids, because a paste into the same chart that reused them would
-     * silently replace what was copied. Selecting what landed is the whole of
-     * the annoyance this removes.
-     */
+    /** Cấp id mới (trùng id thì thay mất bản gốc) và chọn các bản vừa dán. */
     paste(drawings: readonly Drawing[]): readonly Drawing[] {
         const added = drawings.map((drawing) =>
             this.add({
@@ -563,7 +495,6 @@ export class DrawingStore {
         return added;
     }
 
-    /** A drawing's id plus every other member of its group. */
     #withGroup(id: string): string[] {
         const groupId = this.get(id)?.groupId;
         if (groupId === undefined) return [id];

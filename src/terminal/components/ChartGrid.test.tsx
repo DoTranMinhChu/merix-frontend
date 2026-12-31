@@ -8,7 +8,7 @@ import { ChartLink } from '../workspace/link';
 import { DEFAULT_WORKSPACE, type SyncAxis } from '../workspace/storage';
 import { ChartGrid } from './ChartGrid';
 
-// Hộp cài đặt chỉ báo phải nằm ngoài lần tải đầu: đếm số lần module được nạp.
+// Đếm số lần module được nạp.
 const settingsLoads = vi.hoisted(() => ({ count: 0 }));
 vi.mock('./indicators/IndicatorSettings', async (importOriginal) => {
     settingsLoads.count++;
@@ -510,7 +510,7 @@ describe('ChartGrid sync', () => {
         const rsi = await within(host).findByRole('dialog', { name: /RSI/ });
         addLevel(rsi);
         expect(find('rsi').levels).toEqual([{ value: 12.35, color: '#64748B' }]);
-        // Dao động chưa có giá trị: mức đầu của công thức, không bao giờ là giá.
+        // Dao động chưa có giá trị: mức đầu của công thức, không phải giá.
         rsiValue = null;
         fireEvent.click(within(rsi).getByRole('button', { name: 'Xoá mức 12.35' }));
         addLevel(rsi);
@@ -545,7 +545,7 @@ describe('ChartGrid sync', () => {
         const store = grid({}, storage);
         const volume = store.ws.slots[1]!.indicators.find((each) => each.defId === 'volume')!;
         cells[1]!.setState.mockClear();
-        // Lớp chỉ báo đã gộp cả lần kéo thành một lần báo (PF1).
+        // Lớp chỉ báo đã gộp cả lần kéo thành một lần báo.
         cells[1]!.heights({ [volume.id]: 0.3 });
         expect(setItem).toHaveBeenCalledTimes(1);
         expect(store.ws.slots[1]!.indicators.find((each) => each.id === volume.id)!.height).toBe(

@@ -1,9 +1,3 @@
-/**
- * Nút "Mẫu" của bảng thuộc tính (K-91): lưu kiểu hiện tại thành mẫu, áp một mẫu, về kiểu mặc định
- * của kind, xoá mẫu. Dựa trên phần mẫu của broker_intelligence `components/DrawingProperties.tsx`
- * (`750b1eb`); đã sửa: viết lại bằng Solid, ô tên kiểm bằng `nameError` như ô tên danh mục, xoá mẫu
- * đi ngay, nút hoàn tác nằm trong thông báo của terminal.
- */
 import { createSignal, createUniqueId, For, Show, type JSX } from 'solid-js';
 import { KIND_STYLES, TEXT_KINDS, type Drawing, type DrawingStyle } from '@merix/chart';
 import { PALETTE } from '../../drawings/palette';
@@ -14,10 +8,10 @@ import { MAX_NAME_LENGTH, nameError, type NameError } from '../../workspace/name
 import { Icon } from '../icons';
 import { MenuButton, MenuSeparator } from '../MenuButton';
 
-/** The look a template keeps: everything but where it is and what it says. */
+/** Phần kiểu mà mẫu giữ: trừ vị trí và chữ. */
 function look(style: DrawingStyle): Partial<DrawingStyle> {
     const kept: Record<string, unknown> = { ...style };
-    // Line options belong to the line, not to how it looks.
+    // Tuỳ chọn của riêng đường, không thuộc kiểu.
     for (const field of [
         'extendLeft',
         'extendRight',
@@ -33,8 +27,8 @@ function look(style: DrawingStyle): Partial<DrawingStyle> {
 }
 
 /**
- * The look a drawing of this kind is made with: what "Apply default" puts
- * back. A note keeps its colour, which was the theme's when it was written.
+ * Kiểu lúc hình loại này được tạo, cho "Áp mặc định". Ghi chú giữ màu của nó, vì màu ấy theo chủ đề
+ * lúc viết.
  */
 export function defaultLook(drawing: Drawing): Partial<DrawingStyle> {
     const text = TEXT_KINDS.has(drawing.kind);
@@ -49,16 +43,16 @@ export function defaultLook(drawing: Drawing): Partial<DrawingStyle> {
         italic: false,
         background: '',
         border: false,
-        // A kind with a look of its own (a highlighter) goes back to that look.
+        // Loại có kiểu riêng (bút dạ) về kiểu riêng ấy.
         ...KIND_STYLES[drawing.kind],
     };
 }
 
 export interface TemplateMenuProps {
     drawing: Drawing;
-    /** Nơi giữ mẫu; null khi trình duyệt chặn (mẫu chỉ sống trong phiên). */
+    /** null khi trình duyệt chặn (mẫu chỉ sống trong phiên). */
     storage: Storage | null;
-    /** Thông báo "Đã xoá mẫu" kèm nút hoàn tác; không có thì xoá không hoàn tác được. */
+    /** Không có thì xoá không hoàn tác được. */
     notices?: Pick<NoticeStore, 'push'>;
     /** Không áp được kiểu (ô chưa sửa được, hình khoá); lưu thành mẫu vẫn được. */
     disabled: boolean;
@@ -131,7 +125,7 @@ export function TemplateMenu(props: TemplateMenuProps): JSX.Element {
                                         >
                                             {template.name}
                                         </button>
-                                        {/* Mục của menu: mũi tên đi tới được, như nút sao của rail. */}
+                                        {/* Mục của menu: mũi tên đi tới được. */}
                                         <button
                                             type="button"
                                             role="menuitem"
@@ -143,7 +137,7 @@ export function TemplateMenu(props: TemplateMenuProps): JSX.Element {
                                                 setTemplates(
                                                     deleteTemplate(template.id, props.storage),
                                                 );
-                                                // Hoàn tác thay cho hỏi lại, như BI.
+                                                // Hoàn tác thay cho hỏi lại.
                                                 props.notices?.push(
                                                     'drawing.templateDeleted',
                                                     { name: template.name },

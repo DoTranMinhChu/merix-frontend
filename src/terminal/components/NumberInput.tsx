@@ -1,9 +1,7 @@
 /**
- * Ô số dùng chung cho tham số chỉ báo, kiểu biểu đồ và mức Fibonacci: ô chữ (vì sao: `numberText.ts`),
- * và câu báo ngay sau ô.
- *
  * Ghi khi đổi xong (rời ô, Enter) hay bấm mũi tên, không theo từng phím: "5" trên đường tới "50" sẽ
- * làm biểu đồ tính lại với 5 trước. Giá trị bị từ chối thì biểu đồ giữ số đúng gần nhất.
+ * làm biểu đồ tính lại với 5. Giá trị bị từ chối thì giữ số đúng gần nhất. Vì sao là ô chữ:
+ * `numberText.ts`.
  */
 import { createEffect, createSignal, createUniqueId, on, Show, type JSX } from 'solid-js';
 import type { ParameterValue } from '@merix/formula';
@@ -21,7 +19,7 @@ export function NumberInput(props: {
     disabled?: boolean;
     value: ParameterValue;
     bounds: NumberBounds & { readonly step?: number };
-    /** Số không bao giờ tới hàng nghìn (tỉ lệ): "1.618" và "1,618" là một, ở ngôn ngữ nào cũng vậy. */
+    /** Số luôn dưới hàng nghìn (tỉ lệ): "1.618" và "1,618" là một. */
     small?: boolean;
     /** Câu báo khi nơi gọi không nhận số này, dù nó nằm trong `bounds`. */
     refuse?(value: number): string | null;
@@ -31,7 +29,7 @@ export function NumberInput(props: {
 }): JSX.Element {
     const errorId = createUniqueId();
     const [error, setError] = createSignal<string | null>(null);
-    // Giá trị đổi từ ngoài (về mặc định, huỷ, đổi cách tính): lời báo lỗi cũ không còn đúng.
+    // Giá trị đổi từ ngoài: lời báo lỗi cũ không còn đúng.
     createEffect(
         on(
             () => props.value,

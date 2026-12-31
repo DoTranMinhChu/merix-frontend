@@ -1,12 +1,3 @@
-/**
- * Bộ chỉ báo đã lưu. Dựa trên broker_intelligence `frontend/src/indicators/sets.ts` (`750b1eb`); đã
- * sửa: khoá `merix.indicatorSets` bọc `{ version: 1, sets }`, mỗi bộ là danh sách `IndicatorInstance`
- * (bỏ `indicatorIds`, `overrides`, composition), tối đa 50 bộ, tên ≤ 60 ký tự, kết quả lưu nói rõ
- * lưu, thay, rỗng, đầy hay lỗi.
- *
- * A set carries no symbol and no timeframe: it is a study, not a chart, so it can be applied to any
- * instrument.
- */
 import { uuid } from '../ids';
 import { saveDoc, type SaveOutcome } from '../workspace/saveDoc';
 import {
@@ -35,11 +26,11 @@ export type SaveResult = SaveOutcome | 'replaced' | 'empty' | 'full';
 
 const SET_ID = /^set-[A-Za-z0-9-]{1,40}$/;
 
-// NFC: "Xu hướng" gõ dựng sẵn và dán ở dạng dấu rời là một tên, không thành hai bộ trông y hệt.
-// Cắt theo điểm mã (`Array.from`), không theo đơn vị UTF-16, nên không bao giờ tách đôi một emoji.
+// NFC để tên gõ dựng sẵn và tên dán dạng dấu rời là một. Cắt theo điểm mã nên không tách đôi một
+// emoji.
 const cleanName = (name: string) =>
     Array.from(name.normalize('NFC').trim()).slice(0, MAX_SET_NAME).join('').trim();
-/** Trùng tên không phân biệt hoa thường: "Trend" và "TREND" là một bộ. */
+/** Trùng tên không phân biệt hoa thường. */
 const nameKey = (name: string) => name.toLocaleLowerCase('vi');
 const byName = (a: IndicatorSet, b: IndicatorSet) => a.name.localeCompare(b.name, 'vi');
 
@@ -49,15 +40,15 @@ function readSet(raw: unknown): IndicatorSet | undefined {
     if (typeof id !== 'string' || !SET_ID.test(id) || typeof name !== 'string') return undefined;
     const clean = cleanName(name);
     const list = readIndicators(indicators);
-    // Bộ không tên hay không còn chỉ báo nào (mọi mục hỏng) thì áp cũng như xoá biểu đồ: bỏ.
+    // Bộ không tên hay không còn chỉ báo nào thì bỏ.
     return clean === '' || list.length === 0
         ? undefined
         : { id, name: clean, indicators: list, ...readUnknown(indicators) };
 }
 
 /**
- * Các bộ trong kho, xếp theo tên. Kho thiếu, hỏng, phiên bản lạ hay ném lỗi thì `[]`; đọc không bao
- * giờ ghi. Bộ hỏng, id hay tên trùng bị bỏ từng bộ.
+ * Xếp theo tên. Kho thiếu, hỏng, phiên bản lạ hay ném lỗi thì `[]`; đọc không ghi. Bộ hỏng, id hay
+ * tên trùng bị bỏ từng bộ.
  */
 export function loadIndicatorSets(storage: Storage | null): IndicatorSet[] {
     let doc: unknown;
@@ -94,7 +85,7 @@ const write = (sets: readonly IndicatorSet[], storage: Storage | null): SaveOutc
         (old) => Array.isArray(old.sets) && readSets(old).length === old.sets.length,
     );
 
-/** Lưu `indicators` dưới tên `name`; trùng tên (không phân biệt hoa thường) thì thay bộ cũ. */
+/** Trùng tên thì thay bộ cũ. */
 export function saveIndicatorSet(
     name: string,
     indicators: readonly IndicatorInstance[],
@@ -113,13 +104,13 @@ export function saveIndicatorSet(
     const next = [...current.filter((each) => each !== same), set].sort(byName);
     const outcome = write(next, storage);
     if (outcome !== 'saved') return { sets: current, result: outcome };
-    // Đọc lại bản vừa ghi: `indicators` có thể là proxy của store workspace, đổi theo biểu đồ sau này.
+    // Đọc lại bản vừa ghi: `indicators` có thể là proxy của store workspace, đổi theo biểu đồ sau
+    // này.
     return { sets: loadIndicatorSets(storage), result: same === undefined ? 'saved' : 'replaced' };
 }
 
 /**
- * Hoàn tác xoá: ghi lại đúng `set` (cùng id, cùng nội dung; vị trí là theo tên như mọi lần đọc).
- * Đã có bộ cùng id hay cùng tên (vừa lưu trong lúc chờ) thì `taken`, không đè.
+ * Ghi lại đúng `set`. Đã có bộ cùng id hay cùng tên (vừa lưu trong lúc chờ) thì `taken`, không đè.
  */
 export function restoreIndicatorSet(
     set: IndicatorSet,
@@ -134,7 +125,7 @@ export function restoreIndicatorSet(
     return { sets: loadIndicatorSets(storage), result: 'restored' };
 }
 
-/** Xoá bộ `id`; ghi không được thì trả danh sách cũ (bộ vẫn còn). */
+/** Ghi không được thì trả danh sách cũ. */
 export function deleteIndicatorSet(id: string, storage: Storage | null): IndicatorSet[] {
     const current = loadIndicatorSets(storage);
     const next = current.filter((set) => set.id !== id);
@@ -142,10 +133,7 @@ export function deleteIndicatorSet(id: string, storage: Storage | null): Indicat
     return next;
 }
 
-/**
- * Các phiên bản để áp bộ lên một ô: mỗi phiên bản nhận id mới (áp hai lần không bao giờ trùng id),
- * giữ mọi trường khác, rồi `fitList`.
- */
+/** Mỗi phiên bản nhận id mới để áp hai lần không trùng id, rồi qua `fitList`. */
 export function instancesOf(set: IndicatorSet): IndicatorInstance[] {
     return fitList(set.indicators.map((inst) => ({ ...inst, id: newInstance(inst.defId).id })));
 }

@@ -1,7 +1,6 @@
 /**
  * `IDrawings` giả cho test: đủ mọi hàm của engine nhưng không canvas, không con trỏ. Mỗi thao tác
- * sửa hình là một bước hoàn tác (chụp cả bộ); `replaceAll` xoá lịch sử như engine. `edit` giả một
- * thao tác của người dùng trên biểu đồ (thêm hay thay hình). Chỉ test import file này.
+ * sửa hình là một bước hoàn tác; `replaceAll` xoá lịch sử như engine.
  */
 import type { Drawing, DrawingKind, DrawingPatch, IDrawings, MagnetStrength } from '@merix/chart';
 
@@ -13,7 +12,7 @@ export type FakeDrawings = IDrawings & {
     context(): DrawingContext | null;
     /** Giá trị sau cùng của `setInteractive`. */
     interactive(): boolean;
-    /** Số lần `replaceAll` và `cancel` được gọi. */
+    /** Số lần được gọi. */
     readonly calls: { replaceAll: number; cancel: number };
 };
 
@@ -37,7 +36,7 @@ export function fakeDrawings(initial: readonly Drawing[] = []): FakeDrawings {
     };
     const calls = { replaceAll: 0, cancel: 0 };
 
-    /** Một bước hoàn tác: bỏ qua nếu không đổi gì. */
+    /** Không đổi gì thì không thành một bước hoàn tác. */
     const commit = (next: readonly Drawing[]) => {
         if (next.length === drawings.length && next.every((d, i) => d === drawings[i])) return;
         past.push(drawings);

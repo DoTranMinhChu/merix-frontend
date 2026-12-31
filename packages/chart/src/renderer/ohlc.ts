@@ -15,16 +15,10 @@ export interface OhlcDrawArgs {
 
 const DEFAULT_OVERSCAN = 2;
 
-/** Share of the bar spacing each open/close tick extends sideways. */
+/** Phần của khoảng cách nến cho mỗi nhánh ngang. */
 const TICK_RATIO = 0.35;
 
-/**
- * Draw OHLC bars — a vertical high-to-low range with the open ticked left and
- * the close ticked right.
- *
- * Shares the candlestick style rather than inventing its own: switching chart
- * type should change the shape of the mark, never its colour language.
- */
+/** Nhánh trái là giá mở, nhánh phải là giá đóng. Dùng chung kiểu màu với nến. */
 export function drawOhlcBars(ctx: CanvasRenderingContext2D, args: OhlcDrawArgs): void {
     const { store, timeScale, priceScale, rect, style } = args;
     const overscan = args.overscan ?? DEFAULT_OVERSCAN;

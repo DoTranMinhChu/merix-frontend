@@ -1,32 +1,23 @@
-/** One reversible action. `do` must be safe to run again after `undo`. */
+/** `do` phải chạy lại được sau `undo`. */
 export interface Command {
     readonly label: string;
     do(): void;
     undo(): void;
-    /** Id của hình lệnh này đặt; chỉ lệnh vẽ hình mới có. */
     readonly creates?: () => string | null;
 }
 
 const DEFAULT_LIMIT = 200;
 
-/** Hai lần sửa cùng khoá cách nhau không quá ngần này thì gộp thành một bước hoàn tác. */
 const COALESCE_MS = 1_000;
 
-/**
- * Undo/redo over a bounded history.
- *
- * Bounded on purpose: an unbounded stack holds every drawing a user has ever
- * deleted for as long as the chart is open, and nobody reaches back two hundred
- * actions. Dropping the oldest entries is the right trade; silently keeping
- * them is not.
- */
+/** Lịch sử có giới hạn, đầy thì bỏ bước cũ nhất. */
 export class CommandStack {
     readonly #limit: number;
     #done: Command[] = [];
     #undone: Command[] = [];
     readonly #listeners = new Set<() => void>();
     readonly #now: () => number;
-    /** Khoá gộp và thời điểm của lệnh trên cùng; null khi lệnh đó không gộp thêm được nữa. */
+    /** Của lệnh trên cùng; null khi nó không gộp thêm được. */
     #lastKey: string | null = null;
     #lastAt = 0;
 
@@ -41,9 +32,8 @@ export class CommandStack {
     }
 
     /**
-     * Chạy một lệnh và ghi vào lịch sử. Có `coalesceKey` trùng lệnh trên cùng,
-     * lệnh đó chưa bị hoàn tác và cách nhau ≤ 1 giây thì gộp: kéo thanh chọn màu
-     * hay gõ chữ không đẻ ra hàng chục bước hoàn tác.
+     * Cùng `coalesceKey` với lệnh trên cùng, chưa bị hoàn tác và trong `COALESCE_MS` thì gộp vào
+     * nó.
      */
     execute(command: Command, coalesceKey?: string): void {
         command.do();
@@ -55,9 +45,8 @@ export class CommandStack {
             coalesceKey === this.#lastKey &&
             now - this.#lastAt <= COALESCE_MS
         ) {
-            // Lấy `do` của lệnh mới, `undo` của lệnh cũ: làm lại phải ra giá trị cuối. Giữ chính hàm
-            // `undo` cũ, không bọc: bọc thì mỗi lần gộp thêm một tầng gọi lồng. Lệnh là object với
-            // hàm mũi tên (không dùng `this`), nên tách hàm ra khỏi lệnh vẫn đúng.
+            // `do` của lệnh mới, `undo` của lệnh cũ. Giữ chính hàm `undo` cũ: bọc lại thì mỗi lần
+            // gộp thêm một tầng gọi.
             this.#done[this.#done.length - 1] = {
                 label: command.label,
                 do: () => command.do(),
@@ -70,8 +59,7 @@ export class CommandStack {
         this.#lastKey = coalesceKey ?? null;
         this.#lastAt = now;
 
-        // A new action after an undo abandons the branch that was undone, which is
-        // what every editor does and what users expect.
+        // Lệnh mới sau khi hoàn tác thì bỏ nhánh làm lại.
         this.#undone = [];
         this.#emit();
     }
@@ -97,14 +85,10 @@ export class CommandStack {
         return true;
     }
 
-    /**
-     * Hoàn tác lệnh trên cùng và quên nó (không làm lại được), nếu `match` nhận nó. Cho thao tác
-     * bỏ dở ngay sau khi bắt đầu (ghi chú đặt xong mà không gõ chữ): lịch sử như chưa từng có.
-     */
+    /** Hoàn tác lệnh trên cùng và quên nó, nếu `match` nhận. */
     takeBack(match: (command: Command) => boolean): boolean {
         const top = this.#done.at(-1);
-        // Còn bước để làm lại thì không lấy lại: làm lại bước sau sẽ dựng lại hình đã lấy lại mà
-        // không còn bước nào để hoàn tác nó. Người gọi xoá như thường.
+        // Còn bước làm lại thì từ chối: làm lại sẽ dựng lại hình mà không còn bước nào hoàn tác nó.
         if (top === undefined || this.#undone.length > 0 || !match(top)) return false;
         this.#done.pop();
         top.undo();

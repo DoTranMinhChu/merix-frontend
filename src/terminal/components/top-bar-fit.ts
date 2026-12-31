@@ -1,24 +1,9 @@
-// Chép nguyên từ broker_intelligence `frontend/src/components/top-bar-fit.ts` ở commit `750b1eb`.
-/**
- * Which top-bar controls fit, the "priority+" pattern (K-28).
- *
- * The bar used to scroll sideways when it ran out of room, with no scrollbar
- * and nothing to say there was more: on a phone Alert, Layout, Settings and
- * Sign in were simply gone, and a scrolling bar clipped the symbol search
- * that dropped out of it (RESP-7, RESP-9). Instead the controls are ranked,
- * the bar shows as many of the highest-ranked as fit, and the rest move to
- * the More menu in the same order.
- *
- * Pure, so the arithmetic is tested without a browser; `TopBar` measures
- * and calls it.
- */
+/** Thuần, nên phép tính kiểm thử được mà không cần trình duyệt; `TopBar` đo và gọi nó. */
 
 /**
- * How many of `itemWidths`, taken in order, fit in `available` pixels.
- *
- * A prefix, never a pick: a smaller control further down the ranking does
- * not jump into a gap a larger one left, so what the bar shows and what the
- * More menu lists are always the two halves of one ordered list.
+ * Bao nhiêu phần tử đầu của `itemWidths` vừa trong `available` px. Luôn là một đoạn đầu: phần tử
+ * nhỏ đứng sau không chen vào chỗ trống mà phần tử lớn để lại, nên thanh và menu "Thêm" là hai nửa
+ * của một danh sách.
  */
 export function fitItems(itemWidths: readonly number[], available: number): number {
     let used = 0;
@@ -30,23 +15,19 @@ export function fitItems(itemWidths: readonly number[], available: number): numb
 }
 
 export interface BarInput {
-    /** Each ranked control's width, gap included, highest priority first. */
     readonly widths: readonly number[];
-    /** How many leading controls stay whatever the room (menu, symbol, interval). */
+    /** Số phần tử đầu luôn ở lại dù hẹp thế nào. */
     readonly pinned: number;
-    /** Room for the ranked controls, with the More button already taken out. */
+    /** Đã trừ nút "Thêm". */
     readonly available: number;
-    /**
-     * How much wider the interval strip is than the "1D ▾" button it replaces.
-     * The strip is the last thing the bar gets: only when every control fits.
-     */
+    /** Dải khung rộng hơn nút "1D ▾" mà nó thay bao nhiêu. Dải chỉ hiện khi mọi phần tử đều vừa. */
     readonly stripExtra: number;
 }
 
 export interface BarPlan {
-    /** How many leading controls the bar shows; the rest go to More. */
+    /** Phần còn lại sang menu "Thêm". */
     readonly shown: number;
-    /** Whether the interval strip shows instead of its single button. */
+    /** Hiện dải khung thay cho nút đơn. */
     readonly strip: boolean;
 }
 

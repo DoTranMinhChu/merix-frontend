@@ -1,8 +1,3 @@
-/**
- * Ô nhập khung thời gian (`3D`, `2W`, `6M`) và tên hiển thị của một khung. Dựa trên
- * broker_intelligence `components/IntervalEntry.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid,
- * chỉ có khung ngày/tuần/tháng.
- */
 import { createSignal, createUniqueId, onMount, type JSX } from 'solid-js';
 import {
     isDailyTimeframe,
@@ -56,7 +51,7 @@ export function IntervalEntry(props: {
                 aria-label={tt('nav.intervalEntry')}
                 autocomplete="off"
                 aria-invalid={invalid() ? 'true' : undefined}
-                // Quay lại ô thì trình đọc màn hình đọc lại vì sao khung không hợp lệ.
+                // Quay lại ô thì trình đọc màn hình đọc lại lý do không hợp lệ.
                 aria-describedby={invalid() ? noteId : undefined}
                 value={text()}
                 onInput={(event) => setText(event.currentTarget.value)}

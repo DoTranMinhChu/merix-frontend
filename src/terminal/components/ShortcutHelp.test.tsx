@@ -1,8 +1,4 @@
 // @vitest-environment happy-dom
-/**
- * Dựa trên broker_intelligence `frontend/test/shortcut-help.test.tsx` (`750b1eb`); đã sửa: thử
- * component riêng (mở bằng `?` và "phím nào cũng làm việc" thử ở `Terminal.test.tsx`).
- */
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';

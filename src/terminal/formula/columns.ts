@@ -2,8 +2,8 @@ import type { Bar } from '@merix/chart';
 import type { BarColumns } from './engine';
 
 /**
- * Nến thành cột cho công thức. Trình duyệt và runner cùng gọi, để một nến thiếu khối lượng là khoảng
- * trống ở cả hai nơi. File riêng vì trang không được kéo bộ biên dịch trong `engine.ts` vào.
+ * Trình duyệt và runner cùng gọi, để một nến thiếu khối lượng là khoảng trống ở cả hai nơi. File
+ * riêng vì trang không được kéo bộ biên dịch trong `engine.ts` vào.
  */
 export function toColumns(bars: readonly Bar[]): BarColumns {
     // Vòng lặp thường: một lượt lọc đổi hàng triệu nến, mà `Float64Array.from` chậm hơn nhiều lần.

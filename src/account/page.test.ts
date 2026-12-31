@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePageTranslations } from '@core/i18n/page';
-import { LOCAL_BACKUP_KEY, SYNC_EVENT, SYNC_META_KEY } from './announce';
+import { LOCAL_BACKUP_KEY } from '@core/localBackup';
+import { SYNC_EVENT, SYNC_META_KEY } from './announce';
 import { keptKeyOf } from './keptAge';
 import { backupFileName, syncStatusText } from './page';
 import type { SyncStatus } from './sync';
@@ -188,7 +189,6 @@ describe('/account', () => {
         button.dispatchEvent(new Event('blur'));
         expect(button.textContent).toBe('Xoá tất cả bản cũ');
         button.click();
-        // Một thẻ khác vừa thêm một bản mà người dùng chưa thấy.
         const unseen = entry('merix.workspace', '{}');
         store([LISTS, THEIRS, FPT, unseen]);
         button.click();
@@ -232,7 +232,6 @@ describe('/account', () => {
         ]);
         expect($('backup-download').hidden).toBe(true);
         expect($('backup-delete').hidden).toBe(true);
-        // Bản đọc được quay lại thì các nút cũng vậy.
         store([LISTS]);
         say();
         expect($('backup-delete').hidden).toBe(false);

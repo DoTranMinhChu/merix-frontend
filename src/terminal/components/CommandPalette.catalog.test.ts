@@ -1,8 +1,7 @@
 // @vitest-environment happy-dom
 /**
- * Trang tiếng Việt không nạp catalog `en` lúc khởi động (`main.ts`): bảng lệnh tự nạp nó. Ca này không
- * dùng bản nạp sẵn của `test-setup.ts`: dựng lại mọi module (nên không có JSX, kẻo dính bản Solid cũ),
- * rồi giữ chunk `en` tới khi ca thả.
+ * Không dùng bản nạp sẵn của `test-setup.ts`: dựng lại mọi module (nên không có JSX, kẻo dính bản
+ * Solid cũ), rồi giữ chunk `en` tới khi ca thả.
  */
 import { afterEach, expect, it, vi } from 'vitest';
 import type { PaletteDeps } from './CommandPalette';

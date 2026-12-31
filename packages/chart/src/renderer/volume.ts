@@ -16,7 +16,7 @@ export const DEFAULT_VOLUME_STYLE: VolumeStyle = {
 export interface VolumeDrawArgs {
     readonly store: BarSeriesStore;
     readonly timeScale: TimeScale;
-    /** Scaled 0..maxVisibleVolume. Give it no bottom margin so bars stand on the pane floor. */
+    /** Thang 0..khối lượng lớn nhất đang thấy. Không để lề dưới, để cột đứng sát đáy. */
     readonly priceScale: PriceScale;
     readonly rect: Rect;
     readonly style: VolumeStyle;
@@ -26,13 +26,7 @@ export interface VolumeDrawArgs {
 const DEFAULT_OVERSCAN = 2;
 const BODY_WIDTH_RATIO = 0.7;
 
-/**
- * Draws the volume histogram.
- *
- * Bars are colored by the direction of the candle at the same index (a doji
- * counts as up, matching the candlestick renderer). Bars with no volume are
- * skipped rather than drawn as zero.
- */
+/** Màu theo chiều của nến cùng chỉ số. Nến không có khối lượng thì bỏ qua. */
 export function drawVolume(ctx: CanvasRenderingContext2D, args: VolumeDrawArgs): void {
     const { store, timeScale, priceScale, rect, style } = args;
     const overscan = args.overscan ?? DEFAULT_OVERSCAN;
@@ -44,7 +38,7 @@ export function drawVolume(ctx: CanvasRenderingContext2D, args: VolumeDrawArgs):
     const last = Math.min(store.length - 1, Math.ceil(visible.to) + overscan);
     if (last < first) return;
 
-    // A window with no volume, or only zero volume, draws no bars at all.
+    // Không có khối lượng hay toàn số 0 thì không vẽ.
     const maxVolume = store.maxVolume(first, last + 1);
     if (maxVolume === null || maxVolume <= 0) return;
 
@@ -61,7 +55,7 @@ export function drawVolume(ctx: CanvasRenderingContext2D, args: VolumeDrawArgs):
         if (bar === undefined || bar.volume === undefined) continue;
 
         const top = rect.y + priceScale.priceToY(bar.volume);
-        // Clamp the height, not the top, so the floor stays flush for a very small bar.
+        // Kẹp chiều cao chứ không kẹp đỉnh, để đáy cột luôn thẳng hàng.
         const height = Math.max(1, floor - top);
         const centreX = rect.x + timeScale.indexToX(index);
 

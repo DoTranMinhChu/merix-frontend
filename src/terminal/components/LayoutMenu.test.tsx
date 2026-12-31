@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 /**
- * Ô lưới tới sau khi menu "Lưới biểu đồ" đã mở. File riêng: `lazy()` của `TopBar` nhớ chunk đã tải,
- * nên chỉ ca đầu tiên nạp nó mới thấy nội dung tới muộn.
+ * File riêng: `lazy()` của `TopBar` nhớ chunk đã tải, nên chỉ ca đầu tiên nạp nó mới thấy nội dung
+ * tới muộn.
  */
 import { afterEach, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';

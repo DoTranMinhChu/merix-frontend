@@ -1,12 +1,3 @@
-/*
- * Phần vẽ: thanh công cụ trái, bảng con của nó, kết quả đo, nút xong, thanh chọn nhanh và ô sửa
- * chữ. Từ các mục "drawing rail", "drawing rail, grouped", "drawing-done-pill", "selection-toolbar"
- * và "note-editor" của broker_intelligence `styles.css` (`750b1eb`), đổi biến sang token MERIX, bỏ
- * chủ đề sáng. Rail rộng 40px (BI 48px). Bảng thuộc tính ở cuối file là kiểu viết mới.
- */
-
-/* ------------------------------------------------------- the rail */
-
 .drawing-rail {
     display: flex;
     flex: none;
@@ -25,14 +16,13 @@
     display: none;
 }
 
-/* Tiêu điểm đỗ trên rail khi nút đang giữ nó bị khoá (đổi mã): vòng vẽ vào trong khung cuộn. */
+/* Tiêu điểm đỗ trên rail khi nút đang giữ nó bị khoá: vòng vẽ vào trong khung cuộn. */
 .drawing-rail:focus-visible {
     outline-offset: -2px;
 }
 
-/* Rail cuộn được (màn thấp) mà không có thanh cuộn: mép còn nút ẩn phía sau mờ dần. Theo vị trí
-   cuộn (scroll timeline); rail không cuộn thì timeline không chạy, hai biến giữ 0 và không mờ gì.
-   Trình duyệt chưa có scroll timeline thì không mờ, như trước. */
+/* Rail cuộn được mà không có thanh cuộn: mép còn nút ẩn phía sau mờ dần. Rail không cuộn thì
+   timeline không chạy, hai biến giữ 0 và không mờ gì. */
 @property --rail-fade-top {
     syntax: '<length>';
     inherits: false;
@@ -95,8 +85,7 @@
     cursor: pointer;
 }
 
-/* TradingView's drawing icons are large and drawn with a hairline; ours are
-   16px paths, so they are scaled up here and the stroke thinned to match. */
+/* Hình 16px phóng to, nét vẽ mảnh lại cho khớp. */
 .drawing-rail .icon {
     width: 20px;
     height: 20px;
@@ -134,9 +123,7 @@
     background: var(--color-line);
 }
 
-/* The group's face button and the caret that opens its flyout read as one
-   control, so the caret sits inside the button's footprint rather than
-   claiming a row of its own. */
+/* Mũi tên mở bảng con nằm trong diện tích của nút nhóm, không chiếm hàng riêng. */
 .tool-group {
     position: relative;
     display: flex;
@@ -170,7 +157,6 @@
     border-bottom-color: var(--color-ink);
 }
 
-/* The ★ group: a small star in its face's top-left corner says whose tools these are. */
 .tool-group.favourites::before {
     content: '★';
     position: absolute;
@@ -183,16 +169,13 @@
     pointer-events: none;
 }
 
-/* ------------------------------------------------- flyout rows */
-
 .tool-flyout .flyout-item .icon {
     flex: none;
     width: 18px;
     height: 18px;
 }
 
-/* A flyout tool and its star side by side (K-86). The star shows on the row
-   under the pointer, on a starred tool, and always on touch. */
+/* Sao hiện ở hàng dưới con trỏ, ở công cụ đã gắn sao, và luôn hiện trên cảm ứng. */
 .flyout-row {
     display: flex;
     align-items: center;
@@ -239,9 +222,6 @@
     }
 }
 
-/* ------------------------------------------------- in the cell */
-
-/* Con trỏ theo chế độ: tẩy là ô chọn, mũi tên là mũi tên; chữ thập và chấm giữ chữ thập của 1b. */
 .chart-cell[data-cursor='eraser'] .chart-host {
     cursor: cell;
 }
@@ -250,7 +230,7 @@
     cursor: default;
 }
 
-/* Kết quả đo: giữa ô, ngay trên trục thời gian và thanh mốc thời gian. */
+/* Giữa ô, ngay trên trục thời gian và thanh mốc thời gian. */
 .measure-readout {
     position: absolute;
     bottom: 64px;
@@ -269,7 +249,6 @@
     pointer-events: none;
 }
 
-/* While a path is drawn: the way to finish it without Enter (K-80). */
 .drawing-done-pill {
     position: absolute;
     top: 6px;
@@ -302,13 +281,11 @@
 
 .drawing-done-pill > button.done {
     background: var(--color-accent);
-    /* Chữ tối trên nền nhấn (~5,8:1, đạt AA), như liên kết bỏ qua của `global.css`. */
+    /* Chữ tối trên nền nhấn cho đủ tương phản AA. */
     color: var(--color-surface);
 }
 
-/* ------------------------------------------------- selection toolbar */
-
-/* Thanh chọn nhanh: đặt trong ô, trên hình đang chọn ("selection toolbar" của BI). */
+/* Đặt trong ô, trên hình đang chọn. */
 .selection-toolbar {
     position: absolute;
     z-index: 8;
@@ -390,7 +367,7 @@
     background: var(--color-line);
 }
 
-/* Tám màu trong bảng con của nút màu: lưới 4 × 2. */
+/* Lưới 4 × 2. */
 .swatch-grid {
     display: grid;
     grid-template-columns: repeat(4, 28px);
@@ -417,7 +394,7 @@
     outline-offset: 2px;
 }
 
-/* Chữ của hình ghi chú gõ tại hình (K-90); chữ màu ink cho đủ tương phản, không theo màu hình. */
+/* Chữ màu ink cho đủ tương phản, không theo màu hình. */
 .note-editor {
     position: absolute;
     z-index: 8;
@@ -434,10 +411,7 @@
     field-sizing: content;
 }
 
-/* ------------------------------------------------- properties panel */
-
-/* Bảng thuộc tính (nạp chậm): hộp thoại trong ô, phía ô trống hơn của hình. Kiểu viết mới, không
-   chép mục "drawing-properties" của BI (dải ngang nổi). Hộp cài đặt chỉ báo dùng chung khung này. */
+/* Hộp cài đặt chỉ báo dùng chung khung này. */
 .drawing-properties,
 .indicator-settings {
     position: absolute;
@@ -462,7 +436,7 @@
     outline: none;
 }
 
-/* Điện thoại: cùng nội dung, là tấm ở đáy màn hình (trên ngăn kéo, dưới thông báo và menu). */
+/* Điện thoại: tấm ở đáy màn hình, trên ngăn kéo, dưới thông báo và menu. */
 .drawing-properties.sheet,
 .indicator-settings.sheet {
     position: fixed;
@@ -505,7 +479,7 @@
     gap: 3px;
 }
 
-/* Hai ô cạnh nhau (độ mờ và cỡ chữ) chia đều dòng; trong cột thì ô theo chiều cao của nó. */
+/* Hai ô cạnh nhau chia đều dòng; trong cột thì ô theo chiều cao của nó. */
 .props-row > .props-field {
     flex: 1 1 100px;
 }
@@ -535,7 +509,6 @@
     border-color: var(--color-warn);
 }
 
-/* Câu báo sai dưới ô (mã màu): cùng màu với viền, như `.name-error` của danh mục. */
 .props-error {
     margin: -6px 0 0;
     color: var(--color-warn);
@@ -572,7 +545,7 @@
     gap: 4px;
 }
 
-/* Nút chọn (độ dày, kiểu nét, đậm nghiêng): viền 3:1, đang chọn viền và chữ màu nhấn. */
+/* Viền đủ tương phản 3:1 cho nút chọn. */
 .props-choice,
 .props-icon {
     display: flex;
@@ -669,7 +642,7 @@
     flex: 1 1 auto;
 }
 
-/* Bảng mức Fibonacci: mỗi mức một dòng, tám ô màu xuống dòng dưới. */
+/* Mỗi mức một dòng, tám ô màu xuống dòng dưới. */
 .fib-levels {
     display: flex;
     flex-direction: column;
@@ -727,7 +700,6 @@
     height: 18px;
 }
 
-/* ------------------------------------------------- object tree */
 .object-tree {
     display: flex;
     flex-direction: column;
@@ -773,7 +745,6 @@
     outline-offset: -2px;
 }
 
-/* Thành viên của nhóm thụt vào dưới hàng tiêu đề. */
 .object-row.in-group {
     padding-left: 30px;
 }
@@ -782,7 +753,7 @@
     font-weight: 600;
 }
 
-/* Mũi tên thu gọn nhóm: chỉ sang phải khi thu gọn, xoay xuống khi mở. */
+/* Chỉ sang phải khi thu gọn, xoay xuống khi mở. */
 .object-chevron {
     display: inline-flex;
     flex: none;
@@ -794,7 +765,7 @@
     transform: rotate(90deg);
 }
 
-/* Hình ẩn hay chỉ thuộc khung khác: chữ nhạt. */
+/* Hình ẩn hay chỉ thuộc khung khác. */
 .object-row.is-hidden .object-name,
 .object-row.is-elsewhere .object-name {
     color: var(--color-muted);
@@ -804,7 +775,7 @@
     font-style: italic;
 }
 
-/* Ô tên của hàng treegrid: giữ chỗ co giãn mà tên (hay ô đổi tên) từng chiếm. */
+/* Giữ chỗ co giãn cho tên hay ô đổi tên. */
 .object-cell {
     display: flex;
     flex: 1 1 auto;
@@ -861,10 +832,7 @@
     color: var(--color-muted);
 }
 
-/* ------------------------------------------------- phone drawing palette */
-
-/* Bảng công cụ của điện thoại (nạp chậm, trong ngăn kéo): từ mục "drawing palette" của BI, đổi biến
-   sang token MERIX. Một vùng cuộn là các nhóm; hàng tiện ích luôn ở đáy, trong tầm nhìn. */
+/* Một vùng cuộn là các nhóm; hàng tiện ích luôn ở đáy, trong tầm nhìn. */
 .drawing-palette {
     display: flex;
     flex: 1 1 auto;

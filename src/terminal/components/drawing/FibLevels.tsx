@@ -1,12 +1,4 @@
-/**
- * Bảng mức của một hình Fibonacci. Dựa trên broker_intelligence `components/FibLevels.tsx`
- * (`750b1eb`); đã sửa: viết lại bằng Solid, nằm ngay trong bảng thuộc tính thay vì cổng ra `body`
- * (Esc của bảng thuộc tính đóng cả hai), ghi qua `onLevels` (store `setLevels`, kiểm `ready`), giá
- * hai chữ số lẻ và nhãn theo `formatNumber`, ô tỉ lệ là `NumberInput`, mọi nút tắt khi `disabled`.
- *
- * Custom ratios can be added beyond the defaults, and switching a level off
- * keeps its value rather than deleting it.
- */
+/** Tắt một mức thì giữ giá trị của nó, không xoá. */
 import { createEffect, For, Index, on, Show, type JSX } from 'solid-js';
 import { levelsFor, type Drawing, type FibLevel } from '@merix/chart';
 import type { Locale } from '@core/i18n';
@@ -16,7 +8,6 @@ import { formatNumber } from '../../i18n/numbers';
 import { Icon } from '../icons';
 import { NumberInput } from '../NumberInput';
 
-/** Where a new level lands, in the middle of nothing in particular. */
 const NEW_RATIO = 0.5;
 
 export interface FibLevelsProps {
@@ -25,7 +16,7 @@ export interface FibLevelsProps {
     t: TerminalT;
     /** Ô chưa sửa được hay hình bị khoá. */
     disabled: boolean;
-    /** Bộ mức mới, hay null để hình theo lại bộ mặc định. */
+    /** null: hình theo lại bộ mặc định. */
     onLevels(levels: readonly FibLevel[] | null): void;
 }
 
@@ -37,14 +28,14 @@ export function FibLevels(props: FibLevelsProps): JSX.Element {
             levels().map((level) => (level.ratio === ratio ? { ...level, ...change } : level)),
         );
     const has = (ratio: number) => levels().some((level) => level.ratio === ratio);
-    /** A ratio nothing is using yet, so adding twice adds two rows. */
+    /** Tỉ lệ chưa ai dùng, nên thêm hai lần ra hai hàng. */
     const freeRatio = () => {
         let candidate = NEW_RATIO;
         while (has(candidate)) candidate += 0.001;
         return Math.round(candidate * 1000) / 1000;
     };
-    // Sửa tỉ lệ thì bộ mức xếp lại theo tỉ lệ, nhưng hàng giữ theo vị trí: tiêu điểm đang ở hàng cũ
-    // (ô tỉ lệ khi Enter, ô nhãn khi Tab) theo mức vừa sửa sang hàng mới, đúng ô tương ứng.
+    // Sửa tỉ lệ thì bộ mức xếp lại mà hàng giữ theo vị trí: đưa tiêu điểm theo mức vừa sửa sang
+    // hàng mới, đúng ô tương ứng.
     let list: HTMLUListElement | undefined;
     let moved: { ratio: number; from: number } | null = null;
     createEffect(
@@ -90,8 +81,7 @@ export function FibLevels(props: FibLevelsProps): JSX.Element {
                 >
                     <Icon name="plus" />
                 </button>
-                {/* Null rather than a copy of the current defaults: a fib handed back
-                    inherits again, so a later change to the default set reaches it. */}
+                {/* null thay vì chép bộ mặc định: hình theo lại bộ mặc định cả khi bộ ấy đổi về sau. */}
                 <button
                     type="button"
                     class="btn btn-secondary"
@@ -104,7 +94,7 @@ export function FibLevels(props: FibLevelsProps): JSX.Element {
             </div>
             <ul class="fib-level-rows" ref={(el) => (list = el)}>
                 {/* Hàng theo vị trí: sửa một mức thay đối tượng của nó, `For` sẽ dựng lại hàng và
-                    tiêu điểm rơi xuống `body` (Esc của bảng hết tác dụng). */}
+                   tiêu điểm rơi xuống `body`. */}
                 <Index each={levels()}>
                     {(level, index) => (
                         <li class="fib-level">
@@ -147,8 +137,8 @@ export function FibLevels(props: FibLevelsProps): JSX.Element {
                                     patch(level().ratio, { label: e.currentTarget.value })
                                 }
                             />
-                            {/* The last one keeps no remove control: a fib with nothing to draw
-                                is an invisible drawing the analyst cannot find again to fix. */}
+                            {/* Mức cuối cùng không có nút xoá: hình không còn gì để vẽ thì không tìm
+                               lại được để sửa. */}
                             <Show when={levels().length > 1}>
                                 <button
                                     type="button"

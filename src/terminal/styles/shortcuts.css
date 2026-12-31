@@ -1,7 +1,4 @@
-/*
- * Hộp phím tắt: cùng lớp với hộp thoại chỉ báo (nền 33, hộp 34). Trên điện thoại hộp chiếm gần hết
- * màn hình, danh sách cuộn bên trong.
- */
+/* Cùng lớp với hộp thoại chỉ báo (nền 33, hộp 34). */
 
 .shortcut-backdrop {
     position: fixed;
@@ -58,7 +55,7 @@
     list-style: none;
 }
 
-/* Tên việc nhận chỗ trống và xuống dòng; phím không bị ép (K-48). */
+/* Tên việc nhận chỗ trống và xuống dòng; phím không bị ép. */
 .shortcut-row {
     display: flex;
     flex-wrap: wrap;
@@ -91,7 +88,7 @@
     font-size: var(--fs-1);
 }
 
-/* Bảng lệnh: trên cả ô tìm mã đang mở (60). Điện thoại là tấm cao hết màn hình. */
+/* Trên cả ô tìm mã đang mở (60). Điện thoại là tấm cao hết màn hình. */
 .command-backdrop {
     position: fixed;
     inset: 0;

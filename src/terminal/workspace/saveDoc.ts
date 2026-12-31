@@ -1,14 +1,13 @@
+import { keepLocal } from '@core/localBackup';
+import { isRecord, parseJson } from '@core/storage';
 import { announceWrite, SYNC_META_KEY } from '../../account/announce';
-import { keepLocal } from '../../account/backup';
-import { isRecord, parseJson } from '../../account/meta';
 
 /** `newer`: kho đang giữ tài liệu của phiên bản ứng dụng mới hơn, nên không ghi đè. */
 export type SaveOutcome = 'saved' | 'newer' | 'failed';
 
 /**
- * Ghi `doc` đè lên giá trị đang có ở `key`. Giá trị cũ được đọc lại ngay trước khi ghi, vì tab khác có
- * thể vừa thay nó. `readable`: bộ đọc lấy được trọn giá trị cũ; không thì chuỗi gốc vào bản sao
- * trước, và chưa sao được thì không ghi.
+ * Giá trị cũ được đọc lại ngay trước khi ghi, vì tab khác có thể vừa thay nó. `readable`: bộ đọc
+ * lấy được trọn giá trị cũ; không thì chuỗi gốc vào bản sao trước, và chưa sao được thì không ghi.
  */
 export function saveDoc(
     storage: Storage | null,

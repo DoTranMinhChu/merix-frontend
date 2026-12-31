@@ -1,11 +1,9 @@
 /**
- * Ô gõ công thức: `<textarea>` chữ trong suốt nằm trên bản tô màu. Dựa trên broker_intelligence
- * `ide/IndicatorEditor.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid, không xuống dòng tự động nên số
- * dòng luôn khớp, gạch dưới lỗi, chữ ký hàm, Ctrl+Space, Tab, và mọi lần sửa bằng máy đều hoàn tác
- * được.
+ * Chữ trong suốt của `<textarea>` nằm trên bản tô màu; không xuống dòng tự động nên số dòng luôn
+ * khớp.
  *
- * Phím nghe bằng `on:keydown` (gắn thẳng vào ô): `EditorPanel` chặn phím nổi lên `document`, nơi Solid
- * nghe hộ `onKeyDown`.
+ * Phím nghe bằng `on:keydown` (gắn thẳng vào ô): `EditorPanel` chặn phím nổi lên `document`, nơi
+ * Solid nghe hộ `onKeyDown`.
  */
 import {
     createEffect,
@@ -29,7 +27,6 @@ export interface Range {
     readonly end: number;
 }
 
-/** Việc mà phần khác của trình soạn làm trên ô. */
 export interface CodeApi {
     focus(): void;
     caret(): number;
@@ -53,7 +50,7 @@ export interface CodeInputProps {
     matches: readonly Range[];
     /** Thứ tự của kết quả tìm đang đứng. */
     match: number;
-    /** Dòng đang dừng khi chạy từng bước, đếm từ 1. */
+    /** Đếm từ 1. */
     debugLine: number | null;
     t: EditorT;
     api(api: CodeApi): void;
@@ -91,8 +88,8 @@ export function CodeInput(props: CodeInputProps): JSX.Element {
 
     const replace = (start: number, end: number, text: string) => {
         const old = el.value.slice(start, end);
-        // Chỉ đưa phần thật sự đổi: thay cả đoạn nhiều dòng rồi Ctrl+Z, Ctrl+Y thì Chromium có lúc làm
-        // mất dòng đầu (đo ở Edge 12/2026: hỏng 52 trên 82 lần, thay phần đổi thì không lần nào).
+        // Chỉ đưa phần thật sự đổi: thay cả đoạn nhiều dòng rồi hoàn tác, làm lại thì Chromium có
+        // lúc làm mất dòng đầu.
         let head = 0;
         while (head < old.length && head < text.length && old[head] === text[head]) head += 1;
         let tail = 0;
@@ -106,7 +103,8 @@ export function CodeInput(props: CodeInputProps): JSX.Element {
 
         el.focus();
         el.setSelectionRange(from, to);
-        // `setRangeText` xoá lịch sử hoàn tác của trình duyệt; `execCommand` là lối duy nhất giữ nó.
+        // `setRangeText` xoá lịch sử hoàn tác của trình duyệt; `execCommand` là lối duy nhất giữ
+        // nó.
         if (
             (from < to || changed) &&
             !document.execCommand?.(changed ? 'insertText' : 'delete', false, changed)
@@ -186,7 +184,7 @@ export function CodeInput(props: CodeInputProps): JSX.Element {
         if (line !== null) scroller.scrollTop = line * LINE_HEIGHT - scroller.clientHeight / 2;
     });
 
-    // --- Danh sách gợi ý đứng ngay dưới chỗ đang gõ, ngoài khung cuộn để không bị cắt.
+    // Đứng ngay dưới chỗ đang gõ, ngoài khung cuộn để không bị cắt.
     let mark: HTMLSpanElement | undefined;
     let list: HTMLUListElement | undefined;
     const place = () => {
@@ -349,10 +347,10 @@ export function CodeInput(props: CodeInputProps): JSX.Element {
     );
 }
 
-/** Nhiều hơn ngần này thì không ai đọc hết, mà trình duyệt thì chậm. */
+/** Nhiều hơn nữa thì trình duyệt chậm. */
 const MAX_MARKS = 500;
 
-/** Một lớp chữ trong suốt chỉ để tô nền hay gạch dưới vài đoạn. */
+/** Lớp chữ trong suốt chỉ để tô nền hay gạch dưới vài đoạn. */
 function Marks(props: {
     source: string;
     ranges: readonly Range[];

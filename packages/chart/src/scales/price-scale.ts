@@ -1,22 +1,22 @@
 import type { PriceRange } from '../types.js';
 
 export interface PriceScaleOptions {
-    /** Share of the pane height kept clear above the highest price. */
+    /** Phần chiều cao khung để trống phía trên. */
     readonly topMarginRatio?: number;
-    /** Share of the pane height kept clear below the lowest price. */
+    /** Phần chiều cao khung để trống phía dưới. */
     readonly bottomMarginRatio?: number;
 }
 
 export const DEFAULT_MARGIN_RATIO = 0.1;
 
-/** Used when there is no data to scale to. Finite and non-degenerate, so transforms stay valid. */
+/** Khi không có dữ liệu. Hữu hạn và khác 0 để phép chiếu vẫn dùng được. */
 const EMPTY_RANGE: PriceRange = { min: -1, max: 1 };
 
-/** A flat range is widened by this share of its own magnitude, with an absolute floor. */
+/** Khoảng giá phẳng được nới thêm phần này của chính giá, có mức tối thiểu. */
 const FLAT_RANGE_RATIO = 0.005;
 const FLAT_RANGE_FLOOR = 1e-6;
 
-/** Smallest span a scale may hold, relative to its own magnitude. */
+/** Khoảng nhỏ nhất, so với độ lớn của giá. */
 const MIN_SPAN_RATIO = 1e-9;
 const MIN_SPAN_FLOOR = 1e-9;
 
@@ -27,20 +27,10 @@ function expandIfFlat(range: PriceRange): PriceRange {
     return { min: centre - half, max: centre + half };
 }
 
-/**
- * Vertical transform between price and pixel.
- *
- * The axis is inverted (a higher price is a smaller y), and margins keep the
- * extremes off the pane edges. Handles two degenerate cases without dividing
- * by a zero span: no data to scale to, and a window whose prices are all
- * identical (a halted symbol, or a single bar).
- */
+/** Gọi khi phép chiếu đổi. */
 export type ScaleChangeListener = () => void;
 
-/**
- * How the axis is read. All four lay the candles out identically —
- * `percentage` and `indexed` only change the numbers printed beside them.
- */
+/** Bốn kiểu xếp nến như nhau; `percentage` và `indexed` chỉ đổi số in ra. */
 export const PRICE_SCALE_MODES = ['linear', 'logarithmic', 'percentage', 'indexed'] as const;
 
 export type PriceScaleMode = (typeof PRICE_SCALE_MODES)[number];
@@ -53,7 +43,7 @@ export class PriceScale {
     #mode: PriceScaleMode = 'linear';
     #inverted = false;
     #locked = false;
-    /** What percentage and indexed modes are measured from (the first visible bar's close). Null until set. */
+    /** Gốc của `percentage` và `indexed`: giá đóng của nến đầu đang thấy. Null khi chưa đặt. */
     #baseline: number | null = null;
     readonly #listeners = new Set<ScaleChangeListener>();
     #topMarginRatio = DEFAULT_MARGIN_RATIO;
@@ -66,13 +56,7 @@ export class PriceScale {
         );
     }
 
-    /**
-     * Change the breathing room above and below the plot.
-     *
-     * A pane's scale outlives the layers on it, so a volume layer that becomes
-     * the pane's base must be able to drop the bottom margin without replacing
-     * the scale other code already holds.
-     */
+    /** Đổi lề mà không thay object thang, vì nơi khác đang giữ nó. */
     setMargins(topMarginRatio: number, bottomMarginRatio: number): void {
         const changed =
             topMarginRatio !== this.#topMarginRatio ||
@@ -95,18 +79,12 @@ export class PriceScale {
         this.#bottomMarginRatio = bottom;
     }
 
-    /** Notifies when the transform changes, so the chart can repaint without being told to. */
     onChange(listener: ScaleChangeListener): () => void {
         this.#listeners.add(listener);
         return () => this.#listeners.delete(listener);
     }
 
-    /**
-     * The single write path for the range.
-     *
-     * Only emits on an actual change, to avoid triggering an endless chain of
-     * redraws when autoscaling runs during a draw.
-     */
+    /** Nơi duy nhất ghi khoảng giá. Chỉ báo khi đổi thật, kẻo tự co lúc đang vẽ lại xin vẽ mãi. */
     #setRange(min: number, max: number): void {
         if (min === this.#min && max === this.#max) return;
         this.#min = min;
@@ -133,16 +111,14 @@ export class PriceScale {
         return this.#autoScale;
     }
 
-    /**
-     * Hand the range back to the data, or take it over. A locked scale stays manual.
-     */
+    /** Thang đang khoá thì vẫn đặt tay. */
     setAutoScale(on: boolean): void {
         if (this.#autoScale === on || (on && this.#locked)) return;
         this.#autoScale = on;
         for (const listener of this.#listeners) listener();
     }
 
-    /** Offer a data-derived range. Ignored while the scale is under manual control. */
+    /** Bỏ qua khi thang đang đặt tay. */
     autoScaleTo(range: PriceRange | null): void {
         if (this.#locked || !this.#autoScale) return;
 
@@ -175,12 +151,12 @@ export class PriceScale {
         return { min: this.#min, max: this.#max };
     }
 
-    /** What was asked for. */
+    /** Kiểu đã chọn, có thể khác `effectiveMode`. */
     mode(): PriceScaleMode {
         return this.#mode;
     }
 
-    /** What is actually in use: falls back to linear if the range reaches zero or below, where log has no value. */
+    /** Về `linear` khi khoảng giá chạm 0 hay âm, vì log không xác định. */
     effectiveMode(): PriceScaleMode {
         return this.#mode === 'logarithmic' && this.#min > 0 && this.#max > this.#min
             ? 'logarithmic'
@@ -193,13 +169,12 @@ export class PriceScale {
         for (const listener of this.#listeners) listener();
     }
 
-    /** Flip a pixel about the plot's middle when the axis is inverted. */
     #flip(y: number): number {
         if (!this.#inverted) return y;
         return 2 * this.#plotTop() + this.#plotHeight() - y;
     }
 
-    /** Prices outside the visible range map outside the plot area rather than clamping. */
+    /** Giá ngoài khoảng cho toạ độ ngoài vùng vẽ, không kẹp. */
     priceToY(price: number): number {
         return this.#flip(this.#priceToYUpright(price));
     }
@@ -215,7 +190,7 @@ export class PriceScale {
         if (this.effectiveMode() === 'logarithmic') {
             const span = Math.log(this.#max) - Math.log(this.#min);
             if (span <= 0) return this.#plotTop();
-            // A price at or below zero has no logarithm; map it below the pane.
+            // Giá không dương không có log: đặt dưới khung.
             if (price <= 0) return this.#plotTop() + plotHeight * 2;
             return this.#plotTop() + ((Math.log(this.#max) - Math.log(price)) / span) * plotHeight;
         }
@@ -240,7 +215,7 @@ export class PriceScale {
         return this.#max - ((y - this.#plotTop()) / plotHeight) * span;
     }
 
-    /** Scale the price span about `anchorY`, keeping the price under that pixel fixed. Disables autoscale. */
+    /** Giữ nguyên giá tại px `anchorY`. Tắt tự co. */
     scaleBy(factor: number, anchorY: number): void {
         if (!Number.isFinite(factor) || factor <= 0) {
             throw new RangeError(`PriceScale scale factor must be positive, received ${factor}`);
@@ -249,7 +224,7 @@ export class PriceScale {
         if (this.#locked) return;
         this.#autoScale = false;
 
-        // Floor the span so repeated zoom-in cannot collapse it toward zero.
+        // Chặn dưới, để phóng nhiều lần không đưa khoảng về 0.
         const centre = (this.#min + this.#max) / 2;
         const minSpan = Math.max(Math.abs(centre) * MIN_SPAN_RATIO, MIN_SPAN_FLOOR);
         const newSpan = Math.max(minSpan, (this.#max - this.#min) * factor);
@@ -266,14 +241,7 @@ export class PriceScale {
         this.#setRange(nextMax - newSpan, nextMax);
     }
 
-    /**
-     * Slide the range so the content moves `deltaY` pixels, positive downwards,
-     * as a drag does. Disables autoscale.
-     *
-     * Read through `yToPrice` rather than as a price delta, so the same pixel
-     * shift holds on a logarithmic or inverted axis: the price now at the top
-     * edge is whatever sat `deltaY` above it.
-     */
+    /** Px, dương là xuống. Tắt tự co. Tính qua `yToPrice` nên đúng cả với thang log và trục đảo. */
     panBy(deltaY: number): void {
         if (this.#locked || !Number.isFinite(deltaY) || deltaY === 0) return;
         if (this.#plotHeight() <= 0) return;
@@ -284,7 +252,7 @@ export class PriceScale {
         this.#setRange(Math.min(top, bottom), Math.max(top, bottom));
     }
 
-    /** Turn the axis over, for someone reading a short. */
+    /** Lật trục: giá cao ở dưới. */
     setInverted(inverted: boolean): void {
         if (this.#inverted === inverted) return;
         this.#inverted = inverted;
@@ -295,7 +263,7 @@ export class PriceScale {
         return this.#inverted;
     }
 
-    /** Stop the axis moving on its own (autoscaling); a manually set range still applies. */
+    /** Chặn tự co; đặt tay vẫn được. */
     setLocked(locked: boolean): void {
         if (this.#locked === locked) return;
         this.#locked = locked;
@@ -307,7 +275,7 @@ export class PriceScale {
         return this.#locked;
     }
 
-    /** What percentage and indexed measure from — the window's first close. */
+    /** Gốc của `percentage` và `indexed`. */
     setBaseline(baseline: number | null): void {
         if (this.#baseline === baseline) return;
         this.#baseline = baseline;
@@ -318,7 +286,7 @@ export class PriceScale {
         return this.#baseline;
     }
 
-    /** The number to print beside a price, in the current mode. Null if there is no baseline to measure from. */
+    /** Số in cạnh giá theo kiểu thang; null khi chưa có gốc. */
     labelFor(price: number): number | null {
         if (this.#mode !== 'percentage' && this.#mode !== 'indexed') return price;
 

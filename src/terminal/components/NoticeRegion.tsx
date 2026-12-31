@@ -1,11 +1,9 @@
 /**
- * Vùng thông báo của terminal (`state/notices.ts`). Luôn có mặt, như của danh mục: câu báo gắn cùng
- * lúc với vùng thì trình đọc màn hình có thể bỏ qua. Thông báo có nút (hoàn tác) thì nút là một
- * `<button>` thật ngay trong vùng; bấm thì thông báo tắt rồi nút chạy.
+ * Vùng luôn có mặt: câu báo gắn cùng lúc với vùng thì trình đọc màn hình có thể bỏ qua.
  *
- * Như toast của BI: chuột (không phải ngón tay) trên vùng hay focus trong vùng giữ mọi đồng hồ; bấm
- * nút xong thì focus về chỗ cũ trước khi vào vùng, không còn thì về biểu đồ của ô đang chọn, không
- * rơi xuống `<body>` (Delete, Enter khi đó không tới được biểu đồ).
+ * Chuột (không phải ngón tay) hay tiêu điểm trong vùng giữ mọi đồng hồ. Bấm nút xong thì tiêu điểm
+ * về chỗ cũ trước khi vào vùng, không còn thì về biểu đồ, không rơi xuống `<body>` (Delete, Enter
+ * khi đó không tới được biểu đồ).
  */
 import { createEffect, For, on, Show, type JSX } from 'solid-js';
 import type { TerminalT } from '../i18n';
@@ -15,11 +13,11 @@ export function NoticeRegion(props: { notices: NoticeStore; t: TerminalT }): JSX
     let region!: HTMLDivElement;
     const hold = { pointer: false, focus: false };
     const apply = () => props.notices.hold(hold.pointer || hold.focus);
-    /** Chỗ focus đứng trước khi vào vùng, để trả lại. */
+    /** Chỗ tiêu điểm đứng trước khi vào vùng, để trả lại. */
     let returnTo: HTMLElement | null = null;
 
-    // Thông báo bị gỡ không phát `pointerleave` hay `focusout`: thả ở đây, kẻo một nút đã bấm giữ
-    // mãi mọi thông báo sau. Chuột còn trên vùng thì lần rê kế tiếp giữ lại.
+    // Thông báo bị gỡ không phát `pointerleave` hay `focusout`: thả ở đây, nếu không một nút đã bấm
+    // giữ mãi mọi thông báo sau. Chuột còn trên vùng thì lần rê kế tiếp giữ lại.
     createEffect(
         on(
             () => props.notices.list(),

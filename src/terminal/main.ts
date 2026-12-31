@@ -1,6 +1,6 @@
 /**
- * Điểm vào của trang mã `/asset/[symbol]`, nạp bằng `<script src>` của trang chứ không bằng island
- * `client:only`: island chèn script nội tuyến mà CSP `script-src 'self'` chặn.
+ * Nạp bằng `<script src>` chứ không bằng island `client:only`: island chèn script nội tuyến mà CSP
+ * `script-src 'self'` chặn.
  */
 import { DEFAULT_LOCALE, isLocale } from '@core/i18n';
 import type { SymbolSeed } from './components/symbol/overview';

@@ -1,12 +1,4 @@
-/**
- * Dựa trên broker_intelligence `components/icons.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid và
- * chỉ giữ các hình thanh trên, thanh bên, các nút điều khiển của thanh công cụ vẽ và nút bút của
- * điện thoại dùng.
- *
- * Line-art icons, drawn rather than typed. Each is a 16×16 stroke path on
- * `currentColor`, so hover and active states come from CSS rather than from a
- * second asset.
- */
+/** Nét vẽ theo `currentColor`, nên màu khi rê và khi bật là việc của CSS. */
 import { createMemo, type JSX } from 'solid-js';
 
 const PATHS = {
@@ -43,7 +35,6 @@ const PATHS = {
             />
         </>
     ),
-    // Hai hình kiểu biến đổi, chép `heikinAshi` và `renko` của BI `components/icons.tsx`.
     heikinAshi: () => (
         <>
             <path d="M5 2v12M11 2v12" />
@@ -72,7 +63,6 @@ const PATHS = {
     ),
     star: () => <path d="M8 2l1.7 3.6 4 .5-2.9 2.8.7 4-3.5-1.9-3.5 1.9.7-4-2.9-2.8 4-.5z" />,
     list: () => <path d="M5.5 4h8M5.5 8h8M5.5 12h8M2.5 4h.5M2.5 8h.5M2.5 12h.5" />,
-    // Trang cây đối tượng; hình `layers` của BI `components/icons.tsx`.
     layers: () => (
         <>
             <path d="M8 2l6 3.2-6 3.2-6-3.2z" />
@@ -85,14 +75,11 @@ const PATHS = {
             <path d="M8 7.2V11M8 5v.3" />
         </>
     ),
-    // Các trang của mã đang xem: dự báo, tin mới, cùng ngành.
     trend: () => <path d="M1.5 12l4.5-4.5 3 3L14.5 5M10.5 5h4v4" />,
     news: () => (
         <path d="M2.5 3H11v10H3.5a1 1 0 0 1-1-1zM11 6h2.5v6a1 1 0 0 1-1 1H11M4.5 5.5H9M4.5 8H9M4.5 10.5h3" />
     ),
     tiles: () => <path d="M2.5 2.5H7V7H2.5zM9 2.5h4.5V7H9zM2.5 9H7v4.5H2.5zM9 9h4.5v4.5H9z" />,
-    // Cảnh báo, lọc mã và kiểm thử.
-    // Đồng hồ hẹn giờ: cái chuông là thông báo ở thanh đầu trang.
     alarm: () => (
         <>
             <circle cx="8" cy="8.8" r="5" />
@@ -124,7 +111,6 @@ const PATHS = {
     ),
     download: () => <path d="M8 2v8M5 7l3 3 3-3M3 13h10" />,
     share: () => <path d="M8 10V2M5 4.5L8 1.5l3 3M4 7H3v7h10V7h-1" />,
-    // Nút "So sánh": hai đường giá chồng nhau, đường thứ hai nét đứt.
     compare: () => (
         <>
             <path d="M1.5 12.5l4-5 3 3 6-7" />
@@ -133,7 +119,6 @@ const PATHS = {
     ),
     more: () => <path d="M3.5 8h.5M7.75 8h.5M12 8h.5" />,
     close: () => <path d="M4 4l8 8M12 4l-8 8" />,
-    // Nút "Tới ngày" và nút nổi "Về nến mới nhất": hình `calendar`, `realtime` của BI.
     calendar: () => (
         <>
             <rect x="2" y="3" width="12" height="11" rx="1.5" />
@@ -145,7 +130,6 @@ const PATHS = {
     chevronLeft: () => <path d="M10 3.5L5.5 8l4.5 4.5" />,
     chevronRight: () => <path d="M6 3.5l4.5 4.5L6 12.5" />,
     replay: () => <path d="M13 3L8 8l5 5M8 3L3 8l5 5" />,
-    // Thanh công cụ vẽ: kiểu con trỏ và các nút điều khiển (hoàn tác, làm lại trên thanh trên).
     cursor: () => <path d="M3 2l5.5 12 2-4.5L15 7.5z" />,
     crosshair: () => (
         <>
@@ -237,14 +221,13 @@ export function Icon(props: { name: IconName; size?: number; class?: string }): 
     return <IconFrame size={props.size} class={props.class} paths={PATHS[props.name]} />;
 }
 
-/** Khung SVG chung cho mọi bộ hình (`toolIcons.tsx` dùng lại). */
+/** `toolIcons.tsx` dùng lại. */
 export function IconFrame(props: {
     paths: () => JSX.Element;
     size?: number;
     class?: string;
 }): JSX.Element {
-    // `paths` thường tính từ prop đổi mỗi lần rê chuột (`reading.hidden` của dòng chú giải): chỉ dựng
-    // lại hình khi đổi sang hình khác.
+    // `paths` thường tính từ prop đổi mỗi lần rê chuột: chỉ dựng lại hình khi đổi sang hình khác.
     const paths = createMemo(() => props.paths);
     return (
         <svg

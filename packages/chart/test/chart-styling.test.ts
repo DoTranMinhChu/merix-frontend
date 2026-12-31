@@ -24,7 +24,7 @@ describe('runtime styling', () => {
     const overlay = (): RecordingContext => recordings[3]!;
 
     function repaint(): void {
-        // Resizing marks every layer dirty, forcing a full repaint frame.
+        // Đổi cỡ đánh dấu bẩn mọi lớp, buộc vẽ lại toàn bộ.
         chart.resize(WIDTH, HEIGHT - 1);
         raf.tick();
     }
@@ -102,7 +102,7 @@ describe('runtime styling', () => {
             grid().reset();
             repaint();
 
-            // Axis tick marks remain even with the grid hidden, so the count drops but isn't zero.
+            // Trục vẫn còn nét khi ẩn lưới, nên số đếm giảm mà không về 0.
             expect(grid().callsTo('moveTo').length).toBeLessThan(withGrid);
             expect(grid().callsTo('fillText').length).toBeGreaterThan(0);
         });
@@ -192,7 +192,7 @@ describe('runtime styling', () => {
 
     describe('snapshot', () => {
         it('composites the layers into one image', () => {
-            // happy-dom has no canvas, so the engine must not assume one exists.
+            // happy-dom không có canvas.
             expect(() => chart.toDataURL()).not.toThrow();
         });
 

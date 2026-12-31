@@ -1,9 +1,4 @@
-/**
- * Hộp "Cài đặt biểu đồ", luôn nạp chậm. Dựa trên broker_intelligence
- * `components/ChartSettings.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid trên `ws.chartSettings`
- * (chung mọi ô, đổi là áp ngay), ba thẻ, bỏ múi giờ, giờ mở rộng, chủ đề, cảnh báo, đếm ngược,
- * ngắt phiên, cột danh mục, khoá thang và "áp cho mọi biểu đồ".
- */
+/** Chung mọi ô (`ws.chartSettings`), đổi là áp ngay. */
 import {
     createEffect,
     createSignal,
@@ -35,12 +30,12 @@ export type { ChartSettingsDefaults };
 export interface ChartSettingsProps {
     locale: Locale;
     settings: Settings;
-    /** Giá trị của ô khi trường thiếu (`ChartCell.settingDefaults`). */
+    /** Giá trị của ô khi trường thiếu. */
     defaults: ChartSettingsDefaults;
     onChange(patch: { [K in keyof Settings]?: Settings[K] | undefined }): void;
     onReset(): void;
     onClose(): void;
-    /** Trả tiêu điểm khi hộp đóng; mặc định về phần tử có tiêu điểm lúc hộp dựng. */
+    /** Mặc định về phần tử có tiêu điểm lúc hộp dựng. */
     restoreFocus?(): void;
 }
 
@@ -63,7 +58,7 @@ export interface ChartSettingsHostProps extends Pick<
     notices: Pick<NoticeStore, 'push'>;
 }
 
-/** Hộp nối vào store: "Đặt lại" kèm thông báo hoàn tác, nằm cùng chunk nạp chậm. */
+/** Hộp nối vào store, nằm cùng chunk nạp chậm. */
 export function ChartSettingsHost(props: ChartSettingsHostProps): JSX.Element {
     const reset = () => {
         const before = { ...unwrap(props.ws.chartSettings) };
@@ -288,7 +283,7 @@ export function ChartSettings(props: ChartSettingsProps): JSX.Element {
                         disabled={Object.keys(props.settings).length === 0}
                         onClick={() => {
                             props.onReset();
-                            // Nút vừa tự tắt: tiêu điểm sang "Đóng", kẻo rơi xuống `body`.
+                            // Nút vừa tự tắt: tiêu điểm sang "Đóng", không rơi xuống `body`.
                             closeButton?.focus();
                         }}
                     >

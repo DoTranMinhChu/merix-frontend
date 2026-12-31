@@ -1,7 +1,4 @@
 // @vitest-environment happy-dom
-// Dựa trên broker_intelligence `frontend/test/price-scale-menu.test.tsx` (9 ca) và
-// `price-scale-menu-contract.test.tsx` (4 ca) (`750b1eb`); đã sửa: Solid, dựng riêng menu thay cho
-// cả `App`, lựa chọn đi qua `onScale`/`onSettings` (kho lo việc lưu), bỏ khoá thang và đếm ngược.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal, Show } from 'solid-js';

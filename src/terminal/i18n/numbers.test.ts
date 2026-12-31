@@ -1,5 +1,3 @@
-// Dựa trên broker_intelligence `frontend/test/numbers.test.ts` ở commit `750b1eb`; đã sửa: một luật
-// đọc và một kiểu viết ở mọi ngôn ngữ.
 import { describe, expect, it } from 'vitest';
 import { formatNumber, parseNumber } from './numbers';
 

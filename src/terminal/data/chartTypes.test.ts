@@ -1,7 +1,3 @@
-// Dựa trên broker_intelligence `frontend/test/chart-types.test.ts` (`750b1eb`); đã sửa: đổi import,
-// thêm ca của `transformBars` và `KEEPS_TIME`. Giữ đủ 46 ca của BI (không có ca `liveStep`/`applyDrawn`).
-// Extended chart types: Heikin Ashi, Renko, Point & Figure, Kagi, and Line
-// Break, each a pure transformation of the bars already on the chart.
 import { describe, expect, it } from 'vitest';
 import type { Bar } from '@merix/chart';
 import { DEFAULT_CHART_TYPE_PARAMS } from '../workspace/storage';
@@ -118,9 +114,7 @@ describe('Renko', () => {
     });
 
     it('gives every brick its own strictly later time, even several from one source bar', () => {
-        // 100 to 130 in one bar is three bricks that would otherwise all carry
-        // that one bar's own timestamp — a series store that requires strictly
-        // increasing times would refuse the second and third outright.
+        // Ba viên của cùng một nến phải có thời gian tăng dần: kho series từ chối thời gian trùng.
         const bricks = renko([bar(0, 100, 100, 100, 100), bar(1, 130, 130, 130, 130)], 10);
         expect(bricks).toHaveLength(3);
         for (let i = 1; i < bricks.length; i += 1) {

@@ -5,48 +5,37 @@ import type { EpochMs, Rect } from '../types.js';
 import { CHART_FONT } from './font.js';
 import { dateFormat, numberFormat } from './intl.js';
 
-/** Minimum horizontal distance between time labels, in CSS pixels. */
+/** Px. */
 export const MIN_TIME_LABEL_SPACING = 72;
 
-/** Minimum vertical distance between price labels, in CSS pixels. */
+/** Px. */
 export const MIN_PRICE_LABEL_SPACING = 50;
 
-/**
- * The same, in a pane under the prices. An indicator pane is short, and at
- * fifty pixels apart an RSI showed one label or none (K-41, IND-11).
- */
+/** Px, cho các khung dưới khung giá, vốn thấp hơn. */
 export const PANE_PRICE_LABEL_SPACING = 28;
 
-/** Labels a price axis shows however short its pane, so it can still be read. */
+/** Số nhãn tối thiểu, dù khung thấp. */
 export const MIN_PRICE_TICKS = 3;
 
 export interface PriceTickOptions {
-    /** Closest two labels may sit, in CSS pixels. Default `MIN_PRICE_LABEL_SPACING`. */
+    /** Px. Mặc định `MIN_PRICE_LABEL_SPACING`. */
     readonly minSpacing?: number;
-    /** Fewest labels to aim for, room permitting. Default `MIN_PRICE_TICKS`. */
+    /** Mặc định `MIN_PRICE_TICKS`. */
     readonly minTicks?: number;
 }
 
 const ONE_DAY_MS = 86_400_000;
 
-/**
- * Bars carry UTC timestamps; labels are read by a human in an exchange's
- * session. HOSE runs UTC+7, so an unqualified UTC label writes the 09:00 open
- * as 02:00 — correct, and useless. Callers pass the exchange's zone.
- */
+/** Dùng khi host không đưa múi giờ của sàn. */
 export const DEFAULT_TIME_ZONE = 'UTC';
 
 /**
- * How significant a bar's timestamp is: the largest calendar boundary it
- * crosses relative to the bar before it.
- *
- * A higher weight wins a contested patch of axis, so a year or a month gets its
- * label even where a day beside it would also fit — the way TradingView's axis
- * reads "2024 · Feb · 12 · 19 · Mar" rather than eight dates in a row.
+ * Trọng số của nến: ranh giới lịch lớn nhất giữa nó và nến trước. Chỗ chật thì trọng số cao được
+ * giữ nhãn.
  */
 export const TIME_WEIGHTS = {
     minute: 10,
-    /** On a quarter hour. */
+    /** Đúng khắc 15 phút. */
     quarterHour: 20,
     hour: 30,
     day: 50,
@@ -59,9 +48,8 @@ export interface TimeTick {
     readonly label: string;
     readonly time: EpochMs;
     readonly index: number;
-    /** How significant the boundary is — see `TIME_WEIGHTS`. */
     readonly weight?: number;
-    /** Drawn heavier: a year boundary, the coarsest thing the axis can say. */
+    /** Cho ranh giới năm. */
     readonly bold?: boolean;
 }
 
@@ -83,27 +71,15 @@ export const DEFAULT_AXIS_STYLE: AxisStyle = {
     textColor: '#B2B5BE',
     lineColor: '#2A2E39',
     font: CHART_FONT,
-    // TradingView draws no tick marks; the grid already says where a label is.
+    // Lưới đã chỉ vị trí nên không cần vạch.
     tickLength: 0,
     labelPadding: 8,
 };
 
 /**
- * Time labels for the visible window.
- *
- * Labels come from timestamps that actually exist in the store, never from
- * walking wall-clock time at a fixed interval. Walking the clock would place a
- * label on a Saturday, inside Tết, or in the middle of a trading halt — all
- * routine in this market — and the label would point at horizontal space no bar
- * occupies.
- *
- * The axis is cut into fixed slots of `stride` bars, counted from the first bar
- * in the store, and each slot offers its most significant bar — a month's first
- * session over the days around it. Slots are anchored to the data rather than to
- * the viewport, so panning never reshuffles which bars carry labels; and when
- * two neighbouring picks land closer than the minimum spacing, the less
- * significant one gives way. Thinning stays by index, so the gap between labels
- * stays even across a calendar gap instead of bunching either side of it.
+ * Nhãn chỉ lấy từ thời điểm có nến thật. Trục chia thành các ô `stride` nến tính từ nến đầu của kho
+ * (không theo khung nhìn, nên cuộn không đổi nến nào có nhãn); mỗi ô đưa ra nến có trọng số cao
+ * nhất.
  */
 export function timeTicks(
     store: BarSeriesStore,
@@ -127,8 +103,7 @@ export function timeTicks(
     const text = labelFormatter(locale, timeZone);
     const intraday = isIntraday(store, first, last);
 
-    // One slot either side of the window: a slot straddling the edge still has
-    // its pick decided by every bar in it, not only the half on screen.
+    // Lấy thêm một ô mỗi bên, để ô nằm trên mép được quyết theo mọi nến của nó.
     const firstSlot = Math.max(0, Math.floor(first / stride) - 1);
     const lastSlot = Math.floor(last / stride) + 1;
 
@@ -140,8 +115,7 @@ export function timeTicks(
         let bestWeight = -1;
         for (let index = from; index <= to; index += 1) {
             const weight = weightAt(store, index, calendar, intraday);
-            // Strictly greater: a tie keeps the slot's first bar, which is what
-            // makes an unremarkable stretch fall back to an even stride.
+            // Lớn hơn hẳn: bằng nhau thì giữ nến đầu ô, để các nhãn cách đều.
             if (weight > bestWeight) {
                 best = index;
                 bestWeight = weight;
@@ -150,9 +124,7 @@ export function timeTicks(
         if (best !== -1) picks.push({ index: best, weight: bestWeight });
     }
 
-    // Neighbours that crowd each other: the more significant keeps its label.
-    // Local by construction — a conflict only ever involves adjacent slots — so
-    // resolving it cannot ripple across the axis while the reader pans.
+    // Hai nhãn quá gần thì bỏ nhãn nhẹ hơn. Chỉ xảy ra giữa hai ô kề nên không lan khắp trục.
     const minGap = MIN_TIME_LABEL_SPACING / spacing;
     const kept: { index: number; weight: number }[] = [];
     for (const pick of picks) {
@@ -185,17 +157,12 @@ export function timeTicks(
     return ticks;
 }
 
-/**
- * Whether the bars in view are less than a day apart.
- *
- * Read from the data rather than passed in: the chart is never told its
- * timeframe, and the spacing of the bars is the timeframe.
- */
+/** Suy từ khoảng cách nến, vì biểu đồ không được cho biết khung thời gian. */
 function isIntraday(store: BarSeriesStore, first: number, last: number): boolean {
     const a = store.at(first);
     const b = store.at(Math.min(last, first + 1));
     if (a === undefined || b === undefined || b.time === a.time) {
-        // A single bar in view says nothing about spacing; ask the whole store.
+        // Chỉ một nến trong khung nhìn thì hỏi cả kho.
         const head = store.at(0);
         const next = store.at(1);
         if (head === undefined || next === undefined) return false;
@@ -204,7 +171,6 @@ function isIntraday(store: BarSeriesStore, first: number, last: number): boolean
     return b.time - a.time < ONE_DAY_MS;
 }
 
-/** A bar's calendar fields, in the exchange's zone. */
 interface CalendarFields {
     readonly year: number;
     readonly month: number;
@@ -215,18 +181,13 @@ interface CalendarFields {
 
 type Calendar = (time: EpochMs) => CalendarFields;
 
-/** Per zone: every timestamp already split up. */
+/** Theo múi giờ. */
 const calendars = new Map<string, Calendar>();
 
-/** Enough for several long histories; cleared rather than evicted, which is simpler and rare. */
+/** Đầy thì xoá hết. */
 const CALENDAR_CACHE_LIMIT = 200_000;
 
-/**
- * Splits a timestamp into fields in one zone.
- *
- * Cached per timestamp: `formatToParts` is the slow part of drawing the axis,
- * and the same bars are asked about on every frame of a pan.
- */
+/** Nhớ theo thời điểm: `formatToParts` chậm mà cuộn hỏi lại cùng các nến ở mỗi khung hình. */
 function calendarFor(timeZone: string): Calendar {
     const existing = calendars.get(timeZone);
     if (existing !== undefined) return existing;
@@ -250,7 +211,7 @@ function calendarFor(timeZone: string): Calendar {
         for (const part of format.formatToParts(time)) {
             if (part.type in fields) fields[part.type as keyof typeof fields] = Number(part.value);
         }
-        // "24" is how some engines still spell midnight even under h23.
+        // Một số trình duyệt trả "24" cho nửa đêm kể cả với h23.
         if (fields.hour === 24) fields.hour = 0;
 
         if (cache.size >= CALENDAR_CACHE_LIMIT) cache.clear();
@@ -262,7 +223,7 @@ function calendarFor(timeZone: string): Calendar {
     return split;
 }
 
-/** The largest boundary bar `index` crosses relative to the bar before it. */
+/** Ranh giới lịch lớn nhất giữa nến `index` và nến trước nó. */
 function weightAt(
     store: BarSeriesStore,
     index: number,
@@ -273,10 +234,7 @@ function weightAt(
     if (bar === undefined) return -1;
     const previous = index > 0 ? store.at(index - 1) : undefined;
 
-    // The first bar in the store: on an intraday chart it reads as its time
-    // of day; on a daily or longer one as its month, or its year in January —
-    // where the history starts is a boundary, and a lone "4" at the far left
-    // named nothing a reader could place.
+    // Nến đầu của kho được coi là một ranh giới, để mép trái có tên tháng hay năm.
     if (previous === undefined) {
         if (intraday) return TIME_WEIGHTS.minute;
         return calendar(bar.time).month === 1 ? TIME_WEIGHTS.year : TIME_WEIGHTS.month;
@@ -292,7 +250,7 @@ function weightAt(
     return TIME_WEIGHTS.minute;
 }
 
-/** What a label says, by how significant its bar is: "2024", "Feb", "14" or "09:15". */
+/** Theo trọng số: "2024", "Feb", "14" hay "09:15". */
 function labelFormatter(
     locale: string,
     timeZone: string,
@@ -315,24 +273,14 @@ function labelFormatter(
     };
 }
 
-/**
- * Price labels on a 1-2-2.5-5 progression, at least `MIN_PRICE_TICKS` of
- * them where the pane has the room.
- *
- * The tick budget is derived from the **plot height**, not the pane height, so
- * the axis margins do not quietly push labels closer together than the minimum
- * spacing allows.
- */
+/** Số nhãn tính theo chiều cao vùng vẽ, không theo chiều cao khung, kẻo lề ép các nhãn sát nhau. */
 export function priceTicks(
     priceScale: PriceScale,
     rect: Rect,
     locale: string,
-    /** Fixed decimals, or null to let the step decide. */
+    /** Null: theo bước. */
     precision: number | null = null,
-    /**
-     * "100M" rather than "100,000,000" — for a volume axis, where the
-     * magnitude is the information and nine digits do not fit the gutter.
-     */
+    /** Viết gọn: "100M" thay cho "100,000,000". */
     compact = false,
     options: PriceTickOptions = {},
 ): PriceTick[] {
@@ -347,14 +295,12 @@ export function priceTicks(
     const spacing = options.minSpacing ?? MIN_PRICE_LABEL_SPACING;
     const minTicks = options.minTicks ?? MIN_PRICE_TICKS;
     const maxTicks = Math.max(1, Math.floor(plotHeight / spacing));
-    // Never ask for more labels than fit, however many the floor wants.
+    // Không đòi nhiều nhãn hơn chỗ có.
     const wanted = Math.min(minTicks, Math.max(1, Math.floor(plotHeight / (spacing / 2))));
 
     const mode = priceScale.mode();
     const relabelled = mode === 'percentage' || mode === 'indexed';
-    // A relabelled axis is ticked in the numbers it prints — round per cents,
-    // round index points — and each is mapped back to the price it sits at.
-    // Converting round prices instead printed 9.07%, 5.82%, 4.19% (K-39).
+    // Trục phần trăm hay chỉ số chia theo số nó in rồi đổi ngược về giá, để số in tròn.
     const toLabel = (price: number): number | null => priceScale.labelFor(price);
     const fromLabel = (label: number): number | null => {
         const baseline = priceScale.baseline();
@@ -374,19 +320,14 @@ export function priceTicks(
     const span = high - low;
     if (!(span > 0)) return [];
 
-    // Halves and quarters of a per cent read as noise; 2.5 is kept off a
-    // percentage axis so every label stays a multiple of a half.
+    // Trục phần trăm bỏ bước 2.5, để mọi nhãn là bội của một nửa.
     const ladder = mode === 'percentage' ? STEPS_125 : STEPS_1_2_25_5;
     let step = niceStep(span / maxTicks, ladder);
-    // Too few at that step for a short pane: the largest step that gives the floor.
+    // Quá ít nhãn: lấy bước lớn nhất cho đủ số tối thiểu.
     if (Math.floor(span / step) < wanted) step = niceStepDown(span / wanted, ladder);
 
-    // Intl rejects more than 20 fraction digits, and a repeatedly zoomed price
-    // axis can drive the step below 1e-20. The exception would escape through
-    // the render pass into the animation frame.
-    // A relabelled axis gets its own decimals: the instrument's precision is
-    // about its price, and two decimals of per cent on a stock quoted in
-    // thousands is noise.
+    // Intl ném lỗi khi quá 20 chữ số thập phân, mà phóng nhiều lần có thể đẩy bước xuống dưới
+    // 1e-20. Trục đổi nhãn dùng số chữ số riêng, không theo độ chính xác của giá.
     const decimals = relabelled
         ? 2
         : (precision ??
@@ -403,8 +344,7 @@ export function priceTicks(
     const ticks: PriceTick[] = [];
 
     for (let i = 0; ; i += 1) {
-        // Compute from the index rather than accumulating, so a decimal step does
-        // not drift after a dozen additions.
+        // Tính từ chỉ số thay vì cộng dồn, để không trôi số lẻ.
         const shown = snap(firstValue + i * step);
         if (shown > high + step * 1e-9) break;
 
@@ -412,44 +352,38 @@ export function priceTicks(
         if (value !== null) {
             const y = rect.y + priceScale.priceToY(value);
             if (y >= rect.y - 1e-6 && y <= rect.y + rect.height + 1e-6) {
-                // The mode decides what is printed; the price decides where. A
-                // percentage axis is the same candles relabelled, which is what stops
-                // the chart jumping when a reader switches to it.
+                // Kiểu thang chỉ đổi chữ in ra, vị trí vẫn theo giá.
                 ticks.push({
                     value,
                     y,
-                    // A negative zero prints as "-0.00%".
+                    // Âm không in ra thành "-0.00%".
                     label: formatter.format(shown === 0 ? 0 : shown) + suffixFor(priceScale),
                 });
             }
         }
 
-        if (i > 1_000) break; // defensive: never spin on a pathological step
+        if (i > 1_000) break; // Chặn vòng lặp vô hạn khi bước bất thường.
     }
 
     return ticks;
 }
 
-/** What a percentage axis puts after its numbers, and nothing otherwise. */
+/** "%" cho trục phần trăm, rỗng cho trục khác. */
 function suffixFor(priceScale: PriceScale): string {
     return priceScale.mode() === 'percentage' ? '%' : '';
 }
 
-/** The step ladders, as multiples of a power of ten. */
+/** Bội của luỹ thừa 10. */
 const STEPS_1_2_25_5 = [1, 2, 2.5, 5, 10] as const;
 const STEPS_125 = [1, 2, 5, 10] as const;
 
-/** Whether a step is 2.5 times a power of ten, which needs one more decimal to print. */
+/** Bước 2.5 cần thêm một chữ số thập phân. */
 function isQuarter(step: number): boolean {
     const magnitude = 10 ** Math.floor(Math.log10(step));
     return Math.abs(step / magnitude - 2.5) < 1e-9;
 }
 
-/**
- * Round the raw interval up to the nearest step on the ladder: 1, 2, 2.5 or
- * 5 times a power of ten. 2.5 lets a 0–100 oscillator read 25 · 50 · 75
- * rather than a lone 50 (K-41).
- */
+/** Làm tròn lên bước gần nhất trong `ladder`. */
 function niceStep(raw: number, ladder: readonly number[] = STEPS_1_2_25_5): number {
     const magnitude = 10 ** Math.floor(Math.log10(raw));
     const normalized = raw / magnitude;
@@ -457,7 +391,7 @@ function niceStep(raw: number, ladder: readonly number[] = STEPS_1_2_25_5): numb
     return nice * magnitude;
 }
 
-/** Round down instead: the largest ladder step that still fits `raw`. */
+/** Làm tròn xuống: bước lớn nhất không quá `raw`. */
 function niceStepDown(raw: number, ladder: readonly number[] = STEPS_1_2_25_5): number {
     const magnitude = 10 ** Math.floor(Math.log10(raw));
     const normalized = raw / magnitude;
@@ -490,8 +424,7 @@ export function drawTimeAxis(
     ctx.fillStyle = style.textColor;
     ctx.textAlign = 'center';
 
-    // Centred in the strip when there are no tick marks to hang from, which is
-    // how TradingView sets it; hung below the marks when a caller asks for them.
+    // Không có vạch thì chữ ở giữa dải, có vạch thì treo dưới vạch.
     const ticked = style.tickLength > 0;
     ctx.textBaseline = ticked ? 'top' : 'middle';
     const textY = ticked ? rect.y + style.tickLength + 2 : rect.y + rect.height / 2;
@@ -503,11 +436,9 @@ export function drawTimeAxis(
             ctx.lineTo(Math.round(tick.x) + 0.5, rect.y + style.tickLength);
             ctx.stroke();
         }
-        // A year is the coarsest boundary the axis can name, so it is the one
-        // drawn heavier — the reader's anchor when scanning a long history.
+        // Năm in đậm.
         ctx.font = tick.bold === true ? `bold ${style.font}` : style.font;
-        // A label the edge would cut ("háng 5" for "Tháng 5") reads as a
-        // different word: it is left out rather than drawn in half.
+        // Nhãn bị mép cắt thì bỏ hẳn, kẻo đọc thành chữ khác.
         const half = ctx.measureText(tick.label).width / 2;
         if (tick.x - half < rect.x || tick.x + half > rect.x + rect.width) continue;
         ctx.fillText(tick.label, tick.x, textY);

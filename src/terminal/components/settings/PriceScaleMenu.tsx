@@ -1,11 +1,6 @@
 /**
- * Menu chuột phải trên trục giá, luôn nạp chậm từ `ChartCell`. Dựa trên broker_intelligence
- * `components/PriceScaleMenu.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid, lựa chọn ghi qua
- * `onScale` (theo ô) và `onSettings` (chung mọi ô) thay vì thẳng vào engine, bỏ khoá thang giá và
- * đếm ngược, "Đặt lại thang" chỉ bật tự co giãn. Tự co giãn là trạng thái của engine, không lưu.
- * Đang so sánh mã thì thang khoá ở phần trăm, như `RangeBar`.
- *
- * Phím và cách đóng ở `MenuShell`; chọn mục cũng `onClose(true)`.
+ * Lựa chọn ghi qua `onScale` (theo ô) và `onSettings` (chung mọi ô), không thẳng vào engine. Tự co
+ * giãn là trạng thái của engine, không lưu.
  */
 import { createSignal, createUniqueId, For, Show, type JSX } from 'solid-js';
 import type { IChart, PriceScaleMode } from '@merix/chart';

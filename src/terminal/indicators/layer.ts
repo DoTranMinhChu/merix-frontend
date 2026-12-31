@@ -1,11 +1,4 @@
-// Dựa trên broker_intelligence `frontend/src/panes/engine-plan.ts`, phần vẽ chỉ báo của
-// `frontend/src/components/ChartPanel.tsx` và `frontend/src/indicators/volume-profile.ts`
-// (`profileOptions`) (`750b1eb`); đã sửa: mỗi phiên bản một khung, không có composition hay lớp giá
-// phụ; dựng lại theo chữ ký từng phiên bản; chiều cao khung báo một lần sau khi kéo xong (PF1);
-// chỉ báo dao động đưa vào khung giá đọc thang riêng ẩn (PF9); VPVR bỏ `tickAt`, `auctionsApart`.
-// Chỉ báo của người dùng chạy trong worker (`userHost`): khung và series dựng ngay theo lần chạy
-// mẫu, còn số thì vẽ khi kết quả tới.
-// Không import Solid hay catalog chữ: trang mã cũng dùng file này.
+// Không import Solid hay catalog chữ: gói nhẹ của trang mã cũng dùng file này.
 import {
     INDICATOR_HEIGHT_RATIO,
     themeStyles,
@@ -45,10 +38,8 @@ export interface IndicatorReading {
     /** `'main'` hoặc id khung con. */
     readonly paneId: string;
     /**
-     * Các đường đang hiện. `title` là tên trong công thức của đúng đường mang số ấy ("" với Khối
-     * lượng); chỉ khi chưa có kết quả nào thì các đường mới lấy từ lần chạy mẫu, giá trị `null`.
-     * `plotId` vắng khi không đặt cảnh báo trên đường được: Khối lượng, và đường vẽ lùi về trước, vốn
-     * không có giá trị ở phiên mới nhất.
+     * Chưa có kết quả thì các đường lấy từ lần chạy mẫu, giá trị `null`. `plotId` vắng khi không
+     * đặt cảnh báo được: Khối lượng, và đường vẽ lùi về trước vì không có giá trị ở nến mới nhất.
      */
     readonly values: readonly {
         title: string;
@@ -58,11 +49,11 @@ export interface IndicatorReading {
     }[];
     readonly hidden: boolean;
     readonly error: boolean;
-    /** Chỉ báo của người dùng đang tải, hay đang chờ kết quả cho nến mới nhất. */
+    /** Đang tải, hay đang chờ kết quả cho nến mới nhất. */
     readonly pending: boolean;
-    /** Vì sao chỉ báo của người dùng không vẽ được; `null` khi không lỗi và với mọi dựng sẵn. */
+    /** `null` khi không lỗi và với mọi chỉ báo dựng sẵn. */
     readonly failure: FailureReason | null;
-    /** Kết quả gần nhất của chỉ báo người dùng, cho thẻ kiểu; chưa có thì vắng. */
+    /** Kết quả gần nhất của chỉ báo người dùng. */
     readonly output?: SafeOutput;
 }
 
@@ -70,15 +61,15 @@ export interface IndicatorLayer {
     set(list: readonly IndicatorInstance[]): void;
     recompute(): void;
     /**
-     * Nến sắp thay không phải là nến đang có đi tiếp (mã, khung hay kiểu nến khác, phát lại lùi về):
-     * bỏ kết quả đang giữ và mọi kết quả còn trên đường về. Gọi ngay trước khi đổi dữ liệu.
+     * Bỏ kết quả đang giữ và mọi kết quả còn trên đường về. Gọi ngay trước khi thay nến bằng dữ
+     * liệu không phải là nến đang có đi tiếp.
      */
     forget(): void;
     valuesAt(index: number): readonly IndicatorReading[];
     onHeights(cb: (heights: Readonly<Record<string, number>>) => void): () => void;
     /**
-     * `valuesAt` đổi mà không do `set` hay `recompute`: kết quả của worker vừa được vẽ hay báo lỗi,
-     * hoặc host vừa tải xong (hay không tải được) một chỉ báo trên ô.
+     * `valuesAt` đổi mà không do `set` hay `recompute`: worker vừa trả lời, hoặc host vừa tải xong
+     * một chỉ báo.
      */
     onAsync(cb: () => void): () => void;
     dispose(): void;
@@ -90,7 +81,7 @@ const MAIN = 'main';
 /** Khung mà `addVolumePane` của engine tạo. */
 const VOLUME = 'volume';
 const HEIGHT_EPSILON = 0.005;
-/** Kéo thanh chia phát một lần đổi bố cục mỗi lần di chuột: chờ kéo xong mới báo (PF1). */
+/** Kéo thanh chia phát một lần đổi bố cục mỗi lần di chuột: chờ kéo xong mới báo. */
 const HEIGHT_SETTLE_MS = 250;
 
 interface Built {
@@ -115,10 +106,7 @@ interface Built {
     height: number | undefined;
 }
 
-/**
- * Các lần chạy của một phiên bản do người dùng viết. Nằm ngoài `Built` để đổi kiểu hay khung (dựng
- * lại series) không phải chạy lại công thức.
- */
+/** Nằm ngoài `Built` để đổi kiểu hay khung (dựng lại series) không phải chạy lại công thức. */
 interface UserRun {
     /** Host, công thức và tham số: đổi thì mọi kết quả trước đó bỏ đi. */
     readonly key: string;
@@ -133,7 +121,6 @@ interface UserRun {
 /** Mỗi lớp một số, để hai ô có cùng id phiên bản không thay việc của nhau trong host. */
 let layers = 0;
 
-/** Khung vẽ của phiên bản, khi Khối lượng đang hiện hay không. */
 function paneOf(inst: IndicatorInstance, volumeShown: boolean): string {
     const def = builtinById(inst.defId);
     if (inst.hidden === true) return MAIN;
@@ -145,8 +132,8 @@ function paneOf(inst: IndicatorInstance, volumeShown: boolean): string {
 }
 
 /**
- * Phiên bản đang có khung con của riêng nó trong danh sách: không ẩn, không vẽ ở khung giá, không
- * phải Vol MA nằm trong khung Khối lượng. Đổi chỗ khung chỉ đếm những phiên bản này (PF14).
+ * Không ẩn, không vẽ ở khung giá, không phải Vol MA nằm trong khung Khối lượng. Đổi chỗ khung chỉ
+ * đếm những phiên bản này.
  */
 export function hasOwnPane(inst: IndicatorInstance, list: readonly IndicatorInstance[]): boolean {
     const volumeShown = list.some((each) => each.defId === 'volume' && !each.hidden);
@@ -154,7 +141,7 @@ export function hasOwnPane(inst: IndicatorInstance, list: readonly IndicatorInst
     return pane !== MAIN && (pane !== VOLUME || inst.defId === 'volume');
 }
 
-/** VPVR theo tham số đã lọc của nó; bỏ phiên đấu giá luôn tắt vì nến ngày không tách được. */
+/** Phiên đấu giá luôn tắt vì nến ngày không tách được. */
 function profileOptions(inst: IndicatorInstance): VolumeProfileOptions {
     const params = effectiveParams(inst);
     return {
@@ -168,10 +155,7 @@ function profileOptions(inst: IndicatorInstance): VolumeProfileOptions {
     };
 }
 
-/**
- * Kẹp `offset` trong `MAX_OFFSET` (trần `displacement` của Ichimoku). Không kẹp theo số nến đã tải:
- * độ lệch phải như nhau dù lịch sử ngắn hay dài, kẻo đường lệch dời chỗ khi nến cũ nạp thêm.
- */
+/** Không kẹp theo số nến đã tải: đường lệch sẽ dời chỗ khi nến cũ nạp thêm. */
 const shiftOf = (offset: number) => Math.max(-MAX_OFFSET, Math.min(MAX_OFFSET, offset));
 
 function shifted(
@@ -183,8 +167,8 @@ function shifted(
     const points: LinePoint[] = [];
     values.forEach((value, at) => {
         const index = at + shift;
-        // Lệch ra trước nến đầu đã tải thì không có chỗ vẽ: bỏ điểm, không rút ngắn độ lệch. Lệch
-        // về sau nến cuối thì engine vẫn vẽ (đám mây Ichimoku đi trước).
+        // Lệch ra trước nến đầu thì bỏ điểm, không rút ngắn độ lệch. Lệch về sau nến cuối thì
+        // engine vẫn vẽ.
         if (index < 0) return;
         const color = colors?.[at] ?? null;
         // Thiếu khoá chứ không gán `undefined`, để điểm không màu theo màu của series.
@@ -193,7 +177,7 @@ function shifted(
     return points;
 }
 
-/** Những gì của kết quả nằm trong tuỳ chọn của series: đổi thì phải dựng lại series. */
+/** Những gì nằm trong tuỳ chọn của series: đổi thì phải dựng lại series. */
 const looksOf = ({ plots, levels, fills, shapes }: Resolved): string =>
     JSON.stringify([
         plots.map((plot) => [plot.shape, plot.color, plot.width]),
@@ -211,9 +195,8 @@ const blank = (resolved: Resolved): Resolved => ({
 });
 
 /**
- * `now` là `before` đi tiếp: kết quả tính trên `before` vẫn nằm đúng nến. Nến cuối của `before` có
- * thể còn chạy nên chỉ so giờ. Chiều đi thì không nhìn ra từ nến: lùi về hay sang dữ liệu khác,
- * người gọi phải `forget`.
+ * Kết quả tính trên `before` vẫn nằm đúng nến. Nến cuối có thể còn chạy nên chỉ so giờ. Lùi về hay
+ * sang dữ liệu khác thì không nhìn ra từ nến, người gọi phải `forget`.
  */
 function continues(before: readonly Bar[], now: readonly Bar[]): boolean {
     const last = before.length - 1;
@@ -223,9 +206,8 @@ function continues(before: readonly Bar[], now: readonly Bar[]): boolean {
 }
 
 /**
- * Dấu không nêu giá thì công thức muốn nó đứng cạnh nến, còn engine chỉ đặt được theo giá: lấy đỉnh
- * hay đáy nến. Ở thang khác thang giá thì đứng cạnh đường đầu tiên; không có số nào để dựa thì ghim
- * vào mép khung, kẻo dấu rơi ra ngoài khung.
+ * Engine chỉ đặt dấu theo giá. Dấu không nêu giá lấy đỉnh hay đáy nến; ở thang khác thì lấy đường
+ * đầu tiên; không có số nào thì ghim vào mép khung.
  */
 function markersOf({ resolved, onPrice }: Built, bars: readonly Bar[]): SeriesMarker[] {
     const line = resolved?.plots[0];
@@ -280,7 +262,7 @@ function draw(entry: Built, count: number, bars: readonly Bar[]): void {
     );
 }
 
-/** `ref`: nến đang vẽ là khoảng nào, cho công thức do máy chủ tính; đọc lại ở mỗi lần chạy. */
+/** `ref`: khoảng nến đang vẽ, cho công thức do máy chủ tính; đọc lại ở mỗi lần chạy. */
 export function createIndicatorLayer(
     chart: IChart,
     ref: () => BarsRef | null = () => null,
@@ -294,12 +276,12 @@ export function createIndicatorLayer(
     let hostTurn = 0;
     let current: readonly IndicatorInstance[] = [];
     /**
-     * Nến của lần `set` hay `recompute` gần nhất (mỗi lần đổi dữ liệu ô đều gọi `recompute`):
-     * `chart.bars()` chép cả mảng, nên rê chuột đọc ở đây thay vì chép lại mỗi lần.
+     * Nến của lần `set` hay `recompute` gần nhất: `chart.bars()` chép cả mảng, quá đắt khi rê
+     * chuột.
      */
     let bars: readonly Bar[] = [];
     let profileKey = 'null';
-    /** Màu người dùng chọn đục một nửa như màu mặc định của engine (`#rrggbb80`). */
+    /** Đục một nửa (`#rrggbb80`) như màu mặc định của engine. */
     function styleVolume(colors: IndicatorInstance['colors']): void {
         const half = (chosen: string | undefined, fallback: string) =>
             chosen === undefined ? fallback : chosen + '80';
@@ -318,8 +300,8 @@ export function createIndicatorLayer(
     let settle: ReturnType<typeof setTimeout> | undefined;
 
     /**
-     * Phần chữ ký dựng đọc từ host; `null` với chỉ báo dựng sẵn và chỉ báo đang ẩn (ẩn thì không
-     * tải, không chạy). Có cả trạng thái: tải xong hay đổi lý do lỗi không nhất thiết tăng `rev`.
+     * Phần chữ ký dựng đọc từ host; `null` với chỉ báo dựng sẵn và chỉ báo ẩn. Có cả trạng thái, vì
+     * tải xong hay đổi lý do lỗi không nhất thiết tăng `rev`.
      */
     function hostState(inst: IndicatorInstance) {
         if (inst.hidden === true || !isUserDefId(inst.defId)) return null;
@@ -360,7 +342,7 @@ export function createIndicatorLayer(
         return entry;
     }
 
-    /** Gọi host lần đầu cho phiên bản; công thức và tham số như cũ thì giữ các kết quả đã có. */
+    /** Công thức và tham số như cũ thì giữ các kết quả đã có. */
     function startRun(inst: IndicatorInstance, defId: UserDefId): void {
         if (userInfo(defId).state !== 'ready') {
             runs.delete(inst.id);
@@ -379,8 +361,8 @@ export function createIndicatorLayer(
         const turn = ++run.asked;
         const ranOn = bars;
         /**
-         * Công thức chậm hơn nhịp nến thì lượt nào về cũng đã trễ: vẫn nhận nó khi nến của nó là
-         * phần đầu của nến đang có, rồi lượt mới hơn thay vào. Không bao giờ lùi về lượt cũ hơn.
+         * Công thức chậm hơn nhịp nến thì lượt nào về cũng đã trễ: vẫn nhận khi nến của nó là phần
+         * đầu của nến đang có, nhưng không lùi về lượt cũ hơn.
          */
         const receive = (reply: Ran | Failure) => {
             const entry = built.get(inst.id);
@@ -400,7 +382,7 @@ export function createIndicatorLayer(
         );
     }
 
-    /** Vẽ thứ đang biết về một phiên bản của người dùng: kết quả gần nhất, lỗi, hay chỗ trống. */
+    /** Kết quả gần nhất, lỗi, hay chỗ trống. */
     function refreshUser(entry: Built): void {
         const { inst } = entry;
         const run = runs.get(inst.id);
@@ -428,7 +410,7 @@ export function createIndicatorLayer(
         for (const listener of asyncListeners) listener();
     };
 
-    /** Vẽ `resolved` lên phiên bản; `count`: mức kẻ qua bao nhiêu nến. */
+    /** `count`: mức kẻ qua bao nhiêu nến. */
     function apply(entry: Built, resolved: Resolved, count = bars.length): void {
         entry.resolved = resolved;
         // Vào hay ra khỏi lỗi, hay kết quả thật khác lần chạy mẫu: dựng lại series, giữ khung.
@@ -441,10 +423,10 @@ export function createIndicatorLayer(
         draw(entry, count, bars);
     }
 
-    /** Dựng series theo kết quả tính, trong khung đã có của phiên bản. */
+    /** Dựng series trong khung đã có của phiên bản. */
     function addSeries(entry: Built, resolved: Resolved): void {
         const { inst, pane } = entry;
-        // Chỉ báo dao động trong khung giá đọc thang riêng ẩn, không ép nến theo 0–100 (PF9).
+        // Chỉ báo dao động trong khung giá đọc thang riêng ẩn, không ép nến theo 0–100.
         const oscillator = pane === MAIN && placementOf({ ...inst, pane: undefined }) === 'own';
         const where = {
             paneId: pane,
@@ -470,7 +452,6 @@ export function createIndicatorLayer(
                 ...where,
                 style: { color: level.color, lineWidth: 1, dash: level.dash },
             });
-            // Mức đọc trên trục, bằng màu của nó, như broker_intelligence.
             line.setAxisLabel('level');
             return line;
         });
@@ -542,7 +523,8 @@ export function createIndicatorLayer(
             const wanted = new Map(
                 list.map((inst) => {
                     const pane = paneOf(inst, volume !== undefined);
-                    // Gỡ khung khối lượng là gỡ mọi đường trong đó: Vol MA dựng lại theo Khối lượng.
+                    // Gỡ khung khối lượng là gỡ mọi đường trong đó: Vol MA dựng lại theo Khối
+                    // lượng.
                     const host = pane === VOLUME && inst !== volume ? signed(volume) : null;
                     return [
                         inst.id,
@@ -579,8 +561,8 @@ export function createIndicatorLayer(
                 }
                 entry.inst = inst;
                 if (entry.ownPane !== null && (fresh || entry.height !== inst.height)) {
-                    // Mới dựng mà không có `height` thì giữ mặc định của `addPane`; bỏ `height` thì về
-                    // đúng mặc định đó của engine.
+                    // Mới dựng mà không có `height` thì giữ mặc định của `addPane`; bỏ `height` thì
+                    // về đúng mặc định đó.
                     const height =
                         inst.height ??
                         (fresh
@@ -648,7 +630,7 @@ export function createIndicatorLayer(
         }
     }
 
-    // Màu dự phòng theo nền: áp lại kiểu trên kết quả đang có, không chạy lại gì ở worker hay máy chủ.
+    // Màu dự phòng theo nền: áp lại kiểu trên kết quả đang có, không chạy lại công thức.
     const offTheme = onTheme(() => {
         for (const entry of built.values()) {
             if (entry.resolved === null) continue;

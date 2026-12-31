@@ -4,7 +4,6 @@ import { PaneLayout, PRICE_AXIS_WIDTH } from '../src/layout/pane-layout.js';
 const WIDTH = 800;
 const HEIGHT = 600;
 
-/** Where the price axis sits: right (default), left, or both. */
 describe('price axis placement', () => {
     let layout: PaneLayout;
 
@@ -23,8 +22,7 @@ describe('price axis placement', () => {
         layout.setPriceAxisPlacement('left');
 
         expect(layout.priceAxisRect('main').x).toBe(0);
-        // The plot moves over to make room; a plot that stayed at zero would be
-        // drawn underneath the axis.
+        // Vùng vẽ dời sang phải để chừa chỗ cho trục.
         expect(layout.paneRect('main').x).toBe(PRICE_AXIS_WIDTH);
     });
 
@@ -59,8 +57,7 @@ describe('price axis placement', () => {
     });
 
     it('does not let two gutters swallow a narrow chart', () => {
-        // A phone-width chart with both axes would otherwise have a plot of
-        // negative width, and every coordinate derived from it would be nonsense.
+        // Hẹp hơn hai lề: bề rộng không được âm.
         layout.setSize(80, HEIGHT, 1);
         layout.setPriceAxisPlacement('both');
 

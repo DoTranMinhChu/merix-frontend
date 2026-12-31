@@ -1,9 +1,3 @@
-/**
- * Dựa trên broker_intelligence `frontend/src/data/compare.ts` (`750b1eb`); đã sửa: import
- * `@merix/chart`, thêm `createCompareLayer` (phần mới, cuối file): lớp đường so sánh của một ô, nạp
- * chậm qua tuỳ chọn `compare` của `mountChartCell`. `compareReading` là bản chép BI mà MERIX chưa
- * dùng ngoài test chép theo: để lại cho lần dọn bản chép sau.
- */
 import type { Bar, IChart, ILineSeries, LinePoint } from '@merix/chart';
 import { aggregateBars, periodStart, type ChartTimeframe } from '@merix/market';
 import type { CompareReading } from '../chartCell';
@@ -11,13 +5,9 @@ import type { CompareEntry } from '../workspace/storage';
 import { BASIS_CHANGED, dailyHistory, sessionsPerBar, type DailyHistory } from './merixBars';
 
 /**
- * A second instrument's closes at each of the chart's bars.
- *
- * Matched by time, never by position: loading older history renumbers every
- * bar, two exchanges do not keep the same holidays, and an instrument that
- * listed later has no history to draw. Where a bar is missing the last known
- * close is carried (the nearest earlier one): the alternative draws a cliff
- * down to nothing and back. Null before the other has traded at all.
+ * Giá đóng cửa của mã kia ở từng nến của biểu đồ. Ghép theo thời gian, không theo vị trí: tải lịch
+ * sử cũ đánh số lại nến, và hai mã có thể nghỉ khác ngày. Thiếu nến thì lấy giá gần nhất trước đó;
+ * null trước khi mã kia giao dịch.
  */
 export function alignedCloses(
     main: readonly { readonly time: number }[],
@@ -37,13 +27,8 @@ export function alignedCloses(
 }
 
 /**
- * The closes rebased onto the chart's price at bar `from` (the first visible
- * one), so the line starts where the candles do and a percentage axis reads
- * both from the same place.
- *
- * Two instruments on one axis is a lie unless somebody rebases them: VCB at
- * 90 and FPT at 130 drawn together says FPT is "higher", which is not a
- * thing a price can be. A comparison is about shape.
+ * Đưa giá đóng cửa về cùng gốc với giá của biểu đồ ở nến `from` (nến đầu đang thấy), để hai đường
+ * bắt đầu cùng chỗ và trục phần trăm đọc cả hai từ một gốc.
  */
 export function rebasedPoints(
     main: readonly Bar[],
@@ -51,12 +36,11 @@ export function rebasedPoints(
     from: number,
 ): LinePoint[] {
     let at = closes.findIndex((close, index) => index >= from && close !== null);
-    // Scrolled past the other's last bar: rebase on the last one it has.
+    // Đã cuộn quá nến cuối của mã kia: lấy gốc ở nến cuối nó có.
     if (at < 0) at = closes.findLastIndex((close) => close !== null);
     const base = closes[at];
     const price = main[at]?.close;
-    // A zero price would scale every other one to infinity, and an instrument
-    // that was never worth anything is not a comparison.
+    // Gốc bằng 0 kéo mọi giá khác lên vô cực.
     if (base == null || base === 0 || price === undefined) return [];
     const scale = price / base;
 
@@ -67,51 +51,12 @@ export function rebasedPoints(
     return points;
 }
 
-/**
- * The last bar at or before `time`, or -1 before the first: where a chart
- * reads a time it has no bar at (another chart's crosshair, a holiday).
- */
-export function indexAtOrBefore(bars: readonly Bar[], time: number): number {
-    let low = 0;
-    let high = bars.length;
-    while (low < high) {
-        const mid = (low + high) >>> 1;
-        if (bars[mid]!.time <= time) low = mid + 1;
-        else high = mid;
-    }
-    return low - 1;
-}
-
-/**
- * What the compared instrument itself read at a time: its close at the
- * nearest bar at or before it, and the move from the close before that (the
- * same "Chg" every other readout shows). Null before its first bar.
- */
-export function compareReading(
-    other: readonly Bar[],
-    time: number,
-): { readonly close: number; readonly percent: number | null } | null {
-    const at = indexAtOrBefore(other, time);
-    const bar = other[at];
-    if (bar === undefined) return null;
-    const previous = other[at - 1]?.close;
-    return {
-        close: bar.close,
-        percent: previous === undefined || previous === 0 ? null : (bar.close / previous - 1) * 100,
-    };
-}
-
-/**
- * Colours for compared instruments, in the order they are added: orange,
- * magenta, teal, yellow, lime. None is an indicator's default, so a
- * comparison is never mistaken for the SMA beside it.
- */
+/** Không trùng màu mặc định của chỉ báo nào. */
 export const COMPARE_COLOURS = ['#FF9800', '#E040FB', '#00BFA5', '#FFEB3B', '#C6FF00'] as const;
 
 /**
- * Each comparison's colour, by symbol: the one it had in `before`, or the
- * first the others have not taken. Kept by symbol rather than by place, so
- * removing the first comparison does not recolour the rest (WP-08 M-4).
+ * Màu theo mã, không theo chỗ: gỡ mã đầu không đổi màu các mã còn lại. Lấy màu mã đã có trong
+ * `before`, hoặc màu đầu tiên chưa ai dùng.
  */
 export function compareColours(
     symbols: readonly string[],
@@ -125,7 +70,7 @@ export function compareColours(
     for (const symbol of symbols) {
         if (out.has(symbol)) continue;
         const taken = new Set(out.values());
-        // Past the palette's length a colour repeats, the oldest first.
+        // Hết bảng màu thì dùng lại, màu cũ nhất trước.
         out.set(
             symbol,
             COMPARE_COLOURS.find((colour) => !taken.has(colour)) ??
@@ -135,18 +80,16 @@ export function compareColours(
     return out;
 }
 
-// --- Phần mới của MERIX: lớp so sánh của một ô.
-
 export type CompareStatus = 'loading' | 'ready' | 'error';
 
 export interface CompareLayer {
-    /** Danh sách so sánh của ô, cùng mã và khung của ô (mục trùng mã của ô không vẽ). */
+    /** Cùng mã và khung của ô; mục trùng mã của ô không vẽ. */
     set(entries: readonly CompareEntry[], symbol: string, timeframe: ChartTimeframe): void;
-    /** Dòng của mỗi mã ở nến `index` của ô, theo thứ tự danh sách. */
+    /** Theo thứ tự danh sách. */
     readout(index: number): CompareReading[];
     /** Phát lại: bỏ điểm sau nến `last` (null: không bỏ). */
     cutAfter(last: number | null): void;
-    /** Hỏi lại các mã đã hỏng (nạp lại, người dùng bấm lên biểu đồ); đổi dữ liệu thì không. */
+    /** Hỏi lại các mã đã hỏng; đổi dữ liệu thì không. */
     retry(): void;
     dispose(): void;
 }
@@ -157,14 +100,14 @@ interface Item {
     history: DailyHistory;
     status: CompareStatus;
     readonly controller: AbortController;
-    /** Giá đóng cửa của mã ở từng nến của ô; null khi chưa có nến. */
+    /** Ở từng nến của ô; null khi chưa có nến. */
     closes: (number | null)[] | null;
     line: ILineSeries | null;
 }
 
 /**
- * Mỗi mã so sánh có lịch sử ngày riêng, gộp theo khung của ô, tải tới khi phủ nến đầu của ô. Đường
- * vẽ lại tối đa một lần mỗi khung hình (rAF), khi khoảng nhìn hay dữ liệu đổi.
+ * Mỗi mã có lịch sử ngày riêng, gộp theo khung của ô, tải tới khi phủ nến đầu của ô. Vẽ lại tối đa
+ * một lần mỗi khung hình.
  */
 export function createCompareLayer(
     chart: IChart,
@@ -176,7 +119,7 @@ export function createCompareLayer(
     /** Mã của ô ở lần `set` trước. */
     let owner = '';
     let main: readonly Bar[] = [];
-    /** Nến của ô hay của mã so sánh đã đổi: tính lại `closes` trước lần đọc kế tiếp. */
+    /** Nến đã đổi: tính lại `closes` trước lần đọc kế tiếp. */
     let dirty = true;
     /** Có gì đổi ngoài khoảng nhìn: lần vẽ tới phải vẽ dù mép trái không đổi. */
     let stale = true;
@@ -185,7 +128,7 @@ export function createCompareLayer(
     let frame: number | null = null;
 
     let told = '';
-    /** Báo khi trạng thái đổi; `always`: sau lần vẽ (phần trăm đổi theo khung nhìn). */
+    /** `always`: báo cả khi trạng thái không đổi, sau lần vẽ (phần trăm đổi theo khung nhìn). */
     const tell = (always = false) => {
         const now = [...items].map(([symbol, it]) => `${symbol}:${it.status}`).join();
         if (now === told && !always) return;
@@ -234,7 +177,6 @@ export function createCompareLayer(
             it.line = chart.addLineSeries({
                 style: { color: colours.get(it.symbol)!, lineWidth: 1.5 },
             });
-            // Giá trị cuối luôn có nhãn màu của nó trên trục, như BI.
             it.line.setAxisLabel('level');
             stale = true;
             schedule();
@@ -246,8 +188,8 @@ export function createCompareLayer(
     const load = async (it: Item) => {
         const first = chart.barAt(0)?.time;
         if (first === undefined) return;
-        // Bản mới khi lịch sử cũ đã bị bỏ (tự làm mới, giá tính lại). Chỉ thay sau khi bản mới đã
-        // tải: trong lúc chờ, đường vẫn vẽ theo bản cũ thay vì chớp tắt.
+        // Chỉ thay sau khi bản mới đã tải: trong lúc chờ, đường vẫn vẽ theo bản cũ thay vì chớp
+        // tắt.
         const history = dailyHistory(it.symbol);
         try {
             // Đủ một nến trước nến đầu của ô, để nhóm chứa nến đầu không thiếu phiên.
@@ -273,7 +215,7 @@ export function createCompareLayer(
         if (was !== 'ready') tell();
     };
 
-    /** Hỏi lại mã đã hỏng: lịch sử ngày không giữ lượt hỏng, nên mỗi lần gọi là một yêu cầu mới. */
+    /** Lịch sử ngày không giữ lượt hỏng, nên mỗi lần gọi là một yêu cầu mới. */
     const retry = () => {
         for (const it of items.values())
             if (it.status === 'error') {
@@ -282,8 +224,8 @@ export function createCompareLayer(
             }
         tell();
     };
-    // Ô nối trang cũ hay thay nến: mã so sánh tải theo, rồi tính lại. Mã đã hỏng thì không: mỗi bước
-    // phát lại cũng đổi dữ liệu, hỏi lại mỗi bước là dội API. Nó chỉ được hỏi lại qua `retry`.
+    // Ô nối trang cũ hay thay nến: mã so sánh tải theo, rồi tính lại. Mã đã hỏng thì không: mỗi
+    // bước phát lại cũng đổi dữ liệu, hỏi lại mỗi bước là dội API.
     const offData = chart.subscribeDataChange(() => {
         dirty = true;
         for (const it of items.values()) if (it.status !== 'error') void load(it);
@@ -293,7 +235,7 @@ export function createCompareLayer(
 
     return {
         set(entries, symbol, nextTimeframe) {
-            // Ô đổi mã hay khung: mã đã hỏng được hỏi lại (lượt mới, khung mới).
+            // Ô đổi mã hay khung: mã đã hỏng được hỏi lại.
             const moved = symbol !== owner || nextTimeframe !== timeframe;
             owner = symbol;
             const wanted = entries.filter((entry) => entry.symbol !== symbol);
@@ -338,7 +280,8 @@ export function createCompareLayer(
             return [...items.values()].map((it) => {
                 const closes = it.closes ? cut(it.closes) : [];
                 const close = closes[index] ?? null;
-                // Gốc như `rebasedPoints`: giá đầu tiên từ mép trái khung nhìn, không có thì giá cuối.
+                // Gốc như `rebasedPoints`: giá đầu tiên từ mép trái khung nhìn, không có thì giá
+                // cuối.
                 let base: number | null = null;
                 for (let i = from; base === null && i < closes.length; i++) base = closes[i]!;
                 base ??= closes.findLast((each) => each !== null) ?? null;

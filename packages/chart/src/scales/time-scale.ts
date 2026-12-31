@@ -1,54 +1,39 @@
 import type { LogicalRange } from '../types.js';
 
 export interface TimeScaleOptions {
-    /** Narrowest bar spacing in CSS pixels. Reached by zooming out. */
+    /** Px. */
     readonly minBarSpacing?: number;
-    /** Widest bar spacing in CSS pixels. Reached by zooming in. */
+    /** Px. */
     readonly maxBarSpacing?: number;
     /**
-     * How many bars the series holds, read on demand. Given, a pan or zoom
-     * stops while `MIN_VISIBLE_BARS` are still on screen at either end of the
-     * data; left out, the view is unbounded.
+     * Đọc lúc cần. Có thì cuộn và phóng dừng khi còn `MIN_VISIBLE_BARS` nến trên màn hình; vắng thì
+     * không giới hạn.
      */
     readonly barCount?: () => number;
 }
 
-/**
- * Bars that stay on screen however far a reader pans past either end of the
- * data, as TradingView keeps them: a blank chart with a −1…1 axis is not a
- * place anyone means to go, and there is no landmark in it to find the way
- * back from (K-35).
- */
+/** Số nến luôn còn trên màn hình khi cuộn quá một trong hai đầu. */
 export const MIN_VISIBLE_BARS = 5;
 
-/**
- * Pixels per bar a chart goes back to when its time axis is reset — the
- * spacing TradingView opens a chart at.
- */
+/** Px mỗi nến. */
 export const DEFAULT_BAR_SPACING = 6;
 
 const DEFAULT_MIN_BAR_SPACING = 0.5;
 const DEFAULT_MAX_BAR_SPACING = 120;
 
 /**
- * Horizontal transform between bar index and pixel.
- *
- * Positions are in logical index space, never wall-clock time, so a weekend,
- * holiday or trading halt is simply an index that does not exist and takes no
- * horizontal space. Fractional indices are meaningful, for smooth panning and
- * zooming between bars.
+ * Trục tính theo chỉ số nến, không theo thời gian, nên ngày nghỉ không chiếm chỗ. Chỉ số lẻ là vị
+ * trí giữa hai nến.
  */
 export type ScaleChangeListener = (cause: TimeScaleChange) => void;
 
 /**
- * Why the transform changed: the view moved (a pan, a zoom, a reset, a
- * programmatic scroll), the plot changed width, or the bars were renumbered
- * under an unchanged view (older history prepended). A glide stops for the
- * first and carries on through the others.
+ * `view`: khung nhìn dời; `width`: vùng vẽ đổi bề rộng; `renumber`: nến đánh số lại dưới khung nhìn
+ * cũ. Đà trượt chỉ dừng với `view`.
  */
 export type TimeScaleChange = 'view' | 'width' | 'renumber';
 
-/** The most of the viewport a right margin may take, so it cannot push every bar off screen. */
+/** Phần khung nhìn tối đa cho lề phải, để không đẩy hết nến ra ngoài. */
 const MAX_MARGIN_SHARE = 0.4;
 
 export class TimeScale {
@@ -60,7 +45,6 @@ export class TimeScale {
     readonly #barCount: (() => number) | null;
     readonly #listeners = new Set<ScaleChangeListener>();
 
-    /** Notifies when the transform changes. The chart subscribes to this to repaint automatically. */
     onChange(listener: ScaleChangeListener): () => void {
         this.#listeners.add(listener);
         return () => this.#listeners.delete(listener);
@@ -76,7 +60,7 @@ export class TimeScale {
         this.#barCount = options.barCount ?? null;
     }
 
-    /** Width of the plot area in CSS pixels, excluding the price axis gutter. */
+    /** Px, không tính lề giá. */
     setWidth(px: number): void {
         if (!Number.isFinite(px) || px < 0) {
             throw new RangeError(
@@ -92,12 +76,7 @@ export class TimeScale {
         return this.#width;
     }
 
-    /**
-     * Show a range of bars. When the spacing limits cannot fit it exactly, the
-     * `anchor` edge is the one kept: the left by default, the right for a
-     * frame that ends at the newest bar (a range preset), whose point is the
-     * present.
-     */
+    /** Khi giới hạn khoảng cách nến không cho vừa đúng miền, mép `anchor` được giữ. */
     setVisibleLogicalRange(range: LogicalRange, anchor: 'left' | 'right' = 'left'): void {
         const span = range.to - range.from;
         if (!Number.isFinite(span) || span <= 0) {
@@ -111,7 +90,7 @@ export class TimeScale {
         return { from: this.#from, to: this.#to };
     }
 
-    /** Pixels per bar. Zero when there is no width to divide — a collapsed container. */
+    /** Px mỗi nến; 0 khi chưa có bề rộng. */
     barSpacing(): number {
         const span = this.#to - this.#from;
         return this.#width > 0 && span > 0 ? this.#width / span : 0;
@@ -126,7 +105,7 @@ export class TimeScale {
         return spacing > 0 ? this.#from + x / spacing : this.#from;
     }
 
-    /** Scale the visible span by `factor` about `anchorX`. The index under the anchor pixel does not move. */
+    /** Nến dưới `anchorX` đứng yên. */
     zoom(anchorX: number, factor: number): void {
         if (!Number.isFinite(factor) || factor <= 0) {
             throw new RangeError(`TimeScale zoom factor must be positive, received ${factor}`);
@@ -135,11 +114,7 @@ export class TimeScale {
         this.#reframe((this.#to - this.#from) * factor, anchorIndex, anchorX);
     }
 
-    /**
-     * Shift the viewport by `deltaPx`. Positive moves toward newer bars;
-     * content slides left. Stops at the data's ends (see `MIN_VISIBLE_BARS`),
-     * and a pan that cannot move is no change at all.
-     */
+    /** Px, dương là về nến mới hơn. Dừng ở hai đầu dữ liệu; không dời được thì không báo. */
     pan(deltaPx: number): void {
         const spacing = this.barSpacing();
         if (spacing <= 0) return;
@@ -150,13 +125,7 @@ export class TimeScale {
         this.#emitChange();
     }
 
-    /**
-     * How far the window may actually move by `delta` bars without leaving
-     * fewer than `MIN_VISIBLE_BARS` on screen at either end of the data.
-     *
-     * A window already past a limit (a programmatic frame) may move back
-     * toward the data but no further out.
-     */
+    /** Quãng thật sự dời được. Khung đã ở ngoài giới hạn thì chỉ dời được về phía dữ liệu. */
     #clampShift(delta: number): number {
         const limits = this.#limits(this.#to - this.#from);
         if (limits === null) return delta;
@@ -166,26 +135,23 @@ export class TimeScale {
         return 0;
     }
 
-    /** Where the left edge may sit for a window of `span` bars, or null when unbounded. */
+    /** Miền cho phép của mép trái khi khung rộng `span` nến; null khi không giới hạn. */
     #limits(span: number): { minFrom: number; maxFrom: number } | null {
         const count = this.#barCount?.() ?? 0;
         if (count <= 0) return null;
         const keep = Math.min(MIN_VISIBLE_BARS, count, span);
-        // The newest `keep` bars still in view at the right; the oldest at the left.
+        // `keep` nến mới nhất còn ở mép phải, `keep` nến cũ nhất còn ở mép trái.
         return { minFrom: keep - 1 - span, maxFrom: count - keep };
     }
 
-    /** Pull a freshly computed window back inside the limits, keeping its span. */
+    /** Đưa khung về trong giới hạn, giữ bề rộng. */
     #clampFrom(from: number, span: number): number {
         const limits = this.#limits(span);
         if (limits === null) return from;
         return Math.min(limits.maxFrom, Math.max(limits.minFrom, from));
     }
 
-    /**
-     * Shift the visible window by bar indices. `"renumber"` when it is
-     * following older history being prepended, so the same bars stay on screen.
-     */
+    /** `renumber` khi dời theo lịch sử vừa nối thêm, để vẫn thấy các nến cũ. */
     shiftBy(deltaIndex: number, cause: TimeScaleChange = 'view'): void {
         if (deltaIndex === 0) return;
         this.#from += deltaIndex;
@@ -193,7 +159,7 @@ export class TimeScale {
         this.#emitChange(cause);
     }
 
-    /** Whether the newest bar is on screen at the right edge, within half a bar of where `scrollToLatest` puts it. */
+    /** Lệch không quá `slack` nến so với chỗ `scrollToLatest` đặt. */
     isAtLatest(barCount: number, slack = 0.5): boolean {
         if (barCount <= 0) return true;
         const span = this.#to - this.#from;
@@ -201,13 +167,12 @@ export class TimeScale {
         return Math.abs(this.#to - target) <= slack;
     }
 
-    /** Frame the whole series. */
     fitContent(barCount: number): void {
         if (barCount <= 0) return;
         this.setVisibleLogicalRange({ from: 0, to: Math.max(1, barCount - 1) });
     }
 
-    /** Put the newest bar at the right edge (or `rightMargin` bars short of it), keeping the current span. */
+    /** Cách mép phải `rightMargin` nến; giữ mức phóng. */
     scrollToLatest(barCount: number): void {
         if (barCount <= 0) return;
         const span = this.#to - this.#from;
@@ -216,7 +181,7 @@ export class TimeScale {
         this.#emitChange();
     }
 
-    /** Bars of empty space kept between the newest bar and the axis. Capped at a share of the viewport when applied. */
+    /** Số nến trống sau nến mới nhất; bị chặn theo phần của khung nhìn khi áp. */
     setRightMargin(bars: number): void {
         if (!Number.isFinite(bars) || bars < 0) {
             throw new RangeError(
@@ -237,7 +202,7 @@ export class TimeScale {
         return Math.min(this.#rightMargin, span * MAX_MARGIN_SHARE);
     }
 
-    /** Centre the viewport on one bar, keeping the current span. */
+    /** Giữ mức phóng. */
     centerOn(index: number): void {
         const span = this.#to - this.#from;
         this.#from = index - span / 2;
@@ -245,7 +210,7 @@ export class TimeScale {
         this.#emitChange();
     }
 
-    /** Put bar `index` at the left edge, keeping the current span. */
+    /** Nến `index` ở mép trái, giữ mức phóng. */
     scrollToIndex(index: number): void {
         const span = this.#to - this.#from;
         if (this.#from === index) return;
@@ -254,7 +219,7 @@ export class TimeScale {
         this.#emitChange();
     }
 
-    /** Change the bar spacing, holding the right edge still. */
+    /** Mép phải đứng yên. */
     stretchBy(factor: number): void {
         if (!Number.isFinite(factor) || factor <= 0) {
             throw new RangeError(`TimeScale stretch factor must be positive, received ${factor}`);
@@ -262,15 +227,13 @@ export class TimeScale {
         this.#reframe((this.#to - this.#from) * factor, this.#to, this.#width);
     }
 
-    /** Re-derive the range from a span and a fixed (index, pixel) pair, applying the spacing limits. */
     #rightMargin = 0;
 
     #reframe(span: number, anchorIndex: number, anchorX: number): void {
         const limited = this.#limitSpan(span);
         const spacing = this.#width > 0 ? this.#width / limited : 0;
         const anchorOffset = spacing > 0 ? anchorX / spacing : 0;
-        // A zoom out at the edge of the data would otherwise swing the window
-        // past it, with nothing to see but the axis.
+        // Thu nhỏ ở đầu dữ liệu có thể đẩy khung ra ngoài.
         const nextFrom = this.#clampFrom(anchorIndex - anchorOffset, limited);
         const nextTo = nextFrom + limited;
         if (nextFrom === this.#from && nextTo === this.#to) return;
@@ -280,7 +243,7 @@ export class TimeScale {
     }
 
     #limitSpan(span: number): number {
-        // With no width, spacing is undefined and the limits cannot be meaningfully applied.
+        // Chưa có bề rộng thì chưa có khoảng cách nến để giới hạn.
         if (this.#width <= 0) return span;
         const spacing = this.#width / span;
         if (spacing > this.#maxBarSpacing) return this.#width / this.#maxBarSpacing;

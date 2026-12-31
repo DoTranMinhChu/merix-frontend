@@ -1,8 +1,8 @@
-// Kiểm, liên kết và chạy công thức của người dùng. Thuần: không DOM, không mạng, không đọc gì của
-// trang; `formula.worker.ts` gọi nó trong worker, test gọi thẳng.
+// Thuần: không DOM, không mạng, không đọc gì của trang; `formula.worker.ts` gọi nó trong worker,
+// test gọi thẳng.
 //
-// Mã nguồn, tham số và nến đều coi là do người lạ gửi: không hàm nào ở đây ném lỗi ra ngoài, và
-// chữ ra khỏi file này đều đã lọc.
+// Mã nguồn, tham số và nến đều coi là do người lạ gửi: không hàm nào ở đây ném lỗi ra ngoài, và chữ
+// ra khỏi file này đều đã lọc.
 import { report, simulate } from '@merix/analysis';
 import {
     compile,
@@ -76,17 +76,15 @@ export type EngineReply = Checked | Described | Ran | DebugStep | Failure | read
 export const USER_LIMITS: Partial<BudgetLimits> = { outputPoints: MAX_POINTS, milliseconds: 2_000 };
 
 /**
- * Số ô mọi dãy của một lần chạy được chiếm (256 MB). Ngân sách mặc định chỉ đếm số dãy, nên 512 dãy
- * trên lịch sử phút dài là hơn 1 GB: đủ để trình duyệt giết cả thẻ, không chỉ worker.
+ * Số ô mọi dãy của một lần chạy được chiếm (256 MB). Ngân sách mặc định chỉ đếm số dãy: 512 dãy
+ * trên lịch sử dài là đủ để trình duyệt giết cả thẻ.
  */
 const MAX_CELLS = 32_000_000;
 /** Số gói đã liên kết mà engine nhớ. */
 const KEPT = 24;
 /**
- * Trần bộ nhớ cho chương trình đã biên dịch, theo đơn vị của `weigh`. Đo trong Node: 12 tới 27 byte
- * mỗi đơn vị, riêng thư viện toàn biến có tên là khoảng 50. Vậy một gói tối đa khoảng 20 MB, mọi gói
- * đang nhớ khoảng 80 MB. Một chương trình lớn nhất mà bộ biên dịch cho qua là khoảng 270.000 đơn vị;
- * cả 29 chỉ báo dựng sẵn cộng lại chỉ hơn 7.000.
+ * Trần bộ nhớ cho chương trình đã biên dịch, theo đơn vị của `weigh` (khoảng 12 tới 50 byte mỗi đơn
+ * vị): một gói tối đa khoảng 20 MB.
  */
 const MAX_BUNDLE_WEIGHT = 400_000;
 const MAX_KEPT_WEIGHT = 1_600_000;
@@ -116,7 +114,9 @@ interface Linked {
     readonly weight: number;
 }
 
-/** Đủ gần bộ nhớ một chương trình chiếm; lệnh trong nhánh cũng tính, vì hàm được chép vào chỗ gọi. */
+/**
+ * Đủ gần bộ nhớ một chương trình chiếm; lệnh trong nhánh cũng tính, vì hàm được chép vào chỗ gọi.
+ */
 function weigh({ instructions, inputs, debugNames }: LoweredProgram): number {
     const list = (items: LoweredProgram['instructions']): number =>
         items.reduce(
@@ -227,8 +227,8 @@ function describeCompiled(result: CompileResult): Outline {
 export const check = (source: string): Outline => describeCompiled(compileSource(source));
 
 /**
- * Biên dịch gốc và mọi import được khai báo, kể cả import không ai gọi; mỗi phiên bản một lần.
- * Cả gói nặng quá trần thì dừng ngay ở import vượt trần: từng thư viện hợp lệ, cộng lại thì không.
+ * Biên dịch gốc và mọi import được khai báo, kể cả import không ai gọi; mỗi phiên bản một lần. Dừng
+ * ngay ở import làm cả gói vượt trần.
  */
 function link(bundle: ProgramBundle): Linked | Failure {
     const result = compileSource(bundle.source);
@@ -315,8 +315,8 @@ function requestOf(
 ): RunRequest {
     const length = bars.time.length;
     const minutes = timeframe === undefined ? 0 : timeframeMinutes(timeframe);
-    // Cột ngắn hơn `time` thì phần thiếu là khoảng trống, dài hơn thì bỏ.
-    // Vòng lặp thường: `Array.from({ length })` chậm hơn nhiều lần, thấy rõ khi lọc cả thị trường.
+    // Cột ngắn hơn `time` thì phần thiếu là khoảng trống, dài hơn thì bỏ. Vòng lặp thường:
+    // `Array.from({ length })` chậm hơn nhiều lần.
     const dense = (read: (index: number) => number) => {
         const values: number[] = [];
         for (let i = 0; i < length; i += 1) values.push(read(i));
@@ -326,7 +326,8 @@ function requestOf(
         const from = bars[name];
         return dense((i) => from[i] ?? Number.NaN);
     };
-    // Không prototype: input được phép tên là `toString`. Chỉ nhận ba kiểu mà một tham số có thể là.
+    // Không prototype: input được phép tên là `toString`. Chỉ nhận ba kiểu mà một tham số có thể
+    // là.
     const given = Object.create(null) as Record<string, ParameterValue>;
     for (const { name } of program.inputs) {
         const value: unknown = Object.hasOwn(params, name) ? params[name] : undefined;
@@ -358,7 +359,7 @@ function requestOf(
 }
 
 /**
- * Chạy một chương trình trên nến. Trình duyệt và runner ở máy chủ cùng gọi hàm này để ra cùng số.
+ * Trình duyệt và runner ở máy chủ cùng gọi hàm này để ra cùng số.
  *
  * Không trả thời gian hay số lệnh: ở máy chủ, chúng tính cả việc của chỉ báo ẩn.
  */
@@ -421,7 +422,10 @@ export interface Engine {
     debugStep(to: 'next' | 'end', barIndex: number): DebugStep | Failure;
     /** Bỏ phiên gỡ lỗi cùng mọi dãy của nó. */
     debugStop(): DebugStep;
-    /** Khoá các gói còn nhớ, cũ nhất trước, rồi khoá nến kiểm thử: thứ ngoài danh sách phải gửi lại đủ. */
+    /**
+     * Khoá các gói còn nhớ, cũ nhất trước, rồi khoá nến kiểm thử: thứ ngoài danh sách phải gửi lại
+     * đủ.
+     */
     held(): string[];
 }
 
@@ -492,8 +496,8 @@ export function createEngine(): Engine {
                 const linked = open(bundle);
                 if (!linked.ok) return linked;
                 // Phiên gỡ lỗi bị ngân sách chặn thì chỉ báo là đã xong, nên chạy thử cả công thức
-                // trước. Đã qua lần này thì đồng hồ của phiên thừa: nó tính cả lúc người đọc dừng
-                // lại xem, còn mỗi bước vẫn nằm dưới đồng hồ của `host.ts`.
+                // trước. Đã qua lần này thì bỏ đồng hồ của phiên: nó tính cả lúc người đọc dừng lại
+                // xem, còn mỗi bước vẫn nằm dưới đồng hồ của `host.ts`.
                 const whole = runLinked(linked, params, bars, timeframe);
                 if (!whole.ok) return whole;
                 const { program } = linked;
@@ -530,7 +534,7 @@ export function createEngine(): Engine {
     };
 }
 
-/** Một yêu cầu, một câu trả lời; không bao giờ ném lỗi. */
+/** Một yêu cầu, một câu trả lời; không ném lỗi. */
 export const answer = (engine: Engine, request: EngineRequest): EngineReply =>
     guarded(() => {
         switch (request.kind) {

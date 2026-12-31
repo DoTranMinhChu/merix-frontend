@@ -1,10 +1,7 @@
-/*
- * Khung terminal, từ mục "frame" của broker_intelligence `styles.css` (`750b1eb`). Mỗi vùng là
- * một mặt riêng; màu nền trang lộ ra qua khe vài điểm ảnh giữa chúng thay cho đường kẻ.
- */
+/* Mỗi vùng là một mặt riêng; nền trang lộ ra qua khe giữa chúng thay cho đường kẻ. */
 
-/* Bóng đổ, lớp phủ sau hộp thoại, nền biểu đồ, khe giữa các vùng và màu
-   cú pháp của ô soạn công thức. */
+/* Bóng đổ, lớp phủ sau hộp thoại, nền biểu đồ, khe giữa các vùng và màu cú pháp của ô soạn công
+   thức. */
 :root {
     --shade: 0 0 0;
     --shade-strength: 1;
@@ -27,8 +24,8 @@ html[data-theme='light'] {
     --tok-version: #0f6b64;
 }
 
-/* Thanh trên MERIX cao 48px trên máy tính nhưng xuống dòng trên điện thoại: thân trang là một cột
-   cao đúng màn hình, terminal lấy phần còn lại, không cuộn trang. */
+/* Thanh trên xuống dòng trên điện thoại nên không trừ chiều cao cố định: thân trang là một cột cao
+   đúng màn hình, terminal lấy phần còn lại. */
 body:has(> .chart-main) {
     display: flex;
     flex-direction: column;
@@ -62,7 +59,7 @@ body:has(> .chart-main) {
 }
 
 .terminal {
-    /* Cỡ giao diện (`--ui-scale`) do terminal đặt trên chính phần tử này. */
+    /* `--ui-scale` do terminal đặt trên chính phần tử này. */
     --ui-scale: 1;
     position: relative;
     display: flex;
@@ -74,7 +71,6 @@ body:has(> .chart-main) {
     font-size: calc(var(--fs-2) * var(--ui-scale));
 }
 
-/* Dưới thanh trên: lưới biểu đồ, rồi thanh bên và cột icon ở mép phải. */
 .terminal-body {
     position: relative;
     display: flex;
@@ -83,7 +79,7 @@ body:has(> .chart-main) {
     min-height: 0;
 }
 
-/* Cột giữa: lưới biểu đồ, rồi bảng dưới (kiểu của bảng ở `panel.css`, nạp chậm). */
+/* Kiểu của bảng dưới ở `panel.css`, nạp chậm. */
 .terminal-main {
     position: relative;
     display: flex;
@@ -98,8 +94,7 @@ body:has(> .chart-main) {
     flex: 1 1 0;
 }
 
-/* Thông báo ngắn (hình vẽ chưa lưu được…): nổi giữa đáy terminal, không chặn chuột, trên cả ngăn
-   kéo điện thoại (`z-index: 30`) nhưng dưới menu và ô tìm mã (60). */
+/* Không chặn chuột; trên ngăn kéo điện thoại (`z-index: 30`) nhưng dưới menu và ô tìm mã (60). */
 .terminal-notices {
     position: absolute;
     bottom: 48px;
@@ -108,7 +103,8 @@ body:has(> .chart-main) {
     display: flex;
     flex-direction: column;
     gap: 4px;
-    /* Không có dòng này thì `left: 50%` chỉ cho nửa bề rộng: câu dài thành một cột hẹp trên điện thoại. */
+    /* Không có dòng này thì `left: 50%` chỉ cho nửa bề rộng: câu dài thành một cột hẹp trên điện
+       thoại. */
     width: max-content;
     max-width: min(560px, calc(100% - 24px));
     transform: translateX(-50%);

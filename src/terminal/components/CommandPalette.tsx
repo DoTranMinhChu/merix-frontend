@@ -1,8 +1,5 @@
 /**
- * Ctrl/Cmd+K: mã và mọi lệnh trong một ô, chạy bằng bàn phím. Dựa trên broker_intelligence
- * `frontend/src/components/CommandPalette.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid, mã tìm ở
- * máy chủ (`searchSymbols`), Esc ở pha capture thay cho `escape.ts`, điện thoại là CSS (cùng hộp,
- * cao hết màn hình). Cả file này và `commands.ts` luôn nạp chậm (`LazyPanel`), nên phần dựng lệnh
+ * Mã tìm ở máy chủ (`searchSymbols`). File này và `commands.ts` luôn nạp chậm, nên phần dựng lệnh
  * từ terminal (`CommandPaletteHost`) cũng ở đây.
  */
 import {
@@ -50,7 +47,7 @@ export function CommandPalette(props: {
     locale: Locale;
     commands: readonly Command[];
     storage: Storage | null;
-    /** Chữ đã gõ trước khi ô nhập có mặt (chunk còn tải). */
+    /** Chữ đã gõ khi chunk còn tải. */
     initialQuery?: string;
     /** Enter cũng đã gõ lúc ấy: chạy lại khi lời hứa xong (danh sách lệnh đã đủ). */
     enterAfter?: Promise<unknown>;
@@ -59,7 +56,7 @@ export function CommandPalette(props: {
 }): JSX.Element {
     const tt = terminalT(props.locale);
     const recents = loadCommandRecents(props.storage);
-    // Đọc trước khi ô tìm lấy tiêu điểm: chỗ đã bấm Ctrl+K.
+    // Đọc trước khi ô tìm lấy tiêu điểm.
     const opener = document.activeElement as HTMLElement | null;
     const close = () => {
         props.onClose();
@@ -99,9 +96,9 @@ export function CommandPalette(props: {
             query(),
             recents,
         );
-        // Kết quả chưa về: như ô tìm mã của thanh trên, mã vừa gõ đứng đầu để Enter mở đúng mã đó.
-        // Từ 4 ký tự, lệnh mà tên (ở ngôn ngữ nào) bắt đầu bằng chữ đã gõ ("replay") đứng trên mã;
-        // lệnh chỉ khớp chỗ khác đứng dưới. Tới 3 ký tự thì mã luôn đứng đầu: đó là mã cổ phiếu.
+        // Kết quả chưa về: mã vừa gõ đứng đầu để Enter mở đúng mã đó. Từ 4 ký tự, lệnh có tên bắt
+        // đầu bằng chữ đã gõ ("replay") đứng trên mã; tới 3 ký tự thì mã luôn đứng đầu, vì đó là độ
+        // dài của mã cổ phiếu.
         const typed = query().trim().toUpperCase();
         if (!pending() || !SYMBOL_PATTERN.test(typed)) return ranked;
         const named = (command: Command) => typed.length > 3 && startsName(command, query());
@@ -170,7 +167,7 @@ export function CommandPalette(props: {
                     onClose={close}
                     onChoose={(command) => {
                         rememberCommand(command.id, props.storage);
-                        // Đóng trước: lệnh có thể mở hộp của nó (tới ngày, phím tắt).
+                        // Đóng trước: lệnh có thể mở hộp của nó.
                         close();
                         command.run();
                     }}
@@ -187,7 +184,6 @@ export function CommandPalette(props: {
     );
 }
 
-/** Thứ terminal đưa cho bảng lệnh. */
 export interface PaletteDeps {
     locale: Locale;
     ws: TerminalWorkspace;
@@ -202,18 +198,13 @@ export interface PaletteDeps {
     addIndicator(defId: DefId): AddOutcome;
     screenshot(): void;
     share(opener: HTMLElement): void;
-    /** Mở ô tìm mã ở chế độ so sánh cho ô đang chọn. */
     compare?(): void;
-    /** Mở hộp "Cài đặt biểu đồ". */
     chartSettings?(): void;
-    /** Mở trình soạn công thức. */
     formulaEditor?(): void;
     openTool: OpenTool;
-    /** Sang trang Lọc mã. */
     openScan(): void;
 }
 
-/** Dựng danh sách lệnh một lần mỗi lần mở. */
 export function CommandPaletteHost(props: {
     deps: PaletteDeps;
     /** Đọc một lần lúc dựng: phím gõ trong lúc chunk này còn tải. */
@@ -223,8 +214,8 @@ export function CommandPaletteHost(props: {
     const held = props.held();
     const { locale, ws, actions, drawing, notices, storage, mode, onTab } = props.deps;
     const tt = terminalT(locale);
-    // Lệnh tìm được bằng tên ở mọi ngôn ngữ, mà trang tiếng Việt không nạp catalog `en`: nạp ở đây
-    // (chunk này đã nạp chậm), tới thì dựng lại; trong lúc chờ, hay tải hỏng, chỉ tìm theo tên Việt.
+    // Lệnh tìm được bằng tên ở mọi ngôn ngữ, mà trang tiếng Việt không nạp catalog `en`: nạp ở đây,
+    // tới thì dựng lại; tải hỏng thì chỉ tìm theo tên Việt.
     const [catalogs, setCatalogs] = createSignal(0);
     const catalogSettled = Promise.all([
         loadTerminalCatalog('en'),

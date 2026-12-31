@@ -23,7 +23,6 @@ describe('resizing a pane', () => {
         );
     }
 
-    /** The y of the line between the main pane and the one below it. */
     function dividerY(): number {
         const main = chart.paneRect('main');
         return main.y + main.height;
@@ -169,7 +168,7 @@ describe("a short chart's price-pane floor and the reader's own split (WP-17)", 
         const container = document.createElement('div');
         document.body.append(container);
         const raf = createFakeRaf();
-        // A phone on its side: the price pane is floored at 60% of the plot.
+        // Biểu đồ thấp: khung giá bị ép ở 60% vùng vẽ.
         const chart = createChart(container, {
             requestFrame: raf.request,
             cancelFrame: raf.cancel,
@@ -192,12 +191,12 @@ describe("a short chart's price-pane floor and the reader's own split (WP-17)", 
                 new window.PointerEvent(type, { clientX: 300, clientY: y, bubbles: true }),
             );
         };
-        // The volume pane dragged 60px taller: the price pane gives the 60px.
+        // Kéo khung khối lượng cao thêm 60px, lấy từ khung giá.
         const divider = main;
         pointer('pointerdown', divider);
         pointer('pointermove', divider - 10);
         raf.tick();
-        // The first step moves 10px, not a jump to where the ratios alone put it.
+        // Bước đầu dời 10px, không nhảy về chỗ mà tỉ lệ gốc cho.
         expect(chart.paneRect('main').height).toBeCloseTo(main - 10, 0);
         pointer('pointermove', divider - 60);
         pointer('pointerup', divider - 60);
@@ -231,8 +230,8 @@ describe("a short chart's price-pane floor and the reader's own split (WP-17)", 
         pointer('pointermove', b.y + 1);
         pointer('pointerup', b.y + 1);
         raf.tick();
-        // No floor applies here, so no ratio is rewritten: the price pane moves by
-        // about the 1px dragged (it yields to the others), not by a jump.
+        // Không bị ép chiều cao thì không tỉ lệ nào bị ghi lại: khung giá chỉ dời khoảng 1px đã
+        // kéo.
         expect(Math.abs(chart.paneRect('main').height - before)).toBeLessThanOrEqual(1.5);
         chart.destroy();
     });

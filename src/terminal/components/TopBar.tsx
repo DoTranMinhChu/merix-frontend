@@ -1,12 +1,7 @@
 /**
- * Thanh trên của terminal. Dựa trên broker_intelligence `components/TopBar.tsx` (`750b1eb`); đã
- * sửa: viết lại bằng Solid, chỉ phần 1b. Từ trái sang phải: nút mã (mở ô tìm mã), khung D/T/Th,
- * kiểu nến, nút mở trình duyệt chỉ báo, so sánh, mẫu, phát lại, hoàn tác và làm lại hình vẽ, lưới,
- * liên kết biểu đồ, cỡ giao diện, toàn màn hình, nút "Thêm". Không cuộn ngang: nút không vừa thì
- * gập vào "Thêm" theo `PRIORITY` (`top-bar-fit.ts`); mã, khung và "Thêm" luôn hiện.
- *
- * Điện thoại (`phone`): chỉ còn nút mã, nhóm khung và nút chuyển biểu đồ (lưới hơn một ô); các nút
- * còn lại sang ngăn "Thêm", dùng lại các nút xuất ở đây.
+ * Không cuộn ngang: nút không vừa thì gập vào "Thêm" theo `PRIORITY` (`top-bar-fit.ts`); mã, khung
+ * và "Thêm" luôn hiện. Điện thoại (`phone`) chỉ còn nút mã, nhóm khung và nút chuyển biểu đồ; các
+ * nút còn lại sang ngăn "Thêm", dùng lại các nút xuất ở đây.
  */
 import {
     createEffect,
@@ -46,7 +41,7 @@ import { SlotSwitcher } from './SlotSwitcher';
 import { SymbolSearch } from './SymbolSearch';
 import { planBar } from './top-bar-fit';
 
-/** Nút nhường chỗ khi thanh hẹp, ưu tiên giảm dần: cuối danh sách gập trước. */
+/** Ưu tiên giảm dần: cuối danh sách gập trước. */
 const PRIORITY = [
     'indicators',
     'chartType',
@@ -61,7 +56,6 @@ const PRIORITY = [
 ] as const;
 type ToolId = (typeof PRIORITY)[number];
 
-/** Icon và tên của mỗi việc, chung cho thanh trên, menu "Thêm" và ngăn "Thêm" của điện thoại. */
 const ACTIONS = {
     compare: ['compare', 'compare.add'],
     replay: ['replay', 'replay.button'],
@@ -86,7 +80,7 @@ export function barAction(
     return { icon, label: tt(key) };
 }
 
-/** Các việc luôn nằm trong "Thêm", một thứ tự cho menu máy tính và ngăn điện thoại. */
+/** Một thứ tự cho menu máy tính và ngăn điện thoại. */
 export const MORE_ACTIONS = [
     'commandPalette',
     'screenshot',
@@ -102,12 +96,11 @@ export const MORE_ACTIONS = [
     'shortcuts',
 ] as const satisfies readonly (keyof typeof ACTIONS)[];
 export type MoreAction = (typeof MORE_ACTIONS)[number];
-/** Màn rộng đã có nút cho hai việc này: "Lọc mã" ở thanh đầu trang, "Cảnh báo" ở cột phải. */
+/** Màn rộng đã có nút cho hai việc này ở chỗ khác. */
 const elsewhere = (id: MoreAction) => id === 'scan' || id === 'alerts';
 
-/** Các mục luôn nằm trong "Thêm" (trừ chia sẻ liên kết, đi qua `onShare`). */
+/** Trừ chia sẻ liên kết, đi qua `onShare`. */
 export interface BarTools {
-    /** Phím đang gán cho bảng lệnh, ghi cạnh mục. */
     paletteKey: string;
     commandPalette(): void;
     screenshot(): void;
@@ -128,52 +121,50 @@ export interface TopBarProps {
     locale: Locale;
     /** Phần tử `.terminal`: thứ được đưa lên toàn màn hình. */
     root: HTMLElement;
-    /** Bố cục điện thoại: thanh rút gọn. */
     phone?: boolean;
-    /** Store vẽ: hoàn tác, làm lại của ô đang chọn (điện thoại có trong bảng công cụ vẽ). */
+    /** Hoàn tác, làm lại của ô đang chọn (điện thoại có trong bảng công cụ vẽ). */
     drawing?: DrawingStore;
-    /** Mở trình duyệt chỉ báo cho ô đang chọn; không có thì không có nút "Chỉ báo". */
+    /** Không có thì không có nút "Chỉ báo". */
     onIndicators?(opener: HTMLButtonElement): void;
-    /** Mẫu biểu đồ; không có thì không có nút. */
+    /** Không có thì không có nút. */
     templates?: { storage: Storage | null; notices: Pick<NoticeStore, 'push'> };
-    /** Sao chép liên kết tới biểu đồ đang xem; không có thì không có nút. */
+    /** Không có thì không có nút. */
     onShare?(opener: HTMLButtonElement): void;
-    /** Phát lại ô đang chọn; không có thì không có nút. */
     onReplay?(): void;
     /** Ô đang chọn có nến để phát lại; không thì nút tắt. */
     replayReady?: boolean;
-    /** Các mục cố định của "Thêm"; không có thì "Thêm" chỉ chứa nút gập và liên kết. */
+    /** Không có thì "Thêm" chỉ chứa nút gập và liên kết. */
     tools?: BarTools;
-    /** Nhận cách mở ô tìm mã và ô nhập khung từ ngoài (phím tắt, gõ trên biểu đồ). */
+    /** Đưa ra ngoài cách mở ô tìm mã và ô nhập khung (phím tắt, gõ trên biểu đồ). */
     onPopoverApi?(api: PopoverApi): void;
 }
 
 export interface PopoverApi {
     openSearch(initial: string): void;
     openInterval(initial: string): void;
-    /** Ô tìm mã ở chế độ so sánh cho ô đang chọn; đóng thì tiêu điểm về `from` nếu có. */
+    /** Đóng thì tiêu điểm về `from` nếu có. */
     openCompare(from?: HTMLElement): void;
 }
 
-/** Các nút dùng cả trên thanh trên lẫn trong ngăn "Thêm" (`labelled`: kèm tên và giá trị). */
+/** `labelled`: kèm tên và giá trị, trong ngăn "Thêm". */
 interface ToolProps {
     ws: TerminalWorkspace;
     actions: WorkspaceActions;
     locale: Locale;
     labelled?: boolean;
-    /** Báo chunk nạp chậm của nút không tải được (`panel.loadFailed`). */
+    /** Báo chunk nạp chậm của nút không tải được. */
     notices?: Pick<NoticeStore, 'push'>;
 }
 
-// Nút "Mẫu biểu đồ" và kho mẫu: chunk riêng, tải ngay sau khung đầu (ngân sách tải của `/chart`).
+// Tải ngay sau khung đầu.
 const ChartTemplateMenu = lazy(() =>
     import('./ChartTemplateMenu').then((m) => ({ default: m.ChartTemplateMenu })),
 );
-// Các ô lưới của menu "Lưới biểu đồ": nạp sẵn khi nút dựng, nên lần mở đầu thường dựng đồng bộ.
+// Nạp sẵn khi nút dựng, nên lần mở đầu thường dựng đồng bộ.
 const LayoutPicker = lazy(() =>
     import('./LayoutPicker').then((m) => ({ default: m.LayoutPicker })),
 );
-// Ô tham số của kiểu biến đổi: tải lần đầu menu kiểu biểu đồ mở với một kiểu như thế.
+// Tải lần đầu menu mở với một kiểu có tham số.
 const ChartTypeFields = lazy(() =>
     import('./ChartTypeFields').then((m) => ({ default: m.ChartTypeFields })),
 );
@@ -188,18 +179,16 @@ const MARGIN = 8;
 const POPOVER_WIDTH = 420;
 const INTERVAL_WIDTH = 280;
 const percent = (scale: number) => `${Math.round(scale * 100)}%`;
-/** Dáng nút theo chỗ đứng: thanh trên, ngăn "Thêm" của điện thoại, hay menu "Thêm". */
+/** Dáng nút theo chỗ đứng: thanh trên, ngăn "Thêm", hay menu "Thêm". */
 function useToolClass(labelled?: boolean): string {
     const inMenu = useInMenu();
     return !labelled ? 'tb-button' : inMenu ? 'flyout-item' : 'phone-more-item';
 }
 
-/** Nút bấm một việc, dùng cả trên thanh, trong menu "Thêm" lẫn ngăn "Thêm". */
 export function ActionButton(props: {
     icon: IconName;
     label: string;
     labelled?: boolean;
-    /** Trên thanh cũng hiện chữ. */
     text?: boolean;
     value?: string;
     disabled?: boolean;
@@ -233,7 +222,6 @@ export function ActionButton(props: {
     );
 }
 
-/** Tên và giá trị hiện tại của một mục trong ngăn "Thêm". */
 function ItemText(props: { show?: boolean; label: string; value?: string }): JSX.Element {
     return (
         <Show when={props.show}>
@@ -245,7 +233,7 @@ function ItemText(props: { show?: boolean; label: string; value?: string }): JSX
     );
 }
 
-/** Icon của từng kiểu dữ liệu, như BI: Kagi là một đường, P&F và Line Break mượn hình Renko. */
+/** Kagi là một đường; P&F và Line Break mượn hình Renko. */
 const DATA_ICONS: Readonly<Record<ChartDataType, IconName>> = {
     regular: 'candlestick',
     heikinAshi: 'heikinAshi',
@@ -254,7 +242,7 @@ const DATA_ICONS: Readonly<Record<ChartDataType, IconName>> = {
     pointAndFigure: 'renko',
     lineBreak: 'renko',
 };
-/** Kiểu có hộp, mức đảo chiều hay số đường: chọn xong menu vẫn mở để đặt ngay (như BI). */
+/** Chọn xong menu vẫn mở để đặt tham số ngay. */
 const PARAMETERIZED: ReadonlySet<ChartDataType> = new Set([
     'renko',
     'kagi',
@@ -352,7 +340,7 @@ export function LayoutMenu(props: ToolProps): JSX.Element {
                     />
                     <OnArrive
                         run={(here) => {
-                            // Chỗ lúc mở đo theo menu rỗng: đo lại với cỡ thật, kẻo tràn mép.
+                            // Chỗ lúc mở đo theo menu rỗng: đo lại với cỡ thật, tránh tràn mép.
                             place();
                             focusFirstItem(here);
                         }}
@@ -403,7 +391,7 @@ export function UiScaleMenu(props: ToolProps): JSX.Element {
     );
 }
 
-/** Toàn màn hình: iPhone không có, và trình duyệt có thể tắt nó (`fullscreenEnabled`). */
+/** iPhone không có toàn màn hình, và trình duyệt có thể tắt nó (`fullscreenEnabled`). */
 export function FullscreenButton(props: {
     root: HTMLElement;
     locale: Locale;
@@ -421,7 +409,7 @@ export function FullscreenButton(props: {
             document.fullscreenElement === props.root
                 ? document.exitFullscreen?.()
                 : props.root.requestFullscreen();
-        // Trình duyệt từ chối (không do người dùng bấm, bị chặn): nút giữ nguyên trạng thái.
+        // Trình duyệt từ chối: nút giữ nguyên trạng thái.
         void done?.catch(() => {});
     };
     const title = () => (fullscreen() ? tt('toolbar.exitFullscreen') : tt('toolbar.fullscreen'));
@@ -431,7 +419,7 @@ export function FullscreenButton(props: {
         <Show when={canFullscreen}>
             <button
                 type="button"
-                // Trong menu là mục bật tắt như "Liên kết biểu đồ": tên giữ nguyên, ✓ khi bật.
+                // Trong menu là mục bật tắt: tên giữ nguyên, ✓ khi bật.
                 role={inMenu ? 'menuitemcheckbox' : undefined}
                 class={cls}
                 aria-label={tt('toolbar.fullscreen')}
@@ -483,7 +471,6 @@ function SyncMenu(props: ToolProps): JSX.Element {
     );
 }
 
-/** Nút "Mẫu biểu đồ" (nạp chậm) của thanh trên, menu "Thêm" và ngăn "Thêm". */
 export function TemplatesControl(
     props: ToolProps & { storage: Storage | null; notices: Pick<NoticeStore, 'push'> },
 ): JSX.Element {
@@ -517,13 +504,13 @@ export function TopBar(props: TopBarProps): JSX.Element {
     const slot = () => props.ws.slots[index()]!;
     const interval = () => formatTimeframe(slot().timeframe, tt, t).name;
 
-    // Tên và sàn của mã trên nút; không lấy được thì nút chỉ hiện mã. Kết quả mang theo mã của nó: lúc mã
-    // mới còn đang hỏi, tên của mã cũ không được hiện cạnh mã mới.
+    // Kết quả mang theo mã của nó: lúc mã mới còn đang hỏi, tên của mã cũ không được hiện cạnh mã
+    // mới.
     const [named] = createResource(() => slot().symbol, symbolName);
     const known = () => (named.latest?.symbol === slot().symbol ? named.latest : undefined);
 
-    // --- Gập nút vào "Thêm": đo từng nút rồi `planBar`. Nút đã gập vẫn dàn trang (ẩn, ngoài
-    // dòng) nên bề rộng luôn biết được và thanh rộng ra là nó về.
+    // Nút đã gập vẫn dàn trang (ẩn, ngoài dòng) nên bề rộng luôn biết được, và thanh rộng ra là nó
+    // về.
     let bar: HTMLDivElement | undefined;
     let moreButton: HTMLButtonElement | undefined;
     const items = new Map<ToolId, HTMLElement>();
@@ -551,8 +538,8 @@ export function TopBar(props: TopBarProps): JSX.Element {
         const style = getComputedStyle(bar);
         const gap = px(style.columnGap);
         const width = (el: Element) => el.getBoundingClientRect().width;
-        // Phần cố định: đệm, mọi con không gập được (khoảng đệm co giãn chỉ tính tối thiểu 8px)
-        // và 2px làm tròn.
+        // Phần cố định: đệm, mọi con không gập được (khoảng đệm co giãn chỉ tính tối thiểu 8px) và
+        // 2px làm tròn.
         let fixed = px(style.paddingLeft) + px(style.paddingRight) + 2;
         for (const el of bar.children) {
             if (el.classList.contains('tb-item')) continue;
@@ -562,8 +549,7 @@ export function TopBar(props: TopBarProps): JSX.Element {
                 fixed += width(el) + px(own.marginLeft) + px(own.marginRight) + gap;
             }
         }
-        // Đang gõ tên mẫu: mục mẫu nở ra, tính nó vào phần cố định để không gập chính ô đang gõ;
-        // các nút khác nhường chỗ, "Thêm" vẫn thấy.
+        // Đang gõ tên mẫu: tính mục đó vào phần cố định để không gập chính ô đang gõ.
         const naming = bar.querySelector('.top-bar-name') ? 'templates' : null;
         if (naming) fixed += width(items.get(naming)!) + gap;
         const ranked = order().filter((id) => id !== naming);
@@ -590,8 +576,8 @@ export function TopBar(props: TopBarProps): JSX.Element {
     );
 
     /**
-     * Một nút của `PRIORITY`: trên thanh, hay (có `close`) trong menu "Thêm". Việc mở hộp từ
-     * "Thêm" đóng menu trước, và hộp lấy nút "Thêm" làm chỗ mở.
+     * Trên thanh, hay (có `close`) trong menu "Thêm". Việc mở hộp từ "Thêm" đóng menu trước, và hộp
+     * lấy nút "Thêm" làm chỗ mở.
      */
     const tool = (id: ToolId, close?: () => void): JSX.Element => {
         const labelled = close !== undefined;
@@ -681,7 +667,7 @@ export function TopBar(props: TopBarProps): JSX.Element {
         </Show>
     );
 
-    /** Menu "Thêm": nút đã gập theo thứ tự ưu tiên, rồi các việc luôn ở đây. */
+    /** Nút đã gập theo thứ tự ưu tiên, rồi các việc luôn ở đây. */
     const moreChoices = (close: () => void) => {
         const entry = (
             id: keyof typeof ACTIONS,
@@ -720,8 +706,8 @@ export function TopBar(props: TopBarProps): JSX.Element {
         );
     };
 
-    // --- Ô tìm mã và ô nhập khung: đặt dưới nút mở, kẹp trong khung nhìn; bấm ra ngoài, đổi cỡ,
-    // cuộn thì đóng. Mỗi lúc chỉ một ô.
+    // Đặt dưới nút mở, kẹp trong khung nhìn; bấm ra ngoài, đổi cỡ, cuộn thì đóng. Mỗi lúc chỉ một
+    // ô.
     let symbolButton: HTMLButtonElement | undefined;
     let intervalButton: HTMLButtonElement | undefined;
     let compareButton: HTMLButtonElement | undefined;
@@ -776,8 +762,8 @@ export function TopBar(props: TopBarProps): JSX.Element {
         openInterval: (initial) => openPopover('interval', initial, true),
         openCompare: (from) => openPopover('compare', '', true, from),
     });
-    // Bàn phím ảo của điện thoại mở ra làm khung nhìn thấp đi (và có thể cuộn trang): lúc đang
-    // gõ trong ô tìm thì bỏ qua lần đổi cỡ chỉ đổi chiều cao và lần cuộn của cả trang.
+    // Bàn phím ảo làm khung nhìn thấp đi (và có thể cuộn trang): lúc đang gõ thì bỏ qua lần đổi cỡ
+    // chỉ đổi chiều cao và lần cuộn của cả trang.
     const typing = () => popover?.contains(document.activeElement) === true;
     createEffect(() => {
         if (open() === null) return;
@@ -938,7 +924,8 @@ export function TopBar(props: TopBarProps): JSX.Element {
                             style={popup.style}
                             onKeyDown={(event) => {
                                 if (event.key !== 'Escape') return;
-                                // `defaultPrevented`: ngăn "Thêm" và ngăn kéo bên dưới không đóng theo.
+                                // `defaultPrevented`: ngăn "Thêm" và ngăn kéo bên dưới không đóng
+                                // theo.
                                 event.preventDefault();
                                 event.stopPropagation();
                                 closePopover(true);

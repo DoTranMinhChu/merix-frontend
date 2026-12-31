@@ -1,6 +1,6 @@
 /**
- * Câu báo của đồng bộ tài khoản (`state/accountSync.ts`). Cả hai thứ tiếng ở chunk nạp chậm của file
- * đó, nên không tính vào ngân sách của `/chart`. `{what}` là tên dữ liệu (`data.*` của `src/account/i18n.ts`).
+ * Cả hai thứ tiếng ở chunk nạp chậm của `state/accountSync.ts`. `{what}` là tên dữ liệu (`data.*`
+ * của `src/account/i18n.ts`).
  */
 import type { Locale } from '../../core/i18n';
 

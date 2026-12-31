@@ -145,7 +145,7 @@ describe('PointerController', () => {
     });
 
     describe('panes', () => {
-        // main: y 0..428.25, volume: y 429.25..572 (time axis takes the last 28px)
+        // main: y 0..428,25; volume: y 429,25..572; trục thời gian 28px cuối
         const IN_MAIN = 120;
         const IN_VOLUME = 500;
 
@@ -170,7 +170,7 @@ describe('PointerController', () => {
             const mainRange = priceScale.visibleRange();
             controller.handlePointerMove({ x: 300, y: IN_VOLUME });
             const price = controller.crosshair()!.price;
-            // Price must stay within the main pane's own range even over a lower pane.
+            // Khung giá đọc theo thang của nó, kể cả khi con trỏ ở khung dưới.
             expect(price).not.toBeLessThan(mainRange.min - (mainRange.max - mainRange.min));
         });
 
@@ -315,7 +315,7 @@ describe('PointerController', () => {
     });
 
     describe('price axis drag', () => {
-        const axisX = WIDTH - 32; // inside the price gutter
+        const axisX = WIDTH - 32; // trong lề giá
 
         it('changes the price range', () => {
             const before = priceScale.visibleRange();
@@ -404,7 +404,7 @@ describe('PointerController', () => {
             controller.handleWheel({ x: 400, y: 200 }, { deltaX: 300, deltaY: 0 });
             const after = timeScale.visibleLogicalRange();
             expect(after.to - after.from).toBeCloseTo(before.to - before.from, 9);
-            // A swipe to the left (positive deltaX) brings newer bars in.
+            // Vuốt sang trái (`deltaX` dương) đưa nến mới hơn vào.
             expect(after.from).toBeCloseTo(before.from + 300 / timeScale.barSpacing(), 6);
         });
 
@@ -422,7 +422,7 @@ describe('PointerController', () => {
         });
 
         it("reads a wheel that counts lines as about a pixel wheel's notch", () => {
-            // Firefox: three lines a notch. Chrome: 100px a notch.
+            // Firefox: 3 dòng mỗi nấc; Chrome: 100px mỗi nấc.
             const before = span();
             controller.handleWheel({ x: 400, y: 200 }, { deltaX: 0, deltaY: -3, deltaMode: 1 });
             const lines = span() / before;
@@ -448,8 +448,7 @@ describe('PointerController', () => {
 
         it('zooms with a trackpad pinch: spreading to twice the distance halves the bars', () => {
             const before = span();
-            // Chrome reports a pinch as a stream of ctrl+wheel events whose deltas
-            // add up to -100·ln(scale).
+            // Chrome báo cú chụm bằng nhiều sự kiện ctrl+wheel có tổng delta -100·ln(tỉ lệ).
             for (let step = 0; step < 10; step += 1) {
                 controller.handleWheel(
                     { x: 400, y: 200 },
@@ -640,7 +639,7 @@ describe('PointerController', () => {
             });
         }
 
-        /** One finger from `from` to `to`, in steps 10ms apart, left down. */
+        /** Một ngón đi từ `from` tới `to`, mỗi bước 10ms, chưa nhấc. */
         function slide(
             from: { x: number; y: number },
             to: { x: number; y: number },
@@ -722,7 +721,7 @@ describe('PointerController', () => {
                     time += 16;
                     raf.tick(time);
                 }
-                // Moving right shows older bars, and the glide keeps going that way.
+                // Kéo sang phải xem nến cũ hơn, và đà đi tiếp hướng ấy.
                 expect(timeScale.visibleLogicalRange().from).toBeLessThan(released - 10);
                 expect(raf.pending()).toBe(0);
             });
@@ -872,7 +871,7 @@ describe('PointerController', () => {
                 touch.handlePointerMove({ x: 600, y: 200 }, SECOND);
                 touch.handlePointerMove({ x: 200, y: 200 }, FINGER);
 
-                // From 200px apart to 400px: half the bars.
+                // Từ cách nhau 200px ra 400px: còn một nửa số nến.
                 expect(span() / before).toBeCloseTo(0.5, 6);
                 expect(timeScale.xToIndex(400 - main.x)).toBeCloseTo(under, 6);
             });
@@ -909,7 +908,7 @@ describe('PointerController', () => {
                     before.from - 60 / spacing,
                     6,
                 );
-                // And the leftover finger lifting is not a tap.
+                // Ngón còn lại nhấc lên không phải là chạm.
                 touch.handlePointerUp({ x: 560, y: 200 }, SECOND);
                 expect(intercept.backgroundClick).not.toHaveBeenCalled();
             });
@@ -966,7 +965,7 @@ describe('PointerController', () => {
             });
 
             it("never hears of a pinch's first finger", () => {
-                // Tap A, then pinch: the pinch must not be read as tap B.
+                // Chạm rồi chụm: không được thành chạm đúp.
                 claims = true;
                 touch.handlePointerDown({ x: 300, y: 200 }, FINGER);
                 touch.handlePointerDown({ x: 500, y: 200 }, SECOND);
@@ -1007,8 +1006,7 @@ describe('PointerController', () => {
                 expect(now.index).toBe(pinned.index + 50);
                 expect(now.time).toBe(pinned.time);
                 expect(store.at(now.index)?.time).toBe(pinned.time);
-                // On the same bar on screen: held on its centre rather than the
-                // finger's exact pixel, which was somewhere inside it.
+                // Ghim theo tâm nến, không theo đúng px của ngón tay.
                 expect(Math.abs(now.x - pinned.x)).toBeLessThanOrEqual(timeScale.barSpacing() / 2);
             });
 
@@ -1077,8 +1075,8 @@ describe('PointerController', () => {
             });
 
             it('is measured from when the events happened, not when they were handled', () => {
-                // The handler clock stands still, as on a main thread that fell
-                // behind; the events still say how fast the finger went.
+                // Đồng hồ của hàm xử lý đứng yên như khi luồng chính bận; tốc độ phải lấy từ sự
+                // kiện.
                 touch.handlePointerDown({ x: 300, y: 200 }, { ...FINGER, time: 1_000 });
                 for (let step = 1; step <= 10; step += 1) {
                     touch.handlePointerMove(
@@ -1094,7 +1092,7 @@ describe('PointerController', () => {
         describe('lost pointers', () => {
             it('a first finger forgets fingers whose release never came', () => {
                 touch.handlePointerDown({ x: 300, y: 200 }, FINGER);
-                // The release is lost. The next touch is the only finger down.
+                // Mất sự kiện nhấc; lần chạm sau là ngón duy nhất.
                 const before = timeScale.visibleLogicalRange();
                 const spacing = timeScale.barSpacing();
                 touch.handlePointerDown({ x: 400, y: 200 }, { ...SECOND, primary: true });
@@ -1108,7 +1106,7 @@ describe('PointerController', () => {
             it('a mouse press is not locked out by a mouse gesture whose release was lost', () => {
                 clock += SYNTHETIC_MOUSE_MS;
                 touch.handlePointerDown({ x: 300, y: 200 });
-                // No release. A new press starts afresh where it is.
+                // Mất sự kiện nhấc; lần ấn mới bắt đầu lại từ chỗ của nó.
                 const before = timeScale.visibleLogicalRange();
                 const spacing = timeScale.barSpacing();
                 touch.handlePointerDown({ x: 500, y: 200 });
@@ -1154,7 +1152,7 @@ describe('PointerController', () => {
             });
 
             it('needs the first press to have been a tap, not a drag', () => {
-                // Squash the prices with a drag on the axis, then press there again.
+                // Kéo trục giá rồi ấn lại ngay chỗ ấy.
                 slide({ x: WIDTH - 30, y: 200 }, { x: WIDTH - 30, y: 260 }, 4);
                 touch.handlePointerUp({ x: WIDTH - 30, y: 260 }, FINGER);
                 expect(priceScale.isAutoScaled()).toBe(false);

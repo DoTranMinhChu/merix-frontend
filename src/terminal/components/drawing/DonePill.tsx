@@ -1,19 +1,12 @@
-/**
- * Dựa trên broker_intelligence `components/DrawingDonePill.tsx` (`750b1eb`); đã sửa: viết lại bằng
- * Solid, nhận hàm dịch của terminal.
- *
- * "Done · Cancel", top-centre over the chart while a path is being drawn
- * (K-80). A path has no point count to reach, and a finger has no Enter
- * key and no reliable double-tap: this is the way to say "that's all".
- */
+/** Cho đường nhiều điểm: nó không có số điểm để tự kết thúc, và ngón tay không có phím Enter. */
 import type { JSX } from 'solid-js';
 import type { TerminalT } from '../../i18n';
 
 export function DonePill(props: {
     t: TerminalT;
-    /** Commit the path with the points placed so far. */
+    /** Chốt đường với các điểm đã đặt. */
     onDone: () => void;
-    /** Put the tool down, dropping the half-made path. */
+    /** Đặt công cụ xuống, bỏ đường đang dở. */
     onCancel: () => void;
 }): JSX.Element {
     return (

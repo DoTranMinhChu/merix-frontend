@@ -1,7 +1,8 @@
 /**
- * Kế hoạch kéo về, thuần: so bản chụp của máy chủ với `meta` và dữ liệu trên máy. Không ghi gì;
- * bộ điều phối áp kế hoạch.
+ * So bản chụp của máy chủ với `meta` và dữ liệu trên máy. Thuần: không ghi gì, `sync.ts` áp kế
+ * hoạch.
  */
+import { parseJson } from '@core/storage';
 import { readDrawings } from '@merix/chart';
 import type { fetchAdjustments as FetchAdjustments } from '../terminal/data/merixBars';
 import { keepBackup } from '../terminal/drawings/docs';
@@ -16,15 +17,7 @@ import {
     type NamedWatchlist,
     type WatchlistState,
 } from '../terminal/workspace/watchlists';
-import {
-    browserKeys,
-    emptyMeta,
-    own,
-    parseJson,
-    type DocEntry,
-    type ListEntry,
-    type SyncMeta,
-} from './meta';
+import { browserKeys, emptyMeta, own, type DocEntry, type ListEntry, type SyncMeta } from './meta';
 import {
     WATCHLISTS_STORAGE_KEY,
     docRefOf,
@@ -59,34 +52,28 @@ export interface LocalView {
     keys(): string[];
 }
 export interface PullPlan {
-    wipeFirst: boolean; // meta.userId khác người đang đăng nhập
-    fetchDocs: DocRef[]; // tải body rồi ghi vào máy
-    /** Máy dirty, máy chủ đã đổi hay đã xoá (đã xoá thì khoá cũng nằm ở `removeKeys`). */
+    wipeFirst: boolean;
+    fetchDocs: DocRef[];
+    /** Máy có sửa, máy chủ đã đổi hay đã xoá (đã xoá thì khoá cũng nằm ở `removeKeys`). */
     conflictDocs: DocRef[];
-    removeKeys: string[]; // khoá xoá khỏi máy
+    removeKeys: string[];
     pushDocs: DocRef[]; // đánh dấu dirty để đẩy
     watchlists: WatchlistState | null; // null = không đổi trên máy
     pushLists: string[];
     deleteLists: string[];
-    /** Hai bên cùng đổi. Danh mục còn ở cả hai bên thì được gộp, và nằm cả ở `pushLists` khi cần đẩy. */
+    /** Danh mục còn ở cả hai bên thì được gộp, và nằm cả ở `pushLists` khi cần đẩy. */
     conflictLists: string[];
     /** Phần của `conflictLists` mà bản sau khi gộp thiếu một thay đổi của máy này. */
     overruledLists: string[];
     /** Giá trị trên máy mà người dùng phải có bản sao trước khi nó bị thay. */
     backup: Record<string, string> | null;
-    meta: SyncMeta; // meta sau khi áp kế hoạch (chưa tính body vừa tải)
+    meta: SyncMeta; // Sau khi áp kế hoạch, chưa tính body vừa tải.
 }
 
 export const listDigest = (list: NamedWatchlist, position: number): string =>
     JSON.stringify([list.name, position, list.sort, list.symbols]);
 
-/**
- * Mục của danh mục có thay đổi chưa đẩy. `base` là `listDigest` của phiên bản `v`: `digest` lúc đó đã
- * theo giá trị mới trên máy, mà gộp ba bên cần bản gốc chung.
- */
-export type EditedList = ListEntry & { base?: string };
-
-export const baseOf = (entry: EditedList | undefined): string | undefined =>
+export const baseOf = (entry: ListEntry | undefined): string | undefined =>
     entry?.dirty ? entry.base : entry?.v ? entry.digest : undefined;
 
 type ListContent = Pick<NamedWatchlist, 'name' | 'sort' | 'symbols'>;
@@ -100,9 +87,9 @@ function contentOf(digest: string | undefined): ListContent | null {
 }
 
 /**
- * Gộp ba bên các mã như một tập: mã thêm ở một bên thì ở lại, mã có trong `base` mà một bên đã bỏ thì
- * bỏ. Không có `base` thì không phân biệt được đã bỏ hay chưa từng có, nên lấy hợp. Tên, cách sắp và
- * thứ tự theo máy chủ; `overruled` khi điều đó, hay trần số mã, làm mất một thay đổi của máy này.
+ * Gộp ba bên các mã như một tập: thêm ở một bên thì ở lại, có trong `base` mà một bên đã bỏ thì bỏ.
+ * Không có `base` thì lấy hợp. Tên, cách sắp và thứ tự theo máy chủ; `overruled` khi điều đó, hay
+ * trần số mã, làm mất một thay đổi của máy này.
  */
 export function mergeList(
     mine: ListContent,
@@ -132,9 +119,9 @@ export function mergeList(
 }
 
 /**
- * Vị trí của từng danh mục để thứ tự `lists` giữ được mà đổi ít danh mục nhất: vị trí trong `meta`
- * được giữ khi còn theo thứ tự (vị trí, id) như `composeWatchlists` xếp, chỗ hở không sao. Danh mục
- * mặc định luôn đứng đầu nên vị trí của nó không tính.
+ * Giữ được thứ tự `lists` mà đổi ít vị trí nhất: vị trí trong `meta` được giữ khi còn theo thứ tự
+ * (vị trí, id) như `composeWatchlists` xếp, chỗ hở không sao. Danh mục mặc định luôn đứng đầu nên
+ * vị trí của nó không tính.
  */
 export function listPositions(
     lists: readonly NamedWatchlist[],
@@ -152,7 +139,7 @@ export function listPositions(
         if (between > 0) return to - from > between;
         return to > from || (to === from && (i === 0 || lists[i]!.id < lists[j]!.id));
     };
-    // Dãy giữ chỗ dài nhất, neo ở danh mục mặc định.
+    // Dãy con giữ chỗ dài nhất, neo ở danh mục mặc định.
     const best = lists.map(() => ({ length: 0, prev: 0 }));
     let last = 0;
     for (let j = 1; j < lists.length; j += 1) {
@@ -237,10 +224,10 @@ const drawingId = (d: unknown): string | null => {
 };
 
 /**
- * Bản máy chủ cộng các hình chỉ có trên máy. Hai bản khác `priceBasis` thì tính lại giá neo trước khi
- * gộp; không lấy được hệ số thì ném lỗi, để người gọi giữ nguyên bản trên máy và thử lại.
+ * Bản máy chủ cộng các hình chỉ có trên máy. Khác `priceBasis` thì tính lại giá neo trước khi gộp;
+ * không lấy được hệ số thì ném lỗi, để người gọi giữ bản trên máy và thử lại.
  *
- * Tính lại thì phần không đọc được bị bỏ: chuỗi gốc được giữ ở `storage` như `drawings/docs.ts` làm.
+ * Tính lại thì phần không đọc được bị bỏ, nên chuỗi gốc được giữ ở `storage`.
  */
 export async function mergeDrawings(
     remoteRaw: string,
@@ -276,8 +263,8 @@ export async function mergeDrawings(
         };
         const device = await fetchAdjustments(remote.symbol, local.priceBasis ?? null);
         if (device.basis !== basis) {
-            // Bản máy chủ cũng cũ hơn mốc hiện hành: đưa cả hai về đó. Làm trước bản trên máy để
-            // bản sao duy nhất dành cho bản máy chủ.
+            // Bản máy chủ cũng cũ hơn mốc hiện hành: đưa cả hai về đó, bản máy chủ trước vì bản sao
+            // duy nhất dành cho nó.
             const server = await fetchAdjustments(remote.symbol, basis);
             if (server.basis !== device.basis) throw new Error('Price basis changed while merging');
             base = rebased(base, server, remoteRaw);
@@ -288,7 +275,7 @@ export async function mergeDrawings(
     return JSON.stringify({ ...remote, priceBasis: basis, drawings: [...base, ...mine] });
 }
 
-/** `fresh`: khoá phải theo luật của lần đăng nhập đầu (giá trị trên máy có trước tài khoản). */
+/** Khoá theo luật của lần đăng nhập đầu: giá trị trên máy có trước tài khoản. */
 type Fresh = (key: string) => boolean;
 
 function planDocs(local: LocalView, plan: PullPlan, snap: SyncSnapshot, fresh: Fresh) {
@@ -325,7 +312,7 @@ function planDocs(local: LocalView, plan: PullPlan, snap: SyncSnapshot, fresh: F
         if (entry?.error === 'held') entry = { ...entry, error: undefined };
         const version = server.get(id);
         const keepsMine = isMany(ref.kind);
-        // Quá cỡ thì giữ cờ và không đẩy, tới khi giá trị trên máy đổi (bộ điều phối xoá cờ).
+        // Quá cỡ thì không đẩy tới khi giá trị trên máy đổi (`sync.ts` xoá cờ).
         const pushNew = () => {
             const error = entry?.error;
             after[id] = { v: 0, dirty: true, ...(error && { error }) };
@@ -347,7 +334,7 @@ function planDocs(local: LocalView, plan: PullPlan, snap: SyncSnapshot, fresh: F
             after[id] = { v: 0, refetch: true };
             plan.fetchDocs.push(ref);
         } else if (!entry) {
-            // Hình hay nháp có trên máy mà `meta` chưa biết thì gộp hay tách, không ghi đè.
+            // Hình hay nháp mà `meta` chưa biết thì gộp hay tách, không ghi đè.
             if (keepsMine && value !== null) {
                 after[id] = { v: 0, dirty: true };
                 plan.conflictDocs.push(ref);
@@ -369,7 +356,7 @@ function planLists(local: LocalView, plan: PullPlan, snap: SyncSnapshot, fresh: 
     const { state, source } = readWatchlists(raw, legacy);
     const before = plan.meta.lists;
     const at = listPositions(state.lists, plan.meta);
-    // Chưa lưu gì (hay hỏng) thì máy không có danh mục nào, không phải có một danh mục rỗng.
+    // Chưa lưu gì (hay hỏng) nghĩa là không có danh mục nào, khác với có một danh mục rỗng.
     const mine = new Map(
         source === 'default' ? [] : state.lists.map((l, i) => [l.id, { ...l, position: at[i]! }]),
     );
@@ -401,7 +388,7 @@ function planLists(local: LocalView, plan: PullPlan, snap: SyncSnapshot, fresh: 
         if (takeAll) {
             if (s) take(s);
         } else if (first) {
-            // Tài khoản trống: đẩy mọi danh mục của máy, đè lên `default` rỗng nếu đã có.
+            // Tài khoản trống: đẩy mọi danh mục của máy, đè lên `default` rỗng nếu có.
             if (l) {
                 keep(l);
                 push.add(id);
@@ -427,7 +414,7 @@ function planLists(local: LocalView, plan: PullPlan, snap: SyncSnapshot, fresh: 
                     keep({ ...s, symbols: merged.symbols });
                     push.add(id);
                     const base = listDigest(s, s.position);
-                    after[id] = { v: s.version, digest: '', dirty: true, base } as EditedList;
+                    after[id] = { v: s.version, digest: '', dirty: true, base };
                 }
             }
         } else if (entry && entry.v > 0) {
@@ -443,8 +430,8 @@ function planLists(local: LocalView, plan: PullPlan, snap: SyncSnapshot, fresh: 
         }
     }
 
-    // Quá trần thì chỉ cắt danh mục chỉ có trên máy chủ (chúng vẫn nằm ở đó): máy không bao giờ có
-    // quá MAX_LISTS danh mục của chính nó.
+    // Quá trần thì chỉ cắt danh mục chỉ có trên máy chủ: máy không có quá MAX_LISTS danh mục của
+    // chính nó.
     const rank = (l: ServerList) => (l.id === DEFAULT_LIST_ID ? 0 : mine.has(l.id) ? 1 : 2);
     const fits = [...kept]
         .sort((a, b) => rank(a) - rank(b) || a.position - b.position)
@@ -494,7 +481,7 @@ export function planPull(
         backup: null,
         meta: first ? emptyMeta(userId) : { ...meta },
     };
-    // Dữ liệu của tài khoản khác sẽ bị xoá: coi như máy chỉ còn phần của trình duyệt.
+    // Dữ liệu của tài khoản khác sẽ bị xoá: chỉ tính phần của trình duyệt.
     const left = new Set(wipeFirst ? browserKeys(local.get, meta) : []);
     const view: LocalView = wipeFirst
         ? { get: (key) => (left.has(key) ? local.get(key) : null), keys: () => [...left] }

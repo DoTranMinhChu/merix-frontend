@@ -1,10 +1,4 @@
-/**
- * Thanh công cụ vẽ bên trái lưới (máy tính, máy tính bảng). Dựa trên broker_intelligence
- * `components/DrawingToolbar.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid trên store vẽ của trang,
- * bảng con dùng `MenuButton` của 1b (một bảng mở mỗi lúc, Esc và bấm ra ngoài đóng) thay cho cổng
- * và `placePopover` riêng, hoàn tác và làm lại dời lên thanh trên, nút khoá hết và ẩn hết giữ một tên
- * (trạng thái nằm ở `aria-pressed`). Mọi nút khoá khi tài liệu của ô đang chọn chưa `ready`.
- */
+/** Mọi nút khoá khi tài liệu của ô đang chọn chưa `ready`. */
 import { createComputed, createEffect, createSignal, For, on, onCleanup, type JSX } from 'solid-js';
 import type { DrawingKind } from '@merix/chart';
 import { TOOL_GROUPS, toolEntry, type ToolEntry, type ToolGroup } from '../../drawings/groups';
@@ -17,7 +11,7 @@ import { ToolIcon } from './toolIcons';
 
 const FAVOURITES = 'favourites';
 
-/** How long a press on a group's face is held to open its flyout (K-85). */
+/** Nhấn giữ mặt của nhóm chừng này thì mở bảng con. */
 export const LONG_PRESS_MS = 450;
 
 const CURSOR_ICONS: Record<CursorMode, IconName> = {
@@ -35,8 +29,8 @@ export function DrawingRail(props: { store: DrawingStore; t: TerminalT }): JSX.E
     /** Mặt của nhóm ★: công cụ chọn sau cùng từ bảng con của chính nhóm ấy. */
     const [favFace, setFavFace] = createSignal<DrawingKind | null>(null);
 
-    // The starred tools as a group of their own, first on the rail (K-86). Một đối tượng cố định,
-    // `tools` đọc lại mỗi lần: bỏ sao trong bảng con ★ không dựng lại nhóm (bảng con đang mở giữ nguyên).
+    // Một đối tượng cố định, `tools` đọc lại mỗi lần: bỏ sao trong bảng con ★ không dựng lại nhóm,
+    // bảng con đang mở giữ nguyên.
     const starred = () =>
         view.favourites
             .map((kind) => toolEntry(kind)?.tool)
@@ -55,9 +49,9 @@ export function DrawingRail(props: { store: DrawingStore; t: TerminalT }): JSX.E
     /** Ngón tay bấm xuống nút con trỏ khi bảng kiểu con trỏ đang đóng. */
     let touched = false;
 
-    // Nút đang có tiêu điểm sắp bị khoá (ô đổi mã, tài liệu đang tải): tiêu điểm đỗ trên rail thay vì
-    // rơi xuống `body`, rồi về đúng nút ấy khi rail mở lại. `createComputed` chạy trước khi `disabled`
-    // được gắn; trả về thì sau khi nút đã mở (`createEffect`).
+    // Nút đang có tiêu điểm sắp bị khoá: tiêu điểm đỗ trên rail thay vì rơi xuống `body`, rồi về
+    // đúng nút ấy khi rail mở lại. Đỗ bằng `createComputed` (chạy trước khi `disabled` được gắn),
+    // trả về bằng `createEffect` (sau khi nút đã mở).
     let parked: HTMLElement | null = null;
     createComputed(
         on(
@@ -89,11 +83,11 @@ export function DrawingRail(props: { store: DrawingStore; t: TerminalT }): JSX.E
             const last = fav ? favFace() : view.lastInGroup[p.group.id];
             return p.group.tools.find((tool) => tool.kind === last) ?? p.group.tools[0]!;
         };
-        // The ★ group lights only for the tool on its own face.
+        // Nhóm ★ chỉ sáng cho công cụ ở mặt của chính nó.
         const on = () =>
             fav ? face().kind === view.tool : p.group.tools.some((x) => x.kind === view.tool);
 
-        // Nhấn giữ 450 ms (mọi loại con trỏ) mở bảng con; lần `click` theo sau không cầm công cụ.
+        // Nhấn giữ mở bảng con; lần `click` theo sau không cầm công cụ.
         let caret: HTMLButtonElement | undefined;
         let timer: ReturnType<typeof setTimeout> | undefined;
         let opened = false;
@@ -133,8 +127,8 @@ export function DrawingRail(props: { store: DrawingStore; t: TerminalT }): JSX.E
                     onPointerUp={endPress}
                     onPointerLeave={endPress}
                     onPointerCancel={endPress}
-                    // A held finger brings the browser's own menu, and may cancel the
-                    // press before the timer runs: that hold opens the flyout too.
+                    // Ngón tay giữ lâu gọi menu của trình duyệt và có thể huỷ lần bấm trước khi hẹn
+                    // giờ chạy: lần giữ ấy cũng mở bảng con.
                     onContextMenu={(e) => {
                         e.preventDefault();
                         if (!finger || opened) return;
@@ -142,14 +136,14 @@ export function DrawingRail(props: { store: DrawingStore; t: TerminalT }): JSX.E
                         openMenu();
                     }}
                     onClick={(e) => {
-                        // A key's click (no pointer behind it) always arms the tool.
+                        // `click` từ bàn phím (không có con trỏ) luôn cầm công cụ.
                         if (e.detail === 0) opened = false;
                         if (opened) {
                             opened = false;
                             return;
                         }
-                        // Chạm lại mặt của công cụ đang cầm mở bảng con của nhóm (như BI): ngón
-                        // tay không có mũi tên nhỏ ở góc. Bảng vừa đóng bởi chính lần bấm này thì thôi.
+                        // Chạm lại mặt của công cụ đang cầm mở bảng con: ngón tay không bấm được
+                        // mũi tên nhỏ ở góc. Bảng vừa đóng bởi chính lần bấm này thì thôi.
                         if (face().kind === view.tool) {
                             if (e.detail === 0 || !wasOpen) caret?.click();
                             return;
@@ -202,8 +196,9 @@ export function DrawingRail(props: { store: DrawingStore; t: TerminalT }): JSX.E
                                                     e.currentTarget.closest('[role="menu"]');
                                                 act.toggleFavourite(tool.kind);
                                                 if (!fav) return;
-                                                // Hàng vừa bỏ sao biến mất khỏi ★: focus sang mục đầu
-                                                // của bảng con, hay về mặt nhóm thật khi ★ mất hẳn.
+                                                // Hàng vừa bỏ sao biến mất khỏi ★: tiêu điểm sang
+                                                // mục đầu của bảng con, hay về mặt nhóm thật khi ★
+                                                // mất hẳn.
                                                 const to = menu?.isConnected
                                                     ? menu.querySelector('[role^="menuitem"]')
                                                     : nav?.querySelector(
@@ -250,7 +245,7 @@ export function DrawingRail(props: { store: DrawingStore; t: TerminalT }): JSX.E
             aria-label={t('toolbar.drawing')}
             tabIndex={-1}
         >
-            {/* One button to put the tool down, and a flyout for the pointer mode. */}
+            {/* Một nút để đặt công cụ xuống, và bảng con cho kiểu con trỏ. */}
             <div class="tool-group">
                 <button
                     type="button"

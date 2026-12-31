@@ -1,7 +1,4 @@
-/*
- * Hộp "Cài đặt biểu đồ" (cùng lớp với hộp "Tới ngày": nền 33, hộp 34, thông báo 35 nằm trên) và
- * menu thang giá. Ô nhập trong hộp theo kiểu của hộp cài đặt chỉ báo.
- */
+/* Cùng lớp với hộp "Tới ngày": nền 33, hộp 34, thông báo 35 nằm trên. */
 
 .chart-settings-backdrop {
     position: fixed;

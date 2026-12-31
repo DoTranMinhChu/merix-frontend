@@ -1,8 +1,4 @@
 // @vitest-environment happy-dom
-//
-// Volume is a layer like any other: the first thing in a pane it fills the
-// pane with its own axis; joined onto another pane it stands on that pane's
-// floor on a hidden scale.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createChart } from '../src/index.js';
 import type { IChart } from '../src/core/chart.js';
@@ -38,7 +34,7 @@ describe('volume layers', () => {
         raf.tick();
     });
 
-    /** Every filled rectangle drawn in one of the volume colours, as [y, bottom]. */
+    /** Mọi ô tô bằng màu khối lượng, dạng [y, đáy]. */
     function volumeBars(): [number, number][] {
         const found: [number, number][] = [];
         let fill: unknown = null;

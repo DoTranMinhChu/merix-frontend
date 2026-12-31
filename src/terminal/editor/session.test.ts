@@ -85,7 +85,7 @@ describe('chữ đang gõ', () => {
             storeBuffer(typed({ lost: { ...lost, visibility } }));
             expect(loadBuffer(sessionStorage)).toEqual(typed({ lost: { ...lost, visibility } }));
         }
-        // Ghi bởi bản trước, lúc chỉ có mức mở.
+        // Dạng cũ, chưa có mức chia sẻ.
         sessionStorage.setItem(EDITOR_BUFFER_KEY, JSON.stringify({ ...typed(), lost }));
         expect(loadBuffer(sessionStorage)?.lost).toEqual({ ...lost, visibility: 'OPEN' });
         for (const bad of [3, {}, { ...lost, slug: 1 }, { ...lost, draftId: 2 }]) {

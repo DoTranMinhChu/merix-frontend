@@ -1,10 +1,9 @@
-// Danh mục theo dõi có tên (khoá `merix.watchlists`), dựa trên phần danh mục của
-// broker_intelligence `workspace/storage.ts` (`750b1eb`) nhưng tách thành khoá riêng.
-// Đọc chịu mọi dữ liệu hỏng; chỉ ghi khi người dùng đổi, hoặc khi chuyển khoá cũ mà khoá mới
-// hoàn toàn vắng mặt. Khoá mới hỏng thì không bao giờ bị ghi đè hay làm mất khoá cũ.
+// Chỉ ghi khi người dùng đổi, hoặc khi chuyển khoá cũ mà khoá mới hoàn toàn vắng mặt. Khoá mới hỏng
+// thì không bị ghi đè và khoá cũ được giữ lại.
 import { announceWrite } from '../../account/announce';
 import { uuid } from '../ids';
 import type { WatchlistSort } from '../watchlist/sort';
+import { saveDoc, type SaveOutcome } from './saveDoc';
 
 export const WATCHLISTS_KEY = 'merix.watchlists';
 export const LEGACY_WATCHLIST_KEY = 'merix-watchlist';
@@ -37,7 +36,7 @@ export interface WatchlistState {
     readonly columns: readonly WatchColumn[] | null;
 }
 
-// Ký tự đầu là chữ hay số: `.`, `..`, `-x` không bao giờ thành mã, đường dẫn hay khoá lưu.
+// Ký tự đầu là chữ hay số: `.`, `..`, `-x` không thành mã, đường dẫn hay khoá lưu.
 export const SYMBOL_PATTERN = /^[A-Z0-9][A-Z0-9._-]{0,19}$/;
 const MAX_NAME = 40;
 
@@ -146,7 +145,7 @@ export function readWatchlists(
     return { state: defaultState(), source: 'default' };
 }
 
-/** `localStorage` của trình duyệt, hoặc null khi bị chặn. */
+/** `null` khi `localStorage` bị chặn. */
 export function browserStorage(): Storage | null {
     try {
         return globalThis.localStorage ?? null;
@@ -165,31 +164,35 @@ export function loadWatchlists(storage: Storage | null): WatchlistState {
         return defaultState();
     }
     const { state, source } = readWatchlists(raw, legacy);
-    // Khoá mới có mặt mà hỏng/phiên bản lạ: trả trạng thái từ khoá cũ trong bộ nhớ, không ghi, không xoá.
+    // Khoá mới có mặt mà hỏng hay phiên bản lạ: trả trạng thái từ khoá cũ trong bộ nhớ, không ghi,
+    // không xoá.
     if (raw !== null && source === 'legacy') return state;
     if (storage && legacy !== null && source !== 'default') {
         try {
             // Khoá cũ chỉ bị xoá khi khoá mới đã nằm đó (không mất dữ liệu nếu ghi lỗi).
-            if (source === 'legacy' && !saveWatchlists(state, storage)) return state;
+            if (source === 'legacy' && saveWatchlists(state, storage) !== 'saved') return state;
             storage.removeItem(LEGACY_WATCHLIST_KEY);
             announceWrite(LEGACY_WATCHLIST_KEY);
         } catch {
-            /* storage lỗi: giữ nguyên */
+            /* Kho lỗi: giữ nguyên. */
         }
     }
     return state;
 }
 
-export function saveWatchlists(state: WatchlistState, storage: Storage | null): boolean {
-    try {
-        if (!storage) return false;
-        storage.setItem(WATCHLISTS_KEY, JSON.stringify(state));
-        announceWrite(WATCHLISTS_KEY);
-        return true;
-    } catch {
-        return false;
-    }
+/** Mọi danh mục của tài liệu còn nguyên id và đủ mã sau khi đọc. */
+function readable(old: Record<string, unknown>): boolean {
+    const kept = parseState(JSON.stringify(old))?.lists;
+    return (
+        kept !== undefined &&
+        (old.lists as (Partial<NamedWatchlist> | null)[]).every((list) =>
+            kept.some((k) => k.id === list?.id && k.symbols.length === list.symbols?.length),
+        )
+    );
 }
+
+export const saveWatchlists = (state: WatchlistState, storage: Storage | null): SaveOutcome =>
+    saveDoc(storage, WATCHLISTS_KEY, { ...state }, readable);
 
 export const defaultSymbols = (state: WatchlistState): readonly string[] =>
     state.lists[0]?.symbols ?? [];
@@ -289,7 +292,7 @@ export const setListSymbols = (
     symbols: readonly string[],
 ): WatchlistState => mapList(state, index, (l) => ({ ...l, symbols: cleanSymbols(symbols) }));
 
-/** Hoàn tác "xoá danh mục": đặt lại danh mục ở `index` (không trước mặc định) và mở nó. */
+/** Đặt lại danh mục ở `index` (không trước mặc định) và mở nó. */
 export function insertList(
     state: WatchlistState,
     index: number,

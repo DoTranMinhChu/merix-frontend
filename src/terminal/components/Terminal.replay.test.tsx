@@ -1,10 +1,7 @@
 // @vitest-environment happy-dom
 /**
- * Phát lại cùng tự làm mới, mẫu biểu đồ, phím tắt và so sánh, qua `Terminal` với ô thật
- * (`chartCell.ts`) trên engine thật vẽ vào canvas giả.
- *
- * Tách khỏi `Terminal.test` vì file ấy giả `../chartCell` cho mọi ca, mà các luật ở đây nằm trong
- * chính ô (hoãn nạp lại, thoát phát lại trong `setState`): ô giả không chạy qua chúng.
+ * Ô thật (`chartCell.ts`) trên engine thật vẽ vào canvas giả. Tách khỏi `Terminal.test` vì file ấy
+ * giả `../chartCell` cho mọi ca.
  */
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';

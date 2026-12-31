@@ -130,45 +130,32 @@ const SERIES_TYPES: readonly ChartSeriesType[] = ['candlestick', 'bar', 'line', 
 
 export interface ChartOptions {
     readonly theme?: ChartTheme;
-    /** BCP 47 tag used for axis formatting. Defaults to `en`. */
     readonly locale?: string;
-    /** IANA zone the exchange trades in, e.g. `Asia/Ho_Chi_Minh`. Defaults to UTC. */
+    /** Múi giờ IANA của sàn; mặc định UTC. */
     readonly timeZone?: string;
-    /** Track the container's size. Defaults to true where ResizeObserver exists. */
+    /** Mặc định true khi trình duyệt có ResizeObserver. */
     readonly autoSize?: boolean;
     readonly width?: number;
     readonly height?: number;
-    /** Host adaptation seam: frame scheduling. Defaults to the global rAF. */
     readonly requestFrame?: (callback: FrameRequestCallback) => number;
     readonly cancelFrame?: (handle: number) => void;
-    /** Host adaptation seam: how a drawing context is obtained from a canvas. */
     readonly contextFactory?: ContextFactory;
     /**
-     * Whether the screen is mainly worked with a finger, which shows a grip on
-     * each pane divider. Defaults to the `(pointer: coarse)` media query; the
-     * grip also appears once a finger has touched the chart.
+     * Mặc định theo `(pointer: coarse)`; chạm ngón tay một lần cũng bật tay nắm ở vạch chia khung.
      */
     readonly coarsePointer?: boolean;
     /**
-     * The id a new drawing gets. A host with several charts gives ids unique
-     * across all of them, so something kept by drawing id (an alert) follows
-     * that drawing and no other chart's. Default: `d1`, `d2`… per chart.
+     * Host có nhiều biểu đồ phải cấp id duy nhất giữa các biểu đồ. Mặc định `d1`, `d2`… theo từng
+     * biểu đồ.
      */
     readonly drawingId?: () => string;
-    /**
-     * Mã một nhóm hình mới (`g-<uuid>` ở MERIX), để mã nhóm không trùng giữa các
-     * ô và các lần nạp. Không có thì `g1`, `g2`… theo từng biểu đồ.
-     */
+    /** Mặc định `g1`, `g2`… theo từng biểu đồ, nên trùng nhau giữa các ô. */
     readonly groupId?: () => string;
 }
 
 export interface ICandlestickSeries {
     setData(bars: readonly Bar[]): void;
-    /**
-     * Apply one bar. Replaces the last bar when the timestamp matches and appends
-     * when it is newer. An older timestamp is a caller bug and throws rather than
-     * silently reordering history.
-     */
+    /** Cùng thời điểm với nến cuối thì thay, mới hơn thì nối, cũ hơn thì ném lỗi. */
     update(bar: Bar): void;
 }
 
@@ -177,29 +164,19 @@ export interface IVolumeSeries {
 }
 
 export interface VolumePaneOptions {
-    /**
-     * Draw the histogram along the bottom of the price pane, under the candles,
-     * instead of in a pane of its own — TradingView's default.
-     *
-     * An overlay has no axis labels, no grid of its own and no divider to drag:
-     * it is a shape along the floor of the chart, read against the candles
-     * above it rather than against a scale. Fixed when the volume is added.
-     */
+    /** Vẽ dọc đáy khung giá, sau nến, trên thang ẩn. Không đổi được sau khi thêm. */
     readonly overlay?: boolean;
 }
 
 export interface VolumeLayerOptions {
     readonly paneId: string;
     /**
-     * "base": the pane is volume's own, autoscaled to [0, maxVolume] with compact
-     * axis labels. "overlay": a histogram on a hidden scale along the pane's floor.
-     * The caller decides — the engine does not infer it from what else is there.
+     * `base`: khung riêng, thang [0, khối lượng lớn nhất]. `overlay`: thang ẩn dọc đáy khung giá.
      */
     readonly mode: 'base' | 'overlay';
     readonly style?: Partial<VolumeStyle>;
 }
 
-/** Trade volume drawn in some pane. */
 export interface IVolumeLayer {
     remove(): void;
 }
@@ -207,18 +184,13 @@ export interface IVolumeLayer {
 export interface ILineSeries {
     setPoints(points: readonly LinePoint[]): void;
     setStyle(style: Partial<LineStyle>): void;
-    /** Change how it is drawn without rebuilding it. */
     setShape(shape: PlotShape | 'line' | 'area'): void;
     setOwnScale(scale: OwnScale | null): void;
-    /** Turn this series into a band between two value bounds. */
     setBand(lower: readonly LinePoint[], upper: readonly LinePoint[], opacity: number): void;
-    /** Sparse signal markers drawn at specific bars. */
     setMarkers(markers: readonly SeriesMarker[]): void;
     /**
-     * What this series puts on its pane's price axis: `"level"` for a fixed
-     * level (an indicator's hline), always labelled in its colour; `"value"`
-     * (the default) for its latest value, shown while the chart's indicator
-     * value labels are on; `"none"` for nothing.
+     * `level`: luôn có nhãn trên trục; `value`: giá trị mới nhất, theo cờ nhãn giá trị của biểu đồ;
+     * `none`: không có nhãn.
      */
     setAxisLabel(mode: LineAxisLabel): void;
     remove(): void;
@@ -226,51 +198,41 @@ export interface ILineSeries {
 
 export type LineAxisLabel = 'level' | 'value' | 'none';
 
-/** Where a jump to a time or a range ended up. */
 export interface NavigationResult {
-    /**
-     * False when the history ran out before the time asked for: the chart went
-     * to `earliest` instead, and the reader should be told.
-     */
+    /** False: lịch sử không đủ xa, biểu đồ dừng ở `earliest`. */
     readonly reached: boolean;
     /**
-     * Why it fell short, when it did: the source has nothing older
-     * (`"exhausted"`), one jump's page limit was reached and jumping again
-     * goes further (`"capped"`), a page failed to load (`"failed"`), or the
-     * chart has no source to page from (`"detached"`): what it holds is all
-     * it will hold, not all there is.
+     * `exhausted`: nguồn không còn nến cũ hơn; `capped`: chạm giới hạn số trang của một lần nhảy,
+     * nhảy tiếp thì đi xa hơn; `failed`: một trang tải lỗi; `detached`: biểu đồ không có nguồn để
+     * tải thêm.
      */
     readonly shortfall?: 'exhausted' | 'capped' | 'failed' | 'detached';
-    /** The oldest bar held afterwards, or null with none. */
+    /** Nến cũ nhất đang giữ sau lần nhảy. */
     readonly earliest: EpochMs | null;
 }
 
-/** The visible-range volume profile's settings (VPVR). */
 export interface VolumeProfileOptions {
-    /** At most this many rows; fewer when the range holds fewer ticks. */
+    /** Số hàng tối đa; ít hơn khi miền giá có ít bước giá hơn. */
     readonly rows: number;
-    /** How far across the pane the busiest row reaches, 0..1. */
+    /** Phần chiều rộng khung mà hàng dài nhất chiếm, 0..1. */
     readonly width: number;
-    /** Which edge of the pane the rows grow from. */
     readonly placement: 'left' | 'right';
-    /** Share of the volume the value area holds, 0..1. */
+    /** 0..1. */
     readonly valueArea: number;
     readonly developingPoc: boolean;
-    /** Leave out the bars `ProfileMarket.isAuction` names. */
+    /** Bỏ các nến mà `ProfileMarket.isAuction` nhận. */
     readonly excludeAuction: boolean;
-    /** Row, POC and value-area colours; absent ones follow the theme. */
     readonly colors?: Partial<ProfileColors>;
 }
 
-/** What a volume profile needs from the host about the instrument and its exchange. */
 export interface ProfileMarket {
-    /** The price step at a price: every row edge is a multiple of it. */
+    /** Bước giá tại một mức giá; mọi mép hàng là bội của nó. */
     readonly tickAt: (price: number) => number;
-    /** Bars that are an auction's print, or null when this timeframe cannot tell them apart. */
+    /** Null khi khung thời gian không tách được nến đấu giá. */
     readonly isAuction: ((time: EpochMs) => boolean) | null;
 }
 
-/** One label on a price axis, as drawn: for a host or a test to check placement. */
+/** Nhãn đã vẽ trên trục giá, để host và test kiểm vị trí. */
 export interface AxisLabelBox {
     readonly kind: 'lastPrice' | 'previousClose' | 'priceLine' | 'level' | 'value';
     readonly paneId: string;
@@ -279,10 +241,9 @@ export interface AxisLabelBox {
     readonly height: number;
 }
 
-/** One signal, at a bar and a price. */
 export interface SeriesMarker {
     readonly index: number;
-    /** The price it is about, or null to pin it to the pane. */
+    /** Null: ghim vào mép khung. */
     readonly price: number | null;
     readonly shape: MarkerShape;
     readonly location: MarkerLocation;
@@ -291,133 +252,92 @@ export interface SeriesMarker {
     readonly text: string;
 }
 
-/** Something that happened to the instrument on a day. */
 export interface ChartEvent {
     readonly time: EpochMs;
-    /** One or two characters: the axis has room for a mark, not a sentence. */
+    /** Một hay hai ký tự. */
     readonly label: string;
     readonly color: string;
 }
 
 export interface LineSeriesOptions {
-    /** Pane to draw in. Omitted means the main price pane, as an overlay. */
+    /** Vắng: khung giá chính. */
     readonly paneId?: string;
     readonly style?: Partial<LineStyle>;
-    /** How to draw it. Omitted means a plain line. */
+    /** Vắng: đường thường. */
     readonly shape?: PlotShape | 'line' | 'area';
-    /** Where a histogram or column plot fills from. */
     readonly baseline?: number;
     readonly opacity?: number;
-    /** Absent: the pane's own scale. */
+    /** Vắng: thang của khung. */
     readonly ownScale?: OwnScale | null;
 }
 
-/** Everything the application needs to drive drawing. */
 export interface IDrawings {
     activate(kind: DrawingKind): void;
     active(): DrawingKind | null;
     cancel(): void;
     /**
-     * Finish a variable-anchor drawing with whatever has been placed so far.
-     *
-     * A no-op for every other kind, and for one that has not reached its
-     * minimum anchor count yet. Returns whether a drawing was committed, so a
-     * Done button can say why nothing happened.
+     * Kết thúc hình có số neo tự do. Trả false, không đổi gì, khi loại hình khác hay chưa đủ số neo
+     * tối thiểu.
      */
     finishCreate(): boolean;
-    /** Keep the tool armed after each shape. */
     setStayInDrawingMode(on: boolean): void;
     stayInDrawingMode(): boolean;
     /**
-     * Tắt thì con trỏ không cầm, kéo hay tạo hình (thao tác trên hình thành kéo biểu đồ) và Delete,
-     * Backspace, Enter không đụng hình; lần kéo đang dở bị huỷ, công cụ đang cầm bị bỏ. API vẫn sửa
-     * được hình: host tự chặn. Terminal tắt khi tài liệu hình vẽ của ô chưa `ready`.
+     * Tắt thì con trỏ và phím không chạm được hình, lần kéo đang dở bị huỷ. API vẫn sửa được hình,
+     * host phải tự chặn.
      */
     setInteractive(on: boolean): void;
-    /** Pull new anchors onto nearby open, high, low or close values. */
     setMagnet(on: boolean): void;
     magnet(): boolean;
-    /**
-     * How hard the magnet pulls.
-     *
-     * Strong snaps to the nearest of open, high, low and close however far
-     * away it is. Weak leaves the anchor alone unless one is genuinely close.
-     */
+    /** `strong` hút về giá mở, cao, thấp, đóng gần nhất dù xa; `weak` chỉ hút khi đã gần. */
     setMagnetStrength(strength: MagnetStrength): void;
     magnetStrength(): MagnetStrength;
     all(): readonly Drawing[];
     /**
-     * Thay toàn bộ hình (tài liệu vừa nạp, bản mới từ ô khác) và xoá lịch sử
-     * hoàn tác. Lựa chọn giữ những id còn có; thao tác tạo hình đang dở không bị
-     * huỷ; thao tác kéo một hình không còn thì bị bỏ khi thả.
+     * Xoá luôn lịch sử hoàn tác. Lựa chọn giữ những id còn có; thao tác tạo đang dở không bị huỷ;
+     * lần kéo một hình không còn thì bỏ khi thả.
      */
     replaceAll(drawings: readonly Drawing[]): void;
     get(id: string): Drawing | undefined;
     select(id: string | null): void;
     selectedId(): string | null;
-    /** Everything selected, for the operations that act on more than one. */
     selectedIds(): readonly string[];
     addToSelection(id: string): void;
     removeFromSelection(id: string): void;
-    /** Select everything a predicate accepts, as a marquee does. */
     selectWithin(matches: (drawing: Drawing) => boolean): void;
-    /** Stacking order. */
     bringToFront(id: string): void;
     sendToBack(id: string): void;
-    /** Bind drawings so they move and select together. */
     group(ids: readonly string[]): void;
     ungroup(id: string): void;
-    /** What is selected, as plain JSON data for a clipboard. */
     copySelected(): readonly Drawing[];
     paste(drawings: readonly Drawing[]): void;
-    /** Whether a drawing belongs on this chart. */
     appliesTo(drawing: Drawing, context: DrawingContext): boolean;
-    /** Which chart this is, so drawings pinned elsewhere stay hidden. */
     setContext(context: DrawingContext | null): void;
-    /**
-     * The drawings that belong on this chart (its symbol and timeframe), in
-     * stacking order: what is painted, what a press can grab, what a list of
-     * this chart's objects shows.
-     */
+    /** Các hình thuộc mã và khung thời gian này, theo thứ tự chồng. */
     here(): readonly Drawing[];
-    /**
-     * The drawing at a point in container pixels, or null, reached the way the
-     * pointer type reaches (a finger's targets are wider). Only this chart's.
-     */
+    /** Toạ độ px trong khung chứa. Tầm chạm của ngón tay rộng hơn của chuột. */
     drawingAt(
         point: { readonly x: number; readonly y: number },
         pointer?: PointerKind,
     ): string | null;
-    /**
-     * Where a finger is placing or dragging an anchor right now, or null. The
-     * chart draws a crosshair and a price/time bubble through it (K-83).
-     */
+    /** Nơi ngón tay đang đặt hay kéo một neo; null khi không có. */
     placement(): Placement | null;
-    /**
-     * The drawing under the pointer, or null.
-     *
-     * Separate from the selection. Changes fire `onChange`, so a host can also
-     * change the cursor.
-     */
+    /** Khác lựa chọn. Đổi thì gọi `onChange`. */
     hoveredId(): string | null;
-    /**
-     * Point one drawing out without selecting it — the object tree's row under
-     * the pointer (K-88). Drawn with its handles; `null` takes it off.
-     */
     highlight(id: string | null): void;
     highlightedId(): string | null;
     update(id: string, patch: DrawingPatch): void;
     /**
-     * `update` cho nhiều hình trong một bước hoàn tác (sửa cả nhóm); sửa liền tay cùng các id và
-     * cùng các trường thì gộp. Từ chối như `update` (ném lỗi) và khi đó không đổi hình nào.
+     * Một bước hoàn tác cho cả nhóm; sửa liên tiếp cùng id và cùng trường thì gộp. Một hình bị từ
+     * chối thì ném lỗi và không đổi hình nào.
      */
     updateMany(ids: readonly string[], patch: DrawingPatch): void;
-    /** Replace a fib's level set, or hand it back to the defaults with `null`. A kind with no levels is left alone rather than refused. */
+    /** Null: về mặc định. Loại hình không có mức thì bỏ qua. */
     setLevels(id: string, levels: readonly FibLevel[] | null): void;
     remove(id: string): void;
     /**
-     * Lấy lại lần đặt hình `id` khi đó là bước mới nhất trong lịch sử: hình mất và không còn bước
-     * nào để hoàn tác hay làm lại. Bước mới nhất là việc khác thì không đổi gì và trả false.
+     * Chỉ khi lần đặt `id` là bước mới nhất: hình mất và không còn bước để hoàn tác hay làm lại.
+     * Không phải thì trả false, không đổi gì.
      */
     takeBack(id: string): boolean;
     deleteSelected(): void;
@@ -433,24 +353,17 @@ export interface IDrawings {
     canRedo(): boolean;
     onChange(listener: () => void): Unsubscribe;
     /**
-     * Where a drawing's anchors sit on screen, in container pixels.
-     *
-     * The box its anchors span, clipped to the pane — not the extent of what is
-     * drawn, since a ray or extended line reaches past its anchors.
-     *
-     * `null` when there is no such drawing. Recompute on every pan and zoom;
-     * the box is pixels and the anchors are not.
+     * Hộp bao các neo, px, đã cắt theo khung. Tia và đường kéo dài có thể vẽ ra ngoài hộp. Phải
+     * tính lại sau mỗi lần cuộn hay phóng.
      */
     bounds(id: string): Rect | null;
-    /** Each anchor of a drawing in container pixels, unclipped; empty when there is no such drawing. */
+    /** Px trong khung chứa, không cắt; rỗng khi không có hình ấy. */
     points(id: string): readonly { readonly x: number; readonly y: number }[];
 }
 
-/** A horizontal level at a price: an alert, say. */
 export interface PriceLineOptions {
     readonly price: number;
     readonly color: string;
-    /** A few words drawn over the line at the plot's right end. */
     readonly label?: string;
 }
 
@@ -460,12 +373,10 @@ export interface IPriceLine {
 }
 
 export interface ContextMenuEvent {
-    /** Pointer position, relative to the chart container. */
     readonly x: number;
     readonly y: number;
-    /** The drawing under the pointer, or null for bare chart. */
+    /** Null: không có hình nào dưới con trỏ. */
     readonly drawingId: string | null;
-    /** Which part of the chart was clicked. The price axis has its own menu. */
     readonly region: 'plot' | 'priceAxis' | 'timeAxis';
 }
 
@@ -476,10 +387,8 @@ export interface HistoryState {
 }
 
 /**
- * A scale of a series' own rather than its pane's, shared by every series in
- * the pane given the same `group`: one indicator's plots, levels and fills
- * read one scale together. `"left"` labels it on the left axis; `"overlay"`
- * labels it nowhere. The pane's own axis neither covers it nor moves for it.
+ * Thang riêng, dùng chung bởi các series cùng `group` trong khung. `left`: có nhãn ở trục trái;
+ * `overlay`: không có nhãn. Trục của khung không tính theo nó.
  */
 export interface OwnScale {
     readonly group: string;
@@ -487,17 +396,15 @@ export interface OwnScale {
 }
 
 export interface PriceLayerOptions {
-    /** Pane to draw in. Defaults to the main pane. */
+    /** Mặc định khung chính. */
     readonly paneId?: string;
-    /** Defaults to candlesticks. */
     readonly type?: ChartSeriesType;
-    /** One colour for the whole layer, or null for the theme's up/down candles and line. */
+    /** Null: màu của giao diện. */
     readonly color?: string | null;
-    /** Absent: the pane's own scale. */
+    /** Vắng: thang của khung. */
     readonly ownScale?: OwnScale | null;
 }
 
-/** The chart's own bars drawn again, in some pane, in a style of their own. */
 export interface IPriceLayer {
     setType(type: ChartSeriesType): void;
     setColor(color: string | null): void;
@@ -511,26 +418,23 @@ export interface IChart {
     addVolumeLayer(options: VolumeLayerOptions): IVolumeLayer;
     addLineSeries(options?: LineSeriesOptions): ILineSeries;
     addPriceLayer(options?: PriceLayerOptions): IPriceLayer;
-    /** `index` is clamped to at least 1: nothing goes above the main pane. Omitted, the pane goes last. */
+    /** `index` tối thiểu là 1: không khung nào nằm trên khung chính. Vắng: xếp cuối. */
     addPane(id: string, heightRatio?: number, index?: number): void;
-    /**
-     * Restore pane heights saved from `paneHeights()`. Unknown ids and the main
-     * pane (which takes whatever the others leave) are ignored.
-     */
+    /** Bỏ qua id lạ và khung chính (khung chính lấy phần còn lại). */
     setPaneHeights(ratios: Readonly<Record<string, number>>): void;
-    /** Current height ratio of every pane by id, in the unit `setPaneHeights` accepts. */
+    /** Theo id khung, cùng đơn vị với `setPaneHeights`. */
     paneHeights(): Record<string, number>;
-    /** Fires after the pane rects change: resize, add/remove/move, divider drag, setPaneHeights. */
+    /**
+     * Gọi sau khi khung của các pane đổi: đổi cỡ, thêm, bỏ, dời, kéo vạch chia, `setPaneHeights`.
+     */
     subscribeLayoutChange(listener: () => void): Unsubscribe;
     removePane(id: string): void;
-    /** Every pane, top to bottom, with its current height. The main pane is always first. */
     panes(): readonly { readonly id: string; readonly heightRatio: number }[];
-    /** Move a pane up or down among the others. The main pane neither moves nor is moved past. */
+    /** Khung chính không dời, và không khung nào vượt qua nó. */
     movePane(id: string, delta: number): void;
     paneScale(id: string): PriceScale | null;
-    /** The scale a group of series in a pane reads (see {@link OwnScale}), or null while none does. */
+    /** Null khi không series nào dùng nhóm ấy. */
     ownScale(paneId: string, group: string): PriceScale | null;
-    /** How a pane's own axis is drawn and read, set independently per pane. */
     setPaneScale(
         id: string,
         settings: {
@@ -540,325 +444,216 @@ export interface IChart {
         },
     ): void;
     paneRect(id: string): Rect;
-    /**
-     * Linear or logarithmic, for the main price pane.
-     *
-     * On a logarithmic scale equal percentage moves take equal height, so a
-     * long price history stays readable instead of flattening out early moves.
-     */
+    /** Cho khung giá chính. */
     setPriceScaleMode(mode: PriceScaleMode): void;
     priceScaleMode(): PriceScaleMode;
-    /** Which edge the price axis occupies. */
     setPriceAxisPlacement(placement: PriceAxisPlacement): void;
     priceAxisPlacement(): PriceAxisPlacement;
-    /**
-     * Put a pane's axis back on auto-fit, or take it off. Redraws now, so the
-     * button that asked for it is answered without a pointer move (K-33).
-     */
+    /** Vẽ lại ngay, không chờ con trỏ di chuyển. */
     setAutoScale(paneId: string, on: boolean): void;
-    /**
-     * Back to the framing a chart opens with: the default bar spacing, the
-     * newest bar at the right edge with the right margin, every pane on
-     * auto-fit. The scale mode is the reader's choice and is kept (K-34).
-     */
+    /** Khoảng cách nến mặc định, nến mới nhất ở mép phải, mọi khung tự co. Giữ kiểu thang giá. */
     resetViewport(): void;
-    /** Only the time axis of `resetViewport`: default spacing at the newest bar. */
+    /** Chỉ trục thời gian của `resetViewport`. */
     resetTimeScale(): void;
-    /** The newest bar at the right edge, keeping the zoom. Ends a glide and a pinned crosshair. */
+    /** Giữ mức phóng; dừng đà trượt và bỏ chữ thập đã ghim. */
     scrollToRealtime(): void;
-    /** Whether the newest bar sits at the right edge, where `scrollToRealtime` puts it. */
+    /** Nến mới nhất đang ở vị trí `scrollToRealtime` đặt nó. */
     isAtRealtime(): boolean;
     /**
-     * The oldest bar at the left edge, keeping the zoom. Pages the rest of
-     * the history in first (up to the paging cap), so it is the first bar
-     * there is, not the first one loaded.
+     * Tải hết lịch sử trước (tới giới hạn số trang), nên là nến đầu tiên thật, không phải nến đầu
+     * đang giữ.
      */
     scrollToStart(): Promise<void>;
-    /**
-     * Zoom the time axis by `factor` (below 1 is in). At the newest bar it
-     * holds the right edge, so the newest bar stays on screen; elsewhere it
-     * zooms about the centre (K-46).
-     */
+    /** `factor` nhỏ hơn 1 là phóng to. Đang ở nến mới nhất thì giữ mép phải, không thì giữ tâm. */
     zoomBy(factor: number): void;
     /**
-     * Centre the last bar at or before a timestamp (a date with no session
-     * lands on the session before it), paging older history in first when the
-     * time is before it. A time before all of it puts the first bar at the
-     * left edge, and the result says so.
+     * Đưa nến cuối không muộn hơn `time` vào giữa, tải thêm lịch sử nếu cần. Sớm hơn mọi nến thì
+     * nến đầu ở mép trái và `reached` là false.
      */
     goToTime(time: number): Promise<NavigationResult>;
-    /**
-     * Frame one of the standard spans back from the newest bar, paging history
-     * in until it is covered, anchored at the right edge.
-     */
     applyRangePreset(presetId: string): Promise<NavigationResult>;
-    /** Bars of empty space kept after the newest one. */
+    /** Số nến trống sau nến mới nhất. */
     setRightMargin(bars: number): void;
     rightMargin(): number;
-    /** The previous-close line and its axis label. */
     setPreviousCloseLine(visible: boolean): void;
     previousCloseLineVisible(): boolean;
-    /** The bar countdown under the last-price label. */
     setCountdownVisible(visible: boolean): void;
     countdownVisible(): boolean;
     setWatermarkVisible(visible: boolean): void;
     watermarkVisible(): boolean;
-    /** Snap the crosshair's price to the nearest of the bar's open, high, low and close. */
     setCrosshairMagnet(on: boolean): void;
     crosshairMagnet(): boolean;
-    /** Each indicator's latest value as a label on its axis. */
     setIndicatorValueLabels(visible: boolean): void;
     indicatorValueLabels(): boolean;
-    /** The price-axis tick labels as last drawn on a pane, top to bottom. */
+    /** Như lần vẽ gần nhất, từ trên xuống. */
     axisTicks(paneId: string): readonly PriceTick[];
-    /** The boxed labels on the price axes as last drawn: last price, previous close, levels, values. */
+    /** Các nhãn có khung như lần vẽ gần nhất. */
     axisLabels(): readonly AxisLabelBox[];
-    /** The faint symbol and interval behind the bars. */
+    /** Chữ mờ sau nến. */
     setWatermark(watermark: { symbol: string; timeframe: string } | null): void;
-    /** The previous session close, as a reference line. */
     setPreviousClose(price: number | null): void;
-    /**
-     * A level across the price pane with its price boxed on the axis. Never
-     * part of autoscale: a level far from the market must not squash the bars.
-     */
+    /** Không tính vào tự co của thang. */
     addPriceLine(options: PriceLineOptions): IPriceLine;
-    /**
-     * Dividends, splits and earnings to mark on the time axis.
-     *
-     * Given in time rather than pixels, so a marker stays correct when the
-     * chart scrolls. An event outside the loaded bars is simply not drawn.
-     */
+    /** Theo thời điểm, không theo px; sự kiện ngoài các nến đang giữ không được vẽ. */
     setEvents(events: readonly ChartEvent[]): void;
-    /** Label the high and low of what is on screen. */
     setRangeLabels(visible: boolean): void;
-    /** The visible range's volume profile on the price pane (VPVR); null takes it away. */
+    /** Null: tắt. */
     setVolumeProfile(options: VolumeProfileOptions | null): void;
-    /** The instrument's tick grid and the exchange's auctions, for every volume profile on this chart. */
+    /** Dùng cho mọi biểu đồ khối lượng theo giá của biểu đồ này. */
     setProfileMarket(market: ProfileMarket): void;
-    /**
-     * The visible-range profile as last drawn, or with an id a fixed-range
-     * profile drawing's; null when there is none.
-     */
+    /** Vắng `drawingId`: bản của miền đang thấy; có thì bản của hình ấy. */
     volumeProfile(drawingId?: string): VolumeProfile | null;
     rangeLabelsVisible(): boolean;
     setLastPriceLine(visible: boolean): void;
     lastPriceLineVisible(): boolean;
-    /**
-     * A second line under the last price on the axis — the time left in the
-     * bar, as TradingView shows it. Null removes it.
-     *
-     * Text rather than a timestamp: what "left" means depends on the exchange's
-     * calendar and the timeframe, which are the application's to know.
-     */
+    /** Dòng thứ hai dưới giá cuối trên trục; null thì bỏ. */
     setLastPriceCountdown(text: string | null): void;
     setSeriesType(type: ChartSeriesType): void;
     seriesType(): ChartSeriesType;
-    /**
-     * Where older history comes from as the reader pans back. Null stops
-     * paging: a replay, or a derived series older raw bars cannot extend.
-     */
+    /** Null: ngừng tải thêm lịch sử. */
     setDataSource(source: ChartDataSource | null, base?: HistoryBase, pageSize?: number): void;
     timeScale(): TimeScale;
-    /** The main pane's price scale. Other panes keep their own. */
+    /** Của khung chính. */
     priceScale(): PriceScale;
     subscribeCrosshairMove(listener: (position: CrosshairPosition | null) => void): Unsubscribe;
-    /**
-     * Show a crosshair at a time this chart's own pointer is not over. Null clears it.
-     *
-     * Separate from the pointer's own crosshair since the two can be live at
-     * once, and a borrowed crosshair must not fire the move subscription back.
-     */
+    /** Null: xoá. Không gọi ngược `subscribeCrosshairMove`, kẻo hai biểu đồ gọi nhau mãi. */
     setLinkedCrosshair(time: number | null): void;
-    /**
-     * A secondary click on the chart, or a finger held on a drawing. The
-     * drawing under the pointer is selected first.
-     */
+    /** Bấm chuột phải, hay giữ ngón tay trên hình. Hình dưới con trỏ được chọn trước khi gọi. */
     subscribeContextMenu(listener: (event: ContextMenuEvent) => void): Unsubscribe;
     /**
-     * The crosshair a finger left behind: fires with its position when a
-     * long-press is lifted, and with null when the pin goes (a tap on empty
-     * chart, a pan, Escape). While pinned, the move subscription keeps
-     * reporting that bar, so a legend keeps reading it.
+     * Vị trí chữ thập ngón tay để lại khi nhấc; null khi bỏ ghim. Đang ghim thì
+     * `subscribeCrosshairMove` vẫn báo nến ấy.
      */
     subscribeCrosshairPin(listener: (position: CrosshairPosition | null) => void): Unsubscribe;
     /**
-     * End a finger's glide now. Anything that moves the view through the time
-     * scale already ends it; this is for a host control that is about to.
+     * Mọi lần dời khung nhìn qua trục thời gian đã tự dừng đà; hàm này cho điều khiển của host sắp
+     * dời.
      */
     stopMomentum(): void;
-    /** The bars the chart currently holds, including any history loaded since. */
     bars(): readonly Bar[];
-    /** Số nến đang giữ, không chép mảng như `bars()`: dùng cho đường nóng (rê chuột, kéo). */
+    /** Không chép mảng như `bars()`, dùng ở đường nóng. */
     barCount(): number;
-    /** Nến ở chỉ số `index` (0 là nến cũ nhất), không chép mảng; ngoài miền thì `undefined`. */
+    /** 0 là nến cũ nhất; không chép mảng; ngoài miền thì `undefined`. */
     barAt(index: number): Bar | undefined;
-    /**
-     * Fires whenever the series changes — replaced, appended to, or extended
-     * backwards by a loaded history page.
-     *
-     * Loading older history renumbers every bar, so anything derived from bar
-     * indices must be recomputed here.
-     */
+    /** Nối thêm lịch sử làm đổi chỉ số của mọi nến: thứ gì tính theo chỉ số phải tính lại ở đây. */
     subscribeDataChange(listener: () => void): Unsubscribe;
     resize(width: number, height: number): void;
     historyState(): HistoryState | null;
-    /** Called whenever loading, exhaustion or failure changes. */
     subscribeHistoryState(listener: (state: HistoryState) => void): Unsubscribe;
     retryHistory(): void;
     drawings(): IDrawings;
-    /**
-     * The range being measured, or the measuring drawing selected, as numbers;
-     * null when there is none. Told on every change while one is drawn or
-     * dragged, so a host can show it beside the chart (WP-21).
-     */
+    /** Null khi không đo gì; gọi ở mỗi thay đổi trong lúc kéo. */
     subscribeMeasure(listener: (measure: Measurement | null) => void): Unsubscribe;
     locale(): string;
     theme(): ChartTheme;
 
-    /** Restyle at runtime. Each takes a partial and keeps what it is not given. */
+    /** Trường vắng giữ giá trị cũ. */
     setCandleStyle(style: Partial<CandleStyle>): void;
     candleStyle(): CandleStyle;
     setVolumeStyle(style: Partial<VolumeStyle>): void;
     volumeStyle(): VolumeStyle;
     setGridStyle(style: Partial<GridStyle>): void;
     gridStyle(): GridStyle;
-    /** Axis text and border. */
     setAxisStyle(style: Partial<AxisStyle>): void;
     axisStyle(): AxisStyle;
-    /**
-     * Which grid lines to draw, per axis — horizontal lines are price levels,
-     * vertical ones are dates. A partial patch, like every other style setter
-     * here: naming one axis says nothing about the other.
-     */
+    /** Đường ngang là mức giá, đường dọc là thời gian. Trường vắng giữ giá trị cũ. */
     setGridVisible(visible: Partial<GridVisibility>): void;
     gridVisible(): GridVisibility;
     setCrosshairStyle(style: Partial<CrosshairStyle>): void;
     crosshairStyle(): CrosshairStyle;
-    /** Fixed decimals on the price axis, or null to let the tick step decide. */
     setPricePrecision(precision: number | null): void;
     pricePrecision(): number | null;
     /**
-     * A price as the chart prints its last-price, previous-close and high/low
-     * labels: at the precision, or with more decimals when the price carries
-     * more (see `priceDecimals`). So a legend beside the chart can print the
-     * same text the axis does.
+     * Theo độ chính xác, hoặc nhiều chữ số hơn khi chính giá có nhiều hơn (xem `priceDecimals`).
      */
     formatPrice(price: number): string;
     /**
-     * Whether the series' prices are prints from the market (the default),
-     * whose own digits labels keep, or derived — Heikin Ashi, Renko and the
-     * like — whose computed digits are noise and are printed at the precision.
+     * True: giá in nguyên số chữ số của nó. False: giá tính ra (Heikin Ashi, Renko), in theo độ
+     * chính xác.
      */
     setExactPrices(exact: boolean): void;
     exactPrices(): boolean;
     /**
-     * The real last trade, for a series of derived prices: the last-price
-     * line and label show its close, coloured by its own direction, instead
-     * of the drawn bar's (TradingView's "real prices on price scale"). Null
-     * shows the drawn bar's.
+     * Với chuỗi giá tính ra: đường và nhãn giá cuối lấy giá này thay cho nến đang vẽ. Null: theo
+     * nến đang vẽ.
      */
     setRealPrice(bar: { readonly open: number; readonly close: number } | null): void;
     /**
-     * The real bars a derived series (Heikin Ashi, Renko…) was computed from,
-     * oldest first: drawings that read the market's prices — a forecast's close
-     * and outcome, a bars pattern's copy — read these, a drawn bar standing for
-     * the last real one at or before its time. Null reads the series itself.
+     * Nến thật mà chuỗi giá tính ra dựa vào, cũ nhất trước; hình cần giá thị trường đọc chúng.
+     * Null: đọc chính chuỗi đang vẽ.
      */
     setSourceBars(bars: readonly Bar[] | null): void;
-    /**
-     * The text of the last-price label as the axis last drew it, or null when
-     * none is on screen (no bars, the line turned off, the price out of view).
-     */
+    /** Như lần vẽ gần nhất; null khi không có nhãn trên màn hình. */
     lastPriceLabel(): string | null;
-    /** The crosshair's price label as the axis last drew it, or null when none is drawn. */
+    /** Như lần vẽ gần nhất; null khi không vẽ. */
     crosshairLabel(): string | null;
-    /** Dark or light. A repaint rather than a rebuild: viewport and drawings are kept. */
     setTheme(theme: ChartTheme): void;
     theme(): ChartTheme;
     setTimeZone(timeZone: string): void;
     timeZone(): string;
-    /** A PNG of every layer composited, or null where the platform cannot make one. */
+    /** Null khi trình duyệt không tạo được ảnh. */
     toDataURL(): string | null;
     destroy(): void;
 }
 
 const MAIN_PANE = 'main';
-/** The colours a note is made with in each theme: followed when the theme changes. */
+/** Màu chữ mặc định của từng giao diện: hình đang dùng màu này thì đổi theo giao diện. */
 const THEME_FOREGROUNDS: ReadonlySet<string> = new Set([
     DARK_THEME.axis.textColor,
     LIGHT_THEME.axis.textColor,
 ]);
-/** A new note's size (K-90): read at a glance, unlike a line's 12px label. */
+/** Px. */
 const TEXT_FONT_SIZE = 14;
 const VOLUME_PANE = 'volume';
 const DEFAULT_HISTORY_PAGE = 300;
-/** Tỉ lệ chiều cao mặc định của khung khối lượng; xuất ra để host trả về đúng mức này. */
 export const VOLUME_HEIGHT_RATIO = 0.18;
-/**
- * How much of the price pane an overlaid volume histogram may rise into.
- *
- * Expressed as the top margin of its own scale: the tallest bar in view
- * reaches 20% of the way up, which keeps it clear of all but the lowest
- * candles.
- */
+/** Lề trên của thang ẩn: cột cao nhất chiếm 20% chiều cao khung. */
 const VOLUME_OVERLAY_TOP_MARGIN = 0.8;
-/** Gap either side of the widest label in the price gutter, in pixels. */
 const PRICE_AXIS_TRAILING_GAP = 8;
-/** Tỉ lệ chiều cao mặc định của khung chỉ báo mới (`addPane`). */
 export const INDICATOR_HEIGHT_RATIO = 0.18;
 const MIN_MAIN_RATIO = 0.3;
 
-/** How close, as a share of the visible price span, the magnet reaches. */
-/** The three things an analyst means by "snap to the candles". */
 export const MAGNET_STRENGTHS = ['off', 'weak', 'strong'] as const;
 
 export type MagnetStrength = (typeof MAGNET_STRENGTHS)[number];
 
-/** How visible another chart's crosshair is on this one. Fainter than your own. */
 const LINKED_CROSSHAIR_ALPHA = 0.5;
 
 const MAGNET_THRESHOLD_RATIO = 0.015;
 
-/** The placement bubble stands this far above the finger, clear of a fingertip (K-83). */
+/** Px; bong bóng đứng trên đầu ngón tay. */
 const BUBBLE_ABOVE = 48;
 const BUBBLE_PAD = 6;
 const BUBBLE_LINE = 16;
 
-/** How a pane decides its own vertical range. */
 type PaneKind = 'price' | 'indicator';
 
 interface PaneEntry {
     readonly id: string;
     heightRatio: number;
-    /** What it was created with, so a double click can put it back. */
     readonly defaultHeightRatio: number;
     readonly kind: PaneKind;
     readonly priceScale: PriceScale;
 }
 
-/** How close to a divider counts as grabbing it. Generous, since the divider itself is one pixel. */
 const DIVIDER_GRAB = 4;
 
-/** The same for a fingertip, which covers ~40px and hides the line it is on (K-20). */
+/** Px, rộng hơn vì đầu ngón tay che mất vạch. */
 const TOUCH_DIVIDER_GRAB = 12;
 
-/** The grip drawn on a divider for a finger: a short bar, centred on the plot. */
+/** Tay nắm cho ngón tay. */
 const DIVIDER_GRIP_WIDTH = 28;
 const DIVIDER_GRIP_HEIGHT = 4;
 
-/** A pane may not be dragged below this, in pixels. */
+/** Px. */
 const MIN_PANE_HEIGHT = 24;
 
-/** Bars of space after the newest one until a reader chooses otherwise, as TradingView opens. */
 const DEFAULT_RIGHT_MARGIN = 5;
 
-/** The most history pages one jump (a date, a preset, Home) asks for before giving up. */
+/** Số trang lịch sử tối đa của một lần nhảy. */
 const MAX_NAVIGATION_PAGES = 20;
 
-/**
- * Which axis label keeps its place when two collide (K-40). The crosshair's
- * is drawn on the overlay above all of them, so it is not in the contest.
- */
+/** Nhãn nào giữ chỗ khi hai nhãn chồng nhau. Nhãn chữ thập vẽ ở lớp trên nên không tranh chỗ. */
 const LABEL_PRIORITY = {
     lastPrice: 4,
     previousClose: 3,
@@ -867,10 +662,9 @@ const LABEL_PRIORITY = {
     value: 1,
 } as const;
 
-/** The visible-range profile's key among the chart's profiles; a drawing's is its id. */
+/** Khoá của bản theo miền đang thấy; bản của hình dùng id hình. */
 const VISIBLE_PROFILE = '__visible__';
 
-/** What a profile is computed with, beyond the bars it covers. */
 type ProfileSettings = Pick<
     VolumeProfileOptions,
     'rows' | 'valueArea' | 'excludeAuction' | 'developingPoc'
@@ -880,10 +674,9 @@ function clamp01(value: number): number {
     return Math.min(1, Math.max(0, value));
 }
 
-/** Half the height of a tick label's text, for hiding the ones a boxed label covers. */
+/** Px; để ẩn số trục bị nhãn có khung che. */
 const TICK_HALF_HEIGHT = 7;
 
-/** A boxed axis label placed for this frame. */
 interface AxisLabelEntry extends AxisLabelBox {
     readonly y: number;
     readonly background: string;
@@ -894,30 +687,25 @@ interface LineEntry {
     readonly id: number;
     readonly paneId: string;
     style: LineStyle;
-    /** What the caller set; the rest of `style` is the theme's and follows it. */
     chosen: Partial<LineStyle>;
     points: readonly LinePoint[];
-    /** How to draw it. Absent means a plain line. */
     shape: PlotShape | 'line' | 'area';
     baseline: number;
-    /** For a band: the other bound, and how solid the fill is. */
+    /** Với dải: biên còn lại. */
     bound: readonly LinePoint[] | null;
     opacity: number;
-    /** Sparse signal markers on this series. */
     markers: readonly SeriesMarker[];
     axisLabel: LineAxisLabel;
     ownScale: OwnScale | null;
 }
 
-// Reached through globalThis so the package holds no bare reference to the
-// frame globals, which lint forbids precisely to keep them injectable.
+// Qua globalThis vì lint cấm gọi thẳng các hàm khung hình.
 const defaultRequestFrame = (callback: FrameRequestCallback): number =>
     globalThis.requestAnimationFrame(callback);
 const defaultCancelFrame = (handle: number): void => {
     globalThis.cancelAnimationFrame(handle);
 };
 
-/** How many anchors a preview needs before it is a drawing. Delegates to the store's own table. */
 function anchorCountForPreview(kind: DrawingKind): number {
     return anchorCountFor(kind);
 }
@@ -929,8 +717,8 @@ function mergeRange(a: PriceRange | null, b: PriceRange | null): PriceRange | nu
 }
 
 /**
- * Thấp nhất và cao nhất của các điểm có chỉ số trong `[from, to)`, bỏ điểm trống hay không hữu hạn.
- * Hai số thay vì một object mỗi điểm: autoscale chạy mỗi khung hình trên mọi điểm của mọi đường.
+ * Bỏ điểm trống hay không hữu hạn. Trả hai số thay vì một object mỗi điểm: chạy mỗi khung hình trên
+ * mọi điểm.
  */
 function pointsRange(points: readonly LinePoint[], from: number, to: number): PriceRange | null {
     let min = Infinity;
@@ -948,7 +736,7 @@ interface VolumeLayerEntry {
     readonly paneId: string;
     readonly mode: 'base' | 'overlay';
     style: VolumeStyle;
-    /** The hidden scale an overlay stands on; null for a base layer, which uses its pane's axis. */
+    /** Null: lớp `base`, dùng trục của khung. */
     readonly scale: PriceScale | null;
 }
 
@@ -959,7 +747,6 @@ interface PriceLayerEntry {
     ownScale: OwnScale | null;
 }
 
-/** The key one pane's group of own-scale series is held under. */
 function ownScaleKey(paneId: string, group: string): string {
     return `${paneId}\u0000${group}`;
 }
@@ -975,8 +762,7 @@ class Chart implements IChart {
     readonly #layout = new PaneLayout();
     readonly #layers: LayerStack;
     readonly #scheduler: RenderScheduler;
-    // Bounded by the bars it shows: a pan or a glide stops with a few still on
-    // screen rather than leaving an empty chart (K-35, C3).
+    // Chặn cuộn theo số nến, để luôn còn vài nến trên màn hình.
     readonly #timeScale = new TimeScale({ barCount: () => this.#store.length });
     readonly #pointer: PointerController;
     readonly #locale: string;
@@ -987,12 +773,11 @@ class Chart implements IChart {
     readonly #panes: PaneEntry[] = [];
     readonly #lines: LineEntry[] = [];
     readonly #priceLayers: PriceLayerEntry[] = [];
-    /** Scales of series' own (OwnScale), by ownScaleKey; made on first use. */
+    /** Khoá theo `ownScaleKey`, tạo khi cần. */
     readonly #ownScales = new Map<string, PriceScale>();
     /**
-     * Panes nothing reads the axis of — every series in them is on a scale of
-     * its own — by pane id, with the group whose scale the axis then reads, so
-     * it never shows an empty scale's -1..1 (WP-14 review I-2).
+     * Khung mà mọi series đều dùng thang riêng: trục đọc thang của nhóm này, kẻo hiện -1..1 của một
+     * thang rỗng.
      */
     readonly #adopted = new Map<string, string>();
     readonly #volumeLayers: VolumeLayerEntry[] = [];
@@ -1000,27 +785,20 @@ class Chart implements IChart {
     #lastPriceLine = true;
     readonly #dataListeners = new Set<() => void>();
     readonly #measureListeners = new Set<(measure: Measurement | null) => void>();
-    /** The last measure told, to tell only a change. */
+    /** Lần đo đã báo sau cùng, để chỉ báo khi đổi. */
     #measureTold = 'null';
     readonly #layoutListeners = new Set<() => void>();
     #layoutSignature = '';
     readonly #contextMenuListeners = new Set<(event: ContextMenuEvent) => void>();
     readonly #historyListeners = new Set<(state: HistoryState) => void>();
-    /** What the watermark says, or null when there is none. */
     #watermark: { readonly symbol: string; readonly timeframe: string } | null = null;
-    /** Dividends, splits and earnings to mark on the time axis. */
     #events: readonly ChartEvent[] = [];
-    /** Yesterday's close, drawn as a reference line. */
     #previousClose: number | null = null;
-    /** Levels drawn across the price pane, outside autoscale. */
     readonly #priceLines = new Set<{ options: PriceLineOptions }>();
-    /** Whether the high and low of the visible range are labelled. */
     #rangeLabels = false;
-    /** The visible-range volume profile's settings; null when it is off. */
     #profileOptions: VolumeProfileOptions | null = null;
-    /** Until the host says, a cent grid and no auctions. */
+    /** Mặc định tới khi host đặt. */
     #profileMarket: ProfileMarket = { tickAt: () => 0.01, isAuction: null };
-    /** Every profile on the chart with the key it was computed for (`#profileFor`). */
     readonly #profiles = new Map<
         string,
         { readonly key: string; readonly profile: VolumeProfile | null }
@@ -1030,29 +808,15 @@ class Chart implements IChart {
     readonly #tools: DrawingTools;
     readonly #drawingsApi: IDrawings;
     #nextLineId = 1;
-    /**
-     * How hard the magnet pulls.
-     *
-     * Three states rather than a boolean and a number: "off", "weak" and
-     * "strong" are the three things an analyst means, and a strength slider
-     * beside a toggle would be two controls for one decision.
-     */
     #magnetStrength: MagnetStrength = 'off';
-    /** Which chart this is, for the drawings pinned to one. */
     #drawingContext: DrawingContext | null = null;
-    /** Con trỏ và phím (Delete, Enter) có được chạm vào hình vẽ không; xem `setInteractive`. */
+    /** Xem `setInteractive`. */
     #drawingsInteractive = true;
-    /** A crosshair borrowed from another chart in the layout. */
     #linkedCrosshairTime: number | null = null;
     #gridStyle: GridStyle;
-    /**
-     * Whether a caller chose the grid colour. Until one does, the grid follows
-     * the theme; afterwards a theme switch must not undo their choice.
-     */
+    /** Host đã chọn màu lưới thì đổi giao diện không ghi đè. */
     #gridColorChosen = false;
-    /** The second line under the last price on the axis, or null. */
     #countdown: string | null = null;
-    /** Crosshair time formatters, rebuilt when the zone changes. */
     #crosshairTimeFormat: {
         zone: string;
         date: Intl.DateTimeFormat;
@@ -1065,20 +829,17 @@ class Chart implements IChart {
     #exactPrices = true;
     #realPrice: { readonly open: number; readonly close: number } | null = null;
     #sourceBars: readonly Bar[] | null = null;
-    /** What the last-price label said when it was last drawn. */
     #drawnLastPriceLabel: string | null = null;
-    /** What the crosshair's price label said when it was last drawn. */
     #drawnCrosshairLabel: string | null = null;
     #previousCloseLine = true;
     #countdownVisible = true;
     #watermarkVisible = true;
     #crosshairMagnet = false;
     #indicatorValues = false;
-    /** Each pane's tick labels as last drawn, after the boxed labels hid what they cover. */
     #drawnTicks = new Map<string, readonly PriceTick[]>();
-    /** The boxed axis labels for this frame, placed once and read by the grid and the series layer. */
+    /** Tính một lần mỗi khung hình; lưới và lớp series cùng đọc. */
     #axisLabels: AxisLabelEntry[] = [];
-    /** Counts host jumps (a date, a preset, Home, End, reset), so a later one overrules a slower earlier one. */
+    /** Đếm các lần nhảy của host, để lần sau thắng lần trước còn đang tải. */
     #navigation = 0;
 
     #candleStyle: CandleStyle;
@@ -1091,7 +852,6 @@ class Chart implements IChart {
     #rendering = false;
     #history: HistoryLoader | null = null;
     #destroyed = false;
-    /** Whether the screen is worked by finger, as the host or the media query said. */
     readonly #coarseScreen: boolean;
 
     constructor(container: HTMLElement, options: ChartOptions) {
@@ -1108,8 +868,7 @@ class Chart implements IChart {
         this.#coarseScreen =
             options.coarsePointer ?? globalThis.matchMedia?.('(pointer: coarse)').matches ?? false;
 
-        // A div with no tabindex never receives keydown from a real user, which
-        // would leave every keyboard shortcut unreachable outside tests.
+        // Div không có tabindex không bao giờ nhận keydown.
         if (container.tabIndex < 0) container.tabIndex = 0;
 
         this.#panes.push(this.#makePane(MAIN_PANE, 1, 'price'));
@@ -1140,14 +899,11 @@ class Chart implements IChart {
             accepts: (kind, anchors) =>
                 kind !== 'forecast' || isForecast(anchors[0]!, anchors[1]!, this.#projection()),
             tolerance: () => this.#hitTolerance(),
-            // A drawing is made for the chart it is drawn on (K-81): kept to its
-            // symbol, so switching to another one does not carry it across.
+            // Hình gắn với mã đang mở, nên đổi mã thì nó ẩn.
             scope: () =>
                 this.#drawingContext === null ? {} : { symbols: [this.#drawingContext.symbol] },
             drawings: () => this.#here(),
-            // A note is for reading: 14px in the theme's own foreground, not a
-            // line's blue 12px (K-90). Read at creation, so it suits the theme the
-            // note was written in.
+            // Màu chữ của giao diện lúc tạo.
             style: (kind) =>
                 TEXT_KINDS.has(kind)
                     ? { color: this.#axisStyle.textColor, fontSize: TEXT_FONT_SIZE }
@@ -1173,20 +929,16 @@ class Chart implements IChart {
                 resetPanes: () => this.#resetPanes(),
             },
             intercept: {
-                // A drawing tool, or a drawing under the pointer, claims the gesture:
-                // dragging a trendline must not also pan the chart underneath it.
+                // Công cụ vẽ hay hình dưới con trỏ giữ cử chỉ, để kéo hình không cuộn biểu đồ.
                 shouldHandle: (point) =>
                     this.#drawingsInteractive &&
                     (this.#tools.active() !== null || this.#drawingAt(point) !== null),
                 backgroundClick: () => {
-                    // Clicking empty chart ends the selection, as it does in every
-                    // product a broker has used. The drawing layer declines to
-                    // intercept here so that a drag still pans, so the click arrives
-                    // by this route instead.
+                    // Lớp hình vẽ không nhận cử chỉ ở chỗ trống (để kéo vẫn cuộn), nên bỏ chọn phải
+                    // làm ở đây.
                     if (this.#drawingStore.selectedId() !== null) this.#drawingStore.select(null);
                 },
-                // Một lần ấn bắt đầu khi còn sửa được (ngón tay chưa đi quá ngưỡng) không được
-                // cầm hình sau khi `setInteractive(false)`: mất quyền thì không làm gì tới khi nhấc.
+                // Lần ấn bắt đầu trước `setInteractive(false)`: bỏ qua cho tới khi nhấc.
                 down: (point) => {
                     if (!this.#drawingsInteractive) return;
                     this.#tools.pointerDown(point);
@@ -1211,16 +963,14 @@ class Chart implements IChart {
                     this.#invalidateDrawings();
                 },
                 longPress: (point) => {
-                    // With a tool armed a hold is part of drawing; only a drawing
-                    // already on the chart has a menu to show (TradingView mobile).
+                    // Đang cầm công cụ thì giữ tay là một phần của việc vẽ, không mở menu.
                     if (
                         !this.#drawingsInteractive ||
                         this.#tools.active() !== null ||
                         this.#drawingAt(point) === null
                     )
                         return false;
-                    // The press began a drag of the drawing; a hold means the menu,
-                    // so whatever it moved goes back first.
+                    // Lần ấn đã bắt đầu kéo hình: trả hình về chỗ cũ trước khi mở menu.
                     this.#tools.abortGesture();
                     this.#invalidateDrawings();
                     this.#openContextMenu(point);
@@ -1229,14 +979,12 @@ class Chart implements IChart {
                 contextMenu: (point) => this.#openContextMenu(point),
                 key: (key) => {
                     if (!this.#drawingsInteractive) return false;
-                    // Backspace as well as Delete: on a Mac keyboard there is no
-                    // Delete key, and expecting one is how a feature looks broken.
+                    // Bàn phím Mac không có phím Delete.
                     if (key === 'Delete' || key === 'Backspace') {
                         this.#tools.deleteSelected();
                         return true;
                     }
-                    // A path cannot know in advance how many points it will have, so
-                    // nothing else tells it when to stop.
+                    // Đường gấp khúc không có số điểm định trước, chỉ Enter kết thúc nó.
                     if (key === 'Enter') {
                         this.#tools.finishCreate();
                         this.#invalidateDrawings();
@@ -1248,17 +996,14 @@ class Chart implements IChart {
         });
         this.#pointer.attach();
         this.#pointer.onRangeChange(() => this.#scheduleRender());
-        // A finger gets bigger handles and a grip on each divider, so what it can
-        // grab looks grabbable; a mouse gets them back at their usual size.
+        // Tay nắm to hơn khi con trỏ là ngón tay.
         this.#pointer.onPointerTypeChange(() => {
             this.#layers.markDirty('grid');
             this.#invalidateDrawings();
         });
-        // Marking the overlay dirty is not drawing it: without this the crosshair
-        // appeared only when something else happened to request a frame.
+        // Đánh dấu lớp trên là bẩn chưa phải là vẽ: phải xin khung hình.
         this.#pointer.onCrosshairMove((position) => {
-            // The pointer leaving is `null`, and a drawing left lit while the reader
-            // is looking elsewhere makes the next click seem to come from nowhere.
+            // Con trỏ rời biểu đồ thì cũng bỏ hình đang sáng.
             this.#drawingStore.setHovered(
                 position === null ? null : this.#drawingAt({ x: position.x, y: position.y }),
             );
@@ -1280,8 +1025,6 @@ class Chart implements IChart {
             this.#resizeObserver.observe(container);
         }
     }
-
-    // ---------------------------------------------------------------- series
 
     addCandlestickSeries(style?: Partial<CandleStyle>): ICandlestickSeries {
         this.#hasCandles = true;
@@ -1309,9 +1052,7 @@ class Chart implements IChart {
         this.#volumeStyle = { ...this.#styles.volume, ...style };
         const overlay = options.overlay === true;
 
-        // Added once: a second call keeps the first volume rather than stacking one
-        // on it, in either mode — the pane and the overlay exclude each other, as
-        // they always did. addVolumeLayer itself is free to add both.
+        // Gọi lần hai thì giữ lớp đầu; `addVolumeLayer` thì thêm được nhiều lớp.
         const exists =
             this.#paneById(VOLUME_PANE) !== undefined ||
             this.#volumeLayers.some(
@@ -1329,8 +1070,7 @@ class Chart implements IChart {
         }
 
         return {
-            // Legacy handle from when there was one volume: it restyles every volume
-            // layer, since callers of it cannot name a layer.
+            // Đổi mọi lớp khối lượng, vì API này không nêu được lớp nào.
             setStyle: (next) => {
                 this.#volumeStyle = { ...this.#volumeStyle, ...next };
                 for (const layer of this.#volumeLayers) layer.style = { ...layer.style, ...next };
@@ -1346,7 +1086,6 @@ class Chart implements IChart {
         }
         let scale: PriceScale | null = null;
         if (options.mode === 'overlay') {
-            // No bottom margin: the bars stand on the floor of the host pane.
             scale = new PriceScale({
                 topMarginRatio: VOLUME_OVERLAY_TOP_MARGIN,
                 bottomMarginRatio: 0,
@@ -1377,12 +1116,11 @@ class Chart implements IChart {
         };
     }
 
-    /** Whether volume is this pane's own axis, as opposed to riding along on it. */
     #hasBaseVolume(paneId: string): boolean {
         return this.#volumeLayers.some((layer) => layer.paneId === paneId && layer.mode === 'base');
     }
 
-    /** Volume bars stand on the floor of a pane they own; every other pane keeps room below. */
+    /** Cột khối lượng đứng sát đáy khung của nó; khung khác giữ lề dưới. */
     #syncPaneMargins(pane: PaneEntry): void {
         if (this.#hasBaseVolume(pane.id)) pane.priceScale.setMargins(DEFAULT_MARGIN_RATIO, 0);
         else pane.priceScale.setMargins(DEFAULT_MARGIN_RATIO, DEFAULT_MARGIN_RATIO);
@@ -1410,7 +1148,7 @@ class Chart implements IChart {
 
         return {
             setPoints: (points) => {
-                // Dải vẫn là dải: chép như `setBand`, vì `drawBand` giữ bảng chỉ số theo mảng.
+                // Chép vì `drawBand` nhớ bảng chỉ số theo chính mảng này.
                 entry.points = entry.bound === null ? points : [...points];
                 this.#invalidateContent();
             },
@@ -1438,7 +1176,7 @@ class Chart implements IChart {
                 this.#invalidateContent();
             },
             setBand: (lower, upper, opacity) => {
-                // Bản chép của engine: `drawBand` giữ bảng chỉ số theo chính mảng này.
+                // Chép vì `drawBand` nhớ bảng chỉ số theo chính mảng này.
                 entry.points = [...lower];
                 entry.bound = [...upper];
                 entry.opacity = opacity;
@@ -1490,10 +1228,7 @@ class Chart implements IChart {
         };
     }
 
-    /**
-     * Make a scale for every group in use and drop the rest, and open the left
-     * gutter while any group is labelled there.
-     */
+    /** Tạo thang cho nhóm đang dùng, bỏ thang thừa, và mở lề trái khi có nhóm cần nhãn ở đó. */
     #syncOwnScales(): void {
         const wanted = new Set<string>();
         for (const entry of [...this.#lines, ...this.#priceLayers]) {
@@ -1507,7 +1242,7 @@ class Chart implements IChart {
         }
         this.#adopted.clear();
         for (const pane of this.#panes) {
-            // The price pane's axis is the candles'; a base volume's is volume's.
+            // Trục khung giá thuộc về nến, trục khung khối lượng thuộc về khối lượng.
             if (pane.kind === 'price' || this.#hasBaseVolume(pane.id)) continue;
             const mine = [...this.#lines, ...this.#priceLayers].filter(
                 (entry) => entry.paneId === pane.id,
@@ -1524,24 +1259,22 @@ class Chart implements IChart {
         const left = this.#leftScaleEntries().length > 0;
         if (this.#layout.secondaryAxis() !== left) {
             this.#layout.setSecondaryAxis(left);
-            // The plot's width changed, so every pane's transform did too.
+            // Đổi bề rộng vùng vẽ thì phép chiếu của mọi khung đều đổi.
             this.resize(this.#width, this.#height);
         }
     }
 
-    /** Series labelled on the left axis, in the order they were added. */
     #leftScaleEntries(): (LineEntry | PriceLayerEntry)[] {
         return [...this.#lines, ...this.#priceLayers].filter(
             (entry) => entry.ownScale?.side === 'left',
         );
     }
 
-    /** Whether a series reads its pane's axis: it has no scale of its own, or its pane adopted it. */
+    /** Series không có thang riêng, hoặc khung đã nhận thang của nhóm nó. */
     #readsPane(entry: LineEntry | PriceLayerEntry): boolean {
         return entry.ownScale === null || this.#adopted.get(entry.paneId) === entry.ownScale.group;
     }
 
-    /** The scale a series reads: its own group's, or its pane's. */
     #scaleOf(entry: LineEntry | PriceLayerEntry, pane: PaneEntry): PriceScale {
         const own = entry.ownScale;
         return own === null || this.#readsPane(entry)
@@ -1563,14 +1296,11 @@ class Chart implements IChart {
         return this.#seriesType;
     }
 
-    // ----------------------------------------------------------------- panes
-
     addPane(id: string, heightRatio = INDICATOR_HEIGHT_RATIO, index?: number): void {
         if (this.#paneById(id) !== undefined) {
             throw new RangeError(`Chart already has a pane with id "${id}"`);
         }
-        // Index 0 is the main pane, permanently.
-        // NaN would survive min/max and splice at 0, above main.
+        // Chỉ số 0 là của khung chính. NaN lọt qua min/max và `splice` sẽ chèn vào 0.
         const wanted = index === undefined || !Number.isFinite(index) ? this.#panes.length : index;
         const at = Math.min(Math.max(1, Math.trunc(wanted)), this.#panes.length);
         this.#panes.splice(at, 0, this.#makePane(id, heightRatio, 'indicator'));
@@ -1584,8 +1314,7 @@ class Chart implements IChart {
         if (at === -1) return;
 
         this.#panes.splice(at, 1);
-        // Series bound to a pane that no longer exists would otherwise fall back to
-        // the main scale, which is worse than not drawing them.
+        // Series của khung không còn sẽ rơi về thang chính nếu không bỏ.
         for (let i = this.#lines.length - 1; i >= 0; i -= 1) {
             if (this.#lines[i]!.paneId === id) this.#lines.splice(i, 1);
         }
@@ -1624,10 +1353,7 @@ class Chart implements IChart {
         return () => this.#layoutListeners.delete(listener);
     }
 
-    /**
-     * Notify only when a rect actually moved: a listener that answers by
-     * re-applying the same heights must not be able to start a loop.
-     */
+    /** Chỉ báo khi khung thật sự đổi, kẻo người nghe đặt lại cùng chiều cao thành vòng lặp. */
     #emitLayoutChange(): void {
         const signature = this.#panes
             .map((pane) => {
@@ -1641,8 +1367,7 @@ class Chart implements IChart {
             try {
                 listener();
             } catch (error) {
-                // One broken subscriber must not starve the rest; surface it without
-                // unwinding the chart's own operation.
+                // Một người nghe ném lỗi không được chặn những người còn lại.
                 queueMicrotask(() => {
                     throw error;
                 });
@@ -1660,8 +1385,7 @@ class Chart implements IChart {
         const at = this.#panes.findIndex((pane) => pane.id === id);
         if (at <= 0) return;
 
-        // Index 0 is the main pane, permanently: nothing may move into or past
-        // it, so the reorderable range is everything from 1 onward.
+        // Chỉ số 0 là của khung chính, nên chỉ dời được từ 1 trở đi.
         const target = Math.min(Math.max(1, at + delta), this.#panes.length - 1);
         if (target === at) return;
 
@@ -1689,8 +1413,7 @@ class Chart implements IChart {
         if (scale === null) return;
 
         if (settings.mode !== undefined) scale.setMode(settings.mode);
-        // The range first, then auto-scale: setting a range turns auto-scale off
-        // by itself, so doing it the other way round would undo the caller.
+        // Đặt khoảng giá tự tắt chế độ tự co, nên phải đặt trước.
         if (settings.range !== undefined && settings.range !== null) {
             scale.setManualRange(settings.range.min, settings.range.max);
         }
@@ -1710,17 +1433,11 @@ class Chart implements IChart {
         this.#invalidateContent();
     }
 
-    /**
-     * Centre the last bar at or before `time`, paging older history first when the
-     * time is before what is held. Before all of the history there is, the
-     * first bar goes to the left edge instead: centring it would show half a
-     * screen of nothing (CHART-6).
-     */
+    /** Trước mọi lịch sử thì đặt nến đầu ở mép trái: đưa vào giữa sẽ trống nửa màn hình. */
     async goToTime(time: number): Promise<NavigationResult> {
         const ticket = this.#startOver();
         const newest = this.#store.at(this.#store.length - 1);
-        // At or after the newest bar is "now": the newest bar at the right edge,
-        // not centred over half a screen of future.
+        // Từ nến mới nhất trở đi: đưa nến ấy về mép phải.
         if (newest !== undefined && time >= newest.time) {
             this.#timeScale.scrollToLatest(this.#store.length);
             this.#invalidateContent();
@@ -1732,8 +1449,7 @@ class Chart implements IChart {
         if (this.#superseded(ticket))
             return { reached: true, earliest: this.#store.at(0)?.time ?? null };
 
-        // Nến cuối cùng tại hay trước thời điểm: ngày không có phiên thì là phiên liền trước, như
-        // thị trường hôm ấy (MERIX, kế hoạch 1e task 14; BI lấy nến sau).
+        // Nến cuối không muộn hơn `time`.
         const after = indexAtOrAfter(this.#store, time);
         if (after === null) return { reached: false, earliest: null };
         const index = after > 0 && this.#store.at(after)!.time > time ? after - 1 : after;
@@ -1746,17 +1462,12 @@ class Chart implements IChart {
             : { reached, shortfall: shortfallOf(outcome), earliest: this.#store.at(0)!.time };
     }
 
-    /** Page history until `done`, or say why not; a chart with no source has nothing older. */
+    /** Tải lịch sử tới khi `done`, và trả lý do dừng. */
     async #loadUntil(done: () => boolean): Promise<LoadOutcome | 'detached'> {
         if (this.#history === null) return done() ? 'done' : 'detached';
         return this.#history.loadUntil(done, MAX_NAVIGATION_PAGES);
     }
 
-    /**
-     * Frame a preset's span back from the newest bar. History is paged until
-     * the span is covered, and the frame is anchored at the right edge: when
-     * the spacing limits cannot fit it, the newest bar is what stays (CHART-16).
-     */
     async applyRangePreset(presetId: string): Promise<NavigationResult> {
         const ticket = this.#startOver();
         const newest = this.#store.at(this.#store.length - 1)?.time;
@@ -1786,9 +1497,7 @@ class Chart implements IChart {
     resetViewport(): void {
         this.#startOver();
         this.#defaultTimeFrame();
-        // Every pane's price back on auto, so nothing is left squashed under a
-        // window it was not sized for. The mode stays: a reader on log who
-        // resets wants the default framing on log (K-34).
+        // Giữ kiểu thang giá.
         for (const pane of this.#panes) pane.priceScale.setAutoScale(true);
         this.#invalidateContent();
     }
@@ -1811,8 +1520,7 @@ class Chart implements IChart {
 
     async scrollToStart(): Promise<void> {
         const ticket = this.#startOver();
-        // Everything, as far as the cap allows: Home is "the beginning", not
-        // "the beginning of what happened to load".
+        // Tải tới giới hạn, để "đầu" là đầu lịch sử chứ không phải đầu phần đã tải.
         await this.#loadUntil(() => false);
         if (this.#superseded(ticket) || this.#store.length === 0) return;
         this.#timeScale.scrollToIndex(-0.5);
@@ -1821,18 +1529,13 @@ class Chart implements IChart {
 
     zoomBy(factor: number): void {
         this.#pointer.stopMomentum();
-        // A bar of slack: a reader watching the newest bar whose last zoom
-        // moved the edge a fraction is still watching it.
+        // Dung sai một nến, vì lần phóng trước có thể đã xê dịch mép.
         if (this.#timeScale.isAtLatest(this.#store.length, 1)) this.#timeScale.stretchBy(factor);
         else this.#timeScale.zoom(this.#timeScale.width() / 2, factor);
         this.#invalidateContent();
     }
 
-    /**
-     * A host-driven jump is the reader starting over: a glide still running
-     * would carry them off the place they asked for, and a pinned crosshair
-     * would mark a bar from before (C2).
-     */
+    /** Dừng đà trượt (nó sẽ kéo khung nhìn đi tiếp) và bỏ chữ thập ghim ở nến cũ. */
     #startOver(): number {
         this.#pointer.stopMomentum();
         this.#pointer.clearPin();
@@ -1840,16 +1543,11 @@ class Chart implements IChart {
         return this.#navigation;
     }
 
-    /**
-     * Whether a jump that was waiting for history has been overtaken: the
-     * chart is gone, or the reader asked for somewhere else meanwhile. The
-     * latest request wins; an older one landing after it would undo it.
-     */
+    /** Lần nhảy đang chờ tải đã bị lần sau thay, hoặc biểu đồ đã huỷ. */
     #superseded(ticket: number): boolean {
         return this.#destroyed || ticket !== this.#navigation;
     }
 
-    /** The default bar spacing, the newest bar at the right edge with the margin. */
     #defaultTimeFrame(): void {
         const count = this.#store.length;
         if (count === 0) return;
@@ -1935,7 +1633,6 @@ class Chart implements IChart {
     setPriceAxisPlacement(placement: PriceAxisPlacement): void {
         if (this.#layout.priceAxisPlacement() === placement) return;
         this.#layout.setPriceAxisPlacement(placement);
-        // The plot's width changed, so every pane's transform did too.
         this.resize(this.#width, this.#height);
     }
 
@@ -1952,24 +1649,12 @@ class Chart implements IChart {
         return this.#mainScale().mode();
     }
 
-    /**
-     * The faint symbol and interval behind the bars.
-     *
-     * Null turns it off. The chart does not know its own symbol — the
-     * application does — so it is told rather than asked.
-     */
     setWatermark(watermark: { symbol: string; timeframe: string } | null): void {
         this.#watermark = watermark;
         this.#invalidateContent();
     }
 
-    /**
-     * The previous session's close, as a reference line.
-     *
-     * Supplied rather than derived: which bar counts as "previous" depends on
-     * the timeframe and the exchange's calendar, and neither is the chart's to
-     * know.
-     */
+    /** Host tính giá này, vì biểu đồ không biết lịch của sàn. */
     setPreviousClose(price: number | null): void {
         if (this.#previousClose === price) return;
         this.#previousClose = price;
@@ -1996,7 +1681,6 @@ class Chart implements IChart {
         this.#invalidateContent();
     }
 
-    /** Label the high and low of what is on screen. */
     setRangeLabels(visible: boolean): void {
         if (this.#rangeLabels === visible) return;
         this.#rangeLabels = visible;
@@ -2019,11 +1703,7 @@ class Chart implements IChart {
         return this.#profiles.get(drawingId)?.profile ?? null;
     }
 
-    /**
-     * A profile over bars `from`..`to`, computed again only when its key moves:
-     * the range, the rows, the pane's height, the bars or its settings. A pan
-     * inside one bar, a crosshair move or a redraw for anything else reuses it.
-     */
+    /** Chỉ tính lại khi khoá đổi: miền nến, số hàng, chiều cao khung, dữ liệu hay cấu hình. */
     #profileFor(
         id: string,
         from: number,
@@ -2049,10 +1729,8 @@ class Chart implements IChart {
         return profile;
     }
 
-    /** A profile over bars `from`..`to`, uncached: `#profileFor` keeps it. */
     #computeProfile(from: number, to: number, settings: ProfileSettings): VolumeProfile | null {
-        // The step at the range's highest price: the coarsest in it, so no row
-        // splits a tick anywhere in the range.
+        // Bước giá ở giá cao nhất của miền là bước to nhất, nên không hàng nào cắt đôi một bước.
         const range = this.#store.priceRange(from, to + 1);
         if (range === null) return null;
         const exclude = settings.excludeAuction ? this.#profileMarket.isAuction : null;
@@ -2067,7 +1745,7 @@ class Chart implements IChart {
         });
     }
 
-    /** The bars a fixed-range profile's two anchors span, first to last, and its settings. */
+    /** Miền nến giữa hai neo và cấu hình của hình. */
     #fixedRange(
         anchors: readonly DrawingAnchor[],
         style: Partial<DrawingStyle>,
@@ -2082,7 +1760,7 @@ class Chart implements IChart {
             to: Math.max(a, b),
             settings: {
                 rows: style.profileRows ?? PROFILE_ROWS.default,
-                // A bad saved value is NaN here, which the profile reads as 70%.
+                // Giá trị lưu hỏng thành NaN ở đây; bản tính đọc NaN là mặc định.
                 valueArea: (style.profileValueArea ?? PROFILE_VALUE_AREA.default) / 100,
                 excludeAuction: style.excludeAuction === true,
                 developingPoc: false,
@@ -2091,10 +1769,8 @@ class Chart implements IChart {
     }
 
     /**
-     * A fixed-range profile's anchors on the top and bottom edges of its rows,
-     * each keeping its time: the box it draws, its handles and the area that
-     * grabs it then frame the histogram exactly (review M-1). With nothing
-     * traded between them they stay where they were put.
+     * Đưa hai neo về mép trên và mép dưới của các hàng, giữ thời điểm, để khung, tay nắm và vùng
+     * bấm trùng với hình vẽ ra. Không có giao dịch giữa hai neo thì giữ nguyên.
      */
     #frameRange(anchors: readonly DrawingAnchor[], style: Partial<DrawingStyle>): DrawingAnchor[] {
         const { from, to, settings } = this.#fixedRange(anchors, style);
@@ -2106,26 +1782,20 @@ class Chart implements IChart {
         ];
     }
 
-    /**
-     * A forecast is made from a bar's close: its source sits on the close of
-     * the bar it was placed on, at that bar's time. Past the last bar, where
-     * there is no close yet, it stays where it was put.
-     */
+    /** Neo nguồn về giá đóng của nến nó nằm; sau nến cuối thì giữ nguyên. */
     #fromClose(anchors: readonly DrawingAnchor[]): DrawingAnchor[] {
         const index = Math.round(this.#projection().timeToIndex(anchors[0]!.time));
         const bar = index >= 0 && index < this.#store.length ? this.#store.at(index) : undefined;
         if (bar === undefined) return [...anchors];
-        // The market's close, not a Heikin Ashi average or a brick's edge.
+        // Giá đóng thật, không phải giá tính ra.
         const { bars, indexOf } = this.#priced();
         const real = bars.at(indexOf(bar.time)) ?? bar;
         return [{ time: bar.time, price: real.close }, ...anchors.slice(1)];
     }
 
     /**
-     * A bars pattern's bars: those from one anchor's bar to the other's, their
-     * prices copied, the corners moved onto the first and last bar's time at
-     * the highest high and lowest low, so the copy lands exactly on them. No
-     * bars when none lies between (drawn past the last one), which refuses it.
+     * Chép giá các nến giữa hai neo và đưa hai góc về đúng nến đầu, nến cuối, giá cao nhất và thấp
+     * nhất. Không có nến nào thì hình bị từ chối.
      */
     #copyBars(anchors: readonly DrawingAnchor[]): {
         anchors: DrawingAnchor[];
@@ -2136,9 +1806,9 @@ class Chart implements IChart {
         const from = Math.max(0, Math.min(a!, b!));
         const to = Math.min(this.#store.length - 1, Math.max(a!, b!), from + PATTERN_BARS_MAX - 1);
         if (to < from) return { anchors: [...anchors], pattern: [] };
-        // The real bars under the drawn ones, on a derived series as many as they are.
-        // shortcut: past PATTERN_BARS_MAX real bars the copy ends early but the box
-        // still spans every drawn bar; frame the box on the last copied bar if Renko users hit it.
+        // Nến thật dưới các nến đang vẽ. shortcut: quá PATTERN_BARS_MAX nến thật thì bản chép dừng
+        // sớm mà khung vẫn trùm mọi nến đang vẽ; đóng khung theo nến chép cuối nếu người dùng Renko
+        // gặp.
         const { bars, indexOf } = this.#priced();
         const first = Math.max(0, indexOf(this.#store.at(from)!.time));
         const last = Math.min(indexOf(this.#store.at(to)!.time), first + PATTERN_BARS_MAX - 1);
@@ -2162,13 +1832,12 @@ class Chart implements IChart {
         };
     }
 
-    /** FRVP: the bars between a drawing's two anchors, at its own rows and value area. */
     #fixedProfile(drawing: Drawing): VolumeProfile | null {
         const { from, to, settings } = this.#fixedRange(drawing.anchors, drawing.style);
         return this.#profileFor(drawing.id, from, to, settings);
     }
 
-    /** VPVR: the bars on screen, from the pane's left or right edge, under the candles. */
+    /** Vẽ dưới nến. */
     #drawVisibleProfile(ctx: CanvasRenderingContext2D, main: Rect, scale: PriceScale): void {
         const options = this.#profileOptions!;
         const range = this.#timeScale.visibleLogicalRange();
@@ -2190,7 +1859,7 @@ class Chart implements IChart {
             priceToY: (price) => main.y + scale.priceToY(price),
             edge: left ? main.x : main.x + main.width,
             direction: left ? 1 : -1,
-            // Never past the pane, whatever a saved setting says.
+            // Cấu hình lưu sai không được vẽ quá khung.
             length: main.width * (Number.isFinite(options.width) ? clamp01(options.width) : 0.3),
             lineFrom: main.x,
             lineTo: main.x + main.width,
@@ -2215,19 +1884,15 @@ class Chart implements IChart {
     }
 
     setLastPriceCountdown(text: string | null): void {
-        // Called once a second by a ticking clock: a repaint per call would be
-        // one series redraw a second whether or not the text moved.
+        // Được gọi mỗi giây: chỉ vẽ lại khi chữ đổi.
         const next = text === '' ? null : text;
         if (this.#countdown === next) return;
-        // A second line appearing or going changes the label's height, and with
-        // it which tick labels it covers.
+        // Thêm hay bớt dòng thứ hai làm đổi chiều cao nhãn, và số trục mà nó che.
         if ((this.#countdown === null) !== (next === null)) this.#layers.markDirty('grid');
         this.#countdown = next;
         this.#layers.markDirty('series');
         this.#scheduleRender();
     }
-
-    // ------------------------------------------------------------- accessors
 
     setDataSource(
         source: ChartDataSource | null,
@@ -2236,8 +1901,8 @@ class Chart implements IChart {
     ): void {
         if (this.#history !== null) {
             this.#history.cancel();
-            // Gỡ nguồn thì lệnh đi tới đang chờ trang của nó hết hiệu lực, kẻo đặt khung lên nến khác.
-            // Nến sắp được thay và đánh số lại: dừng quán tính, bỏ con trỏ ghim cũng là đúng.
+            // Lệnh nhảy đang chờ trang của nguồn cũ phải hết hiệu lực; nến sắp bị thay và đánh số
+            // lại.
             this.#startOver();
         }
         if (source === null || base === undefined) {
@@ -2249,8 +1914,7 @@ class Chart implements IChart {
             timeScale: this.#timeScale,
             onLoaded: () => {
                 this.#invalidateContent();
-                // Prepending renumbers every bar. Without this the application's
-                // indicators keep the old indices and strand themselves off-screen.
+                // Nối lịch sử làm đổi chỉ số mọi nến, chỉ báo phải tính lại.
                 this.#emitDataChange();
             },
             onStateChange: () => this.#emitHistoryState(),
@@ -2293,15 +1957,13 @@ class Chart implements IChart {
 
     subscribeMeasure(listener: (measure: Measurement | null) => void): Unsubscribe {
         this.#measureListeners.add(listener);
-        // Told at once: a host that let go and came back (another chart in front
-        // meanwhile) would otherwise wait for the next change (review M-1).
+        // Gọi ngay, kẻo người nghe vừa gắn lại phải chờ thay đổi kế tiếp.
         const now = this.#measureNow(this.#tools.preview());
         this.#measureTold = JSON.stringify(now);
         listener(now);
         return () => this.#measureListeners.delete(listener);
     }
 
-    /** The range being drawn, else the measuring drawing selected, as numbers; null for none. */
     #measureNow(preview: DrawingPreview | null): Measurement | null {
         const selectedId = this.#drawingStore.selectedId();
         const selected = selectedId === null ? undefined : this.#drawingStore.get(selectedId);
@@ -2317,7 +1979,7 @@ class Chart implements IChart {
             : measurement(source.kind, from, to, this.#projection());
     }
 
-    /** Tell the measure listeners what is measured now, if it changed (drawn with the drawings). */
+    /** Chỉ gọi khi số đo đổi. */
     #tellMeasure(preview: DrawingPreview | null): void {
         if (this.#measureListeners.size === 0) return;
         const measure = this.#measureNow(preview);
@@ -2390,7 +2052,6 @@ class Chart implements IChart {
         return this.#candleStyle;
     }
 
-    /** Legacy single-volume setter: restyles every volume layer, as callers cannot name one. */
     setVolumeStyle(style: Partial<VolumeStyle>): void {
         this.#volumeStyle = { ...this.#volumeStyle, ...style };
         for (const layer of this.#volumeLayers) layer.style = { ...layer.style, ...style };
@@ -2411,7 +2072,7 @@ class Chart implements IChart {
     }
 
     setGridStyle(style: Partial<GridStyle>): void {
-        // Setting the theme's own colour is how a caller resets it.
+        // Đặt đúng màu của giao diện là cách bỏ lựa chọn riêng.
         if (style.color !== undefined)
             this.#gridColorChosen = style.color !== this.#styles.grid.color;
         this.#gridStyle = { ...this.#gridStyle, ...style };
@@ -2464,8 +2125,7 @@ class Chart implements IChart {
         this.#theme = theme;
         this.#styles = themeStyles(theme);
 
-        // The styles a caller has since overridden are theirs; everything the
-        // theme owns follows it.
+        // Kiểu host đã đặt thì giữ, phần còn lại theo giao diện mới.
         const { crosshair, axis, candle, volume, line } = this.#styles;
         this.#crosshairStyle = follow(this.#crosshairStyle, old.crosshair, crosshair);
         this.#axisStyle = follow(this.#axisStyle, old.axis, axis);
@@ -2477,16 +2137,14 @@ class Chart implements IChart {
         if (!this.#gridColorChosen) {
             this.#gridStyle = { ...this.#gridStyle, color: this.#styles.grid.color };
         }
-        // The crosshair's own boxes live on the overlay, which a content repaint
-        // does not reach.
+        // Nhãn chữ thập ở lớp trên, vẽ lại nội dung không chạm tới.
         this.#layers.markDirty('overlay');
         this.#invalidateContent();
     }
 
     setTimeZone(timeZone: string): void {
         try {
-            // Intl is the authority on which zones exist; a hand-written list
-            // would go stale and reject somewhere real.
+            // Intl ném lỗi khi múi giờ không tồn tại.
             new Intl.DateTimeFormat(this.#locale, { timeZone }).format(0);
         } catch {
             throw new RangeError(`Unknown time zone: ${timeZone}`);
@@ -2499,13 +2157,7 @@ class Chart implements IChart {
         return this.#timeZone;
     }
 
-    /**
-     * Composite every layer into one image.
-     *
-     * Returns null rather than throwing where there is no canvas to draw on: a
-     * screenshot is a convenience, and failing to take one should not end the
-     * session.
-     */
+    /** Null khi không có canvas. */
     toDataURL(): string | null {
         try {
             const first = this.#layers.canvas('grid');
@@ -2570,9 +2222,6 @@ class Chart implements IChart {
         this.#layers.destroy();
     }
 
-    // -------------------------------------------------------------- internal
-
-    /** Copy the selection, offset so the copy is visible rather than hidden beneath. */
     #duplicateSelected(): void {
         const store = this.#drawingStore;
         const id = store.selectedId();
@@ -2623,11 +2272,7 @@ class Chart implements IChart {
         });
     }
 
-    /**
-     * Clearing is undoable: deleting an afternoon of annotation by accident is
-     * easy. It clears this chart's drawings; the ones kept to another symbol
-     * are not on screen, and wiping them unseen would be a loss nobody saw.
-     */
+    /** Hoàn tác được. Chỉ xoá hình của mã này: hình của mã khác đang không hiện. */
     #clearAll(): void {
         const store = this.#drawingStore;
         const snapshot = store
@@ -2638,8 +2283,7 @@ class Chart implements IChart {
 
         this.#commands.execute({
             label: 'clear drawings',
-            // Xoá từng hình. Id của hình đã xoá không bao giờ bị cấp lại, kể cả qua
-            // `restore` lúc hoàn tác, vì bộ đếm id không bao giờ giảm (review M-1).
+            // Bộ đếm id không bao giờ giảm, nên `restore` không làm trùng id.
             do: () => {
                 for (const id of gone) store.remove(id);
             },
@@ -2648,22 +2292,20 @@ class Chart implements IChart {
     }
 
     /**
-     * Một thao tác sửa hình thành một bước hoàn tác: chụp cả danh sách trước và
-     * sau (hình là đối tượng bất biến nên chỉ tốn một mảng tham chiếu), hoàn tác
-     * và làm lại bằng `restore`. Thao tác không đổi gì thì không vào lịch sử;
-     * thao tác ném lỗi (hình khoá, id lạ) thì ném trước khi ghi.
+     * Một thao tác là một bước hoàn tác: giữ danh sách trước và sau (hình bất biến nên chỉ tốn mảng
+     * tham chiếu). Không đổi gì thì không vào lịch sử; ném lỗi thì ném trước khi ghi.
      */
     #edit(label: string, change: () => unknown, coalesceKey?: string): void {
         const store = this.#drawingStore;
         const before = [...store.all()];
-        // Hoàn tác xoá hay làm lại dán phải chọn lại đúng các hình lúc ấy.
+        // Hoàn tác phải trả lại cả lựa chọn lúc ấy.
         const picked = () => ({ ids: [...store.selectedIds()], id: store.selectedId() });
         const pickedBefore = picked();
         change();
         const after = [...store.all()];
         const pickedAfter = picked();
-        // So cấu trúc chỉ với hình đổi tham chiếu: `update` luôn dựng đối tượng mới,
-        // kể cả khi patch không đổi giá trị nào (bảng thuộc tính áp lại màu cũ).
+        // Chỉ so nội dung khi tham chiếu đổi: `update` luôn dựng object mới, kể cả khi không đổi
+        // giá trị.
         const same = (d: Drawing, i: number): boolean =>
             d === before[i] || JSON.stringify(d) === JSON.stringify(before[i]);
         if (after.length === before.length && after.every(same)) return;
@@ -2673,7 +2315,7 @@ class Chart implements IChart {
             {
                 label,
                 do: () => {
-                    // Lần đầu thay đổi đã xảy ra ở trên.
+                    // Lần chạy đầu thì thay đổi đã xong ở trên.
                     if (first) first = false;
                     else {
                         store.restore(after);
@@ -2689,7 +2331,6 @@ class Chart implements IChart {
         );
     }
 
-    /** The drawings that belong on this chart's symbol and timeframe. */
     #here(): readonly Drawing[] {
         const context = this.#drawingContext;
         const store = this.#drawingStore;
@@ -2717,7 +2358,7 @@ class Chart implements IChart {
             setInteractive: (on) => {
                 this.#drawingsInteractive = on;
                 if (on) return;
-                // Lần kéo đang dở trả hình về chỗ cũ, công cụ đang cầm bị bỏ.
+                // Lần kéo đang dở trả hình về chỗ cũ; công cụ đang cầm bị bỏ.
                 tools.cancel();
                 this.#invalidateDrawings();
             },
@@ -2744,7 +2385,7 @@ class Chart implements IChart {
             ungroup: (id: string) => this.#edit('ungroup drawings', () => store.ungroup(id)),
             copySelected: () => this.#drawingStore.copy(this.#drawingStore.selectedIds()),
             paste: (drawings: readonly Drawing[]) => {
-                // A paste lands on this chart, as a drawing made here would (K-81).
+                // Hình dán thuộc mã đang mở.
                 const context = this.#drawingContext;
                 this.#edit('paste drawings', () =>
                     store.paste(
@@ -2843,13 +2484,7 @@ class Chart implements IChart {
         };
     }
 
-    /**
-     * Pull an anchor onto the nearest open, high, low or close of its own bar.
-     *
-     * Only when it is already close: snapping from anywhere would fight the
-     * user rather than help them. The threshold is in price, derived from the
-     * pane height, so it means the same thing at every zoom.
-     */
+    /** Đưa neo về giá mở, cao, thấp hay đóng gần nhất của nến nó nằm. */
     #snapAnchor(anchor: { time: number; price: number }): { time: number; price: number } {
         if (this.#magnetStrength === 'off' || this.#store.length === 0) return anchor;
 
@@ -2862,10 +2497,8 @@ class Chart implements IChart {
         if (bar === undefined) return anchor;
 
         const range = this.#mainScale().visibleRange();
-        // Strong means always: the nearest of the four wins however far away it
-        // is, which is what an analyst marking levels off candles wants. Weak
-        // leaves the anchor alone unless one is genuinely close, which is what
-        // everybody else wants.
+        // `strong`: luôn hút. `weak`: chỉ khi trong ngưỡng, tính theo giá nên giống nhau ở mọi mức
+        // phóng.
         const threshold =
             this.#magnetStrength === 'strong'
                 ? Number.POSITIVE_INFINITY
@@ -2881,18 +2514,13 @@ class Chart implements IChart {
             }
         }
 
-        // The time snaps whenever the price did. A drawing pinned to a bar's
-        // high but floating between two bars horizontally is pinned to nothing.
+        // Giá đã hút thì thời điểm cũng về đúng nến ấy.
         return bestDistance === threshold && this.#magnetStrength === 'weak'
             ? anchor
             : { time: bar.time, price: best };
     }
 
-    /**
-     * Apply one change to many drawings as a single undoable step.
-     *
-     * Hiding twelve annotations and then undoing eleven times is not an undo.
-     */
+    /** Một bước hoàn tác cho mọi hình. */
     #bulk(label: string, patch: (drawing: Drawing) => DrawingPatch | null): void {
         const store = this.#drawingStore;
         const changes = this.#here()
@@ -2920,7 +2548,6 @@ class Chart implements IChart {
         });
     }
 
-    /** The main pane's projection between data coordinates and pixels. */
     #projection(): DrawingProjection {
         return createProjection({
             store: this.#store,
@@ -2930,12 +2557,7 @@ class Chart implements IChart {
         });
     }
 
-    /**
-     * The pane whose top edge is within grabbing distance of this y.
-     *
-     * The main pane is never returned: its top edge is the top of the chart, and
-     * there is nothing above it to give height to.
-     */
+    /** Khung có mép trên gần `y`. Không bao giờ trả khung chính: trên nó không có khung nào. */
     #dividerAt(y: number, pointer: PointerKind = 'mouse'): string | null {
         const reach = pointer === 'touch' ? TOUCH_DIVIDER_GRAB : DIVIDER_GRAB;
         for (const pane of this.#panes.slice(1)) {
@@ -2945,7 +2567,7 @@ class Chart implements IChart {
         return null;
     }
 
-    /** Whether the last press was a finger's: it sizes every target on the chart. */
+    /** Lần ấn cuối là của ngón tay: mọi vùng bấm rộng theo. */
     #touching(): boolean {
         return this.#pointer.pointerType() === 'touch';
     }
@@ -2954,16 +2576,11 @@ class Chart implements IChart {
         return this.#touching() ? TOUCH_TOLERANCE : MOUSE_TOLERANCE;
     }
 
-    /**
-     * Select what is under the point and tell the host to show its menu: a
-     * right-click, or a finger held on a drawing.
-     */
+    /** Chọn hình dưới con trỏ rồi báo host mở menu. */
     #openContextMenu(point: { x: number; y: number }): void {
-        // Không tương tác thì là menu của biểu đồ trơn: không chọn, không báo hình nào.
+        // Không tương tác được thì là menu của biểu đồ trống.
         const drawingId = this.#drawingsInteractive ? this.#drawingAt(point) : null;
-        // Select first: a menu that acts on something other than what was
-        // right-clicked is worse than no menu. Một lựa chọn đã có hình ấy thì giữ nguyên, để menu
-        // nhóm được các hình đang chọn.
+        // Hình đã nằm trong lựa chọn thì giữ cả lựa chọn, để menu làm việc trên cả nhóm.
         const kept = drawingId !== null && this.#drawingStore.selectedIds().includes(drawingId);
         if (this.#drawingsInteractive && !kept) this.#drawingStore.select(drawingId);
         const region = this.#regionAt(point);
@@ -2973,11 +2590,7 @@ class Chart implements IChart {
     }
 
     /**
-     * Move one divider, in pixels.
-     *
-     * Dragging the top edge of a pane down makes it shorter and the one above it
-     * taller. Both ends are floored at a height a reader can still see something
-     * in, so a divider dragged to the edge stops rather than erasing a pane.
+     * Px. Kéo xuống thì khung này thấp đi, khung trên cao lên; cả hai dừng ở chiều cao tối thiểu.
      */
     #moveDivider(paneId: string, deltaY: number): void {
         const index = this.#panes.findIndex((pane) => pane.id === paneId);
@@ -2986,8 +2599,7 @@ class Chart implements IChart {
         const pane = this.#panes[index]!;
         const available = this.#layout.paneRect(MAIN_PANE).height + this.#totalOtherHeight();
         if (available <= 0) return;
-        // A split floored on a short chart, taken as drawn: the drag starts
-        // from what the reader sees, not from the bare ratios.
+        // Biểu đồ thấp đã ép chiều cao: bắt đầu kéo từ chiều cao đang vẽ, không từ tỉ lệ gốc.
         if (this.#layout.floored()) {
             for (const other of this.#panes.slice(1)) {
                 other.heightRatio = this.#layout.paneRect(other.id).height / available;
@@ -2997,8 +2609,8 @@ class Chart implements IChart {
         const current = this.#layout.paneRect(paneId).height;
         const wanted = current - deltaY;
 
-        // The main pane is whatever is left, so its floor is expressed as a
-        // ceiling on everything else.
+        // Khung chính lấy phần còn lại, nên mức tối thiểu của nó là mức tối đa của tổng các khung
+        // kia.
         const othersHeight = this.#totalOtherHeight() - current;
         const maxHeight = available - othersHeight - MIN_PANE_HEIGHT;
         const height = Math.min(
@@ -3047,7 +2659,7 @@ class Chart implements IChart {
 
         if (!Number.isFinite(left) || !Number.isFinite(top)) return null;
 
-        // A circle reaches its radius round its centre, past its edge anchor.
+        // Hình tròn vươn ra ngoài neo mép một bán kính.
         if (drawing.kind === 'circle') {
             const [centre, edge] = drawing.anchors.map((anchor) => ({
                 x: projection.timeToX(anchor.time),
@@ -3060,12 +2672,9 @@ class Chart implements IChart {
             bottom = centre!.y + radius;
         }
 
-        // A note's text stands on a stem above its one anchor. A box of the
-        // anchor alone would let anything floated above the selection — the
-        // selection toolbar — sit on the very text the reader just typed.
+        // Chữ của ghi chú đứng trên neo, nên hộp phải tính cả phần ấy.
         if (STANDS_ABOVE_ANCHOR.has(drawing.kind)) top -= ANNOTATION_HEIGHT;
-        // And a note's words, so whatever is placed beside the box (the
-        // properties panel, K-89) is placed beside the text too.
+        // Và cả bề rộng chữ.
         const first = drawing.anchors[drawing.kind === 'callout' ? 1 : 0]!;
         const words = textExtent(
             drawing,
@@ -3079,8 +2688,7 @@ class Chart implements IChart {
             bottom = Math.max(bottom, words[1].y);
         }
 
-        // Clipped to the pane so that something positioned from this box stays
-        // reachable when the drawing has been panned half off the screen.
+        // Cắt theo khung để thứ đặt cạnh hộp vẫn bấm được khi hình cuộn ra ngoài.
         const clippedLeft = Math.max(pane.x, Math.min(left, pane.x + pane.width));
         const clippedRight = Math.max(pane.x, Math.min(right, pane.x + pane.width));
         const clippedTop = Math.max(pane.y, Math.min(top, pane.y + pane.height));
@@ -3130,12 +2738,11 @@ class Chart implements IChart {
         return this.#panes.find((pane) => pane.id === id);
     }
 
-    /** No pane sized by the reader: each at the height it was made with. */
     #defaultSplit(): boolean {
         return this.#panes.slice(1).every((pane) => pane.heightRatio === pane.defaultHeightRatio);
     }
 
-    /** The main pane yields height to the others, down to a floor. */
+    /** Khung chính nhường chiều cao cho các khung khác, tới mức tối thiểu. */
     #applyPanes(): void {
         const others = this.#panes.slice(1).reduce((sum, pane) => sum + pane.heightRatio, 0);
         this.#panes[0]!.heightRatio = Math.max(MIN_MAIN_RATIO, 1 - others);
@@ -3145,11 +2752,7 @@ class Chart implements IChart {
         );
     }
 
-    /**
-     * A scale moved. While rendering that is autoscaling reacting to the window
-     * about to be drawn — it runs before any drawing, so this frame already
-     * reflects it and asking for another would burn one frame per data change.
-     */
+    /** Đang vẽ thì đây là tự co, chạy trước mọi nét vẽ: khung hình này đã đúng, không xin thêm. */
     #onScaleChange(): void {
         if (this.#rendering) return;
         void this.#history?.maybeLoadOlder();
@@ -3164,12 +2767,12 @@ class Chart implements IChart {
         this.#layers.markDirty('grid');
         this.#layers.markDirty('series');
         this.#layers.markDirty('drawings');
-        // A pinned crosshair is anchored to a bar, like a drawing.
+        // Chữ thập ghim bám theo nến, nên cũng phải vẽ lại.
         if (this.#pointer.pinnedCrosshair() !== null) this.#layers.markDirty('overlay');
         this.#scheduleRender();
     }
 
-    /** Only the drawings layer: a preview or a selection changed, nothing else. */
+    /** Chỉ lớp hình vẽ. */
     #invalidateDrawings(): void {
         this.#layers.markDirty('drawings');
         this.#scheduleRender();
@@ -3188,22 +2791,19 @@ class Chart implements IChart {
         }
 
         const dirty = new Set(this.#layers.dirtyLayers());
-        // Cleared before drawing: anything marked dirty during this frame must
-        // survive into the next one rather than being wiped by this one.
+        // Xoá trước khi vẽ, để thứ bị đánh dấu bẩn trong lúc vẽ còn sang khung hình sau.
         this.#layers.clearDirty();
 
         this.#rendering = true;
         try {
             this.#applyAutoScale();
-            // Before anything is drawn, so every layer this frame agrees on where
-            // the plot ends. A gutter that grew changes every x on every layer.
+            // Trước mọi nét vẽ: lề giá đổi thì mọi toạ độ x đổi theo.
             if (dirty.has('grid') && this.#fitPriceAxis()) {
-                // A narrower plot shows fewer bars, which can move every scale.
+                // Vùng vẽ hẹp hơn thì ít nến hơn, thang có thể đổi.
                 this.#applyAutoScale();
                 for (const layer of LAYER_ORDER) dirty.add(layer);
             }
-            // Placed once for the frame: the grid hides the tick labels they
-            // cover, and the series layer draws them.
+            // Lưới cần biết nhãn che số trục nào, lớp series thì vẽ chúng.
             if (dirty.has('grid') || dirty.has('series'))
                 this.#axisLabels = this.#layoutAxisLabels();
             if (dirty.has('grid')) this.#renderGrid();
@@ -3215,7 +2815,6 @@ class Chart implements IChart {
         }
     }
 
-    /** Index range currently on screen, clamped to the data. */
     #visibleIndices(): { from: number; to: number } {
         const visible = this.#timeScale.visibleLogicalRange();
         return {
@@ -3224,7 +2823,7 @@ class Chart implements IChart {
         };
     }
 
-    /** Lowest and highest value across every line drawn into one pane. */
+    /** Của mọi đường trong một khung. */
     #lineRange(paneId: string, from: number, to: number): PriceRange | null {
         let range: PriceRange | null = null;
         for (const line of this.#lines) {
@@ -3241,13 +2840,12 @@ class Chart implements IChart {
         const volumeRange = maxVolume === null ? null : { min: 0, max: maxVolume };
         for (const layer of this.#volumeLayers) {
             if (layer.scale === null) continue;
-            // Overlay scales follow their host's height even when it was dragged since the last resize.
+            // Chiều cao khung có thể đã bị kéo từ lần `resize` trước.
             layer.scale.setHeight(this.#layout.paneRect(layer.paneId).height);
             layer.scale.autoScaleTo(volumeRange);
         }
 
-        // A scale of a group's own covers that group alone: its lines, and the
-        // bars where a price layer is one of them.
+        // Thang riêng chỉ tính các series của nhóm nó.
         const ownRanges = new Map<string, PriceRange | null>();
         for (const entry of [...this.#lines, ...this.#priceLayers]) {
             if (entry.ownScale === null) continue;
@@ -3270,20 +2868,16 @@ class Chart implements IChart {
         }
 
         for (const pane of this.#panes) {
-            // A pane's axis covers everything it holds. An overlay volume layer is
-            // not part of that: it has a scale of its own and must not move its host's.
-            // An overlay indicator can run outside the bars it sits on — a long
-            // moving average through a sharp move does exactly that — so the price
-            // pane scales to the union rather than clipping the overlay away.
-            // A pane holding a price layer needs the bars in view for the same reason.
+            // Trục của khung tính mọi thứ trong khung, trừ lớp khối lượng `overlay` vốn có thang
+            // riêng.
             const showsBars =
                 pane.kind === 'price' ||
                 this.#priceLayers.some(
                     (layer) => layer.paneId === pane.id && this.#readsPane(layer),
                 );
             const baseVolume = this.#hasBaseVolume(pane.id);
-            // Before the auto-scale check: the baseline follows the first bar in
-            // view even on an axis whose range is set by hand.
+            // Trước bước kiểm tự co: đường gốc theo nến đầu đang thấy, kể cả khi khoảng giá đặt
+            // tay.
             if (showsBars || !baseVolume) {
                 pane.priceScale.setBaseline(
                     this.#store.at(Math.max(0, Math.ceil(from)))?.close ?? null,
@@ -3300,11 +2894,10 @@ class Chart implements IChart {
         }
     }
 
-    /** Closing prices for the visible window, for the line and area series types. */
     #closePoints(): LinePoint[] {
         const { from, to } = this.#visibleIndices();
         const points: LinePoint[] = [];
-        // A little overscan so the line reaches the edges rather than stopping short.
+        // Lấy dư hai nến mỗi bên để đường chạy tới mép.
         for (let i = Math.max(0, from - 2); i < Math.min(this.#store.length, to + 2); i += 1) {
             points.push({ index: i, value: this.#store.at(i)?.close ?? null });
         }
@@ -3329,8 +2922,7 @@ class Chart implements IChart {
             if (rect.height <= 0) continue;
 
             const axisRect = this.#layout.priceAxisRect(pane.id);
-            // A tick label under a boxed label is hidden rather than left to show
-            // through it half-covered (K-40).
+            // Ẩn số trục bị nhãn có khung che một phần.
             const boxes = this.#axisLabels.filter((label) => label.paneId === pane.id);
             const uncovered = (ticks: readonly PriceTick[]): PriceTick[] =>
                 ticks.filter((tick) =>
@@ -3342,8 +2934,7 @@ class Chart implements IChart {
                 );
             let values = this.#paneTicks(pane, axisRect);
             let shown = uncovered(values);
-            // Boxes that hid a short pane's labels below the floor: a finer step,
-            // so the axis still reads with them in the way (K-41).
+            // Nhãn che còn quá ít số trục: thử bước mịn hơn.
             if (shown.length < MIN_PRICE_TICKS && shown.length < values.length) {
                 const denser = this.#paneTicks(
                     pane,
@@ -3356,9 +2947,7 @@ class Chart implements IChart {
                     shown = denserShown;
                 }
             }
-            // The floor of three asks for more than a pane a few labels tall can
-            // print: whatever would sit on the label before it is left off, and
-            // so is one its pane's edge would cut in half (WP-17).
+            // Khung thấp không đủ chỗ: bỏ số đè lên số trước nó và số bị mép khung cắt.
             const top = rect.y + TICK_HALF_HEIGHT;
             const bottom = rect.y + rect.height - TICK_HALF_HEIGHT;
             shown = shown.reduce<PriceTick[]>((kept, tick) => {
@@ -3373,25 +2962,20 @@ class Chart implements IChart {
 
             drawGrid(ctx, {
                 rect,
-                // Vertical lines belong to the main pane only; repeating them per pane
-                // would double-draw the same columns under the separators.
+                // Đường dọc chỉ vẽ ở khung chính, kẻo vẽ chồng ở mỗi khung.
                 timeTicks: this.#gridVisible.vertical && pane.id === MAIN_PANE ? ticks : [],
                 priceTicks: this.#gridVisible.horizontal ? values : [],
                 style: this.#gridStyle,
             });
-            // A group on a left scale is labelled in the left gutter, which the
-            // layout opens for it (shortcut: with the reader's axis already on the
-            // left there is no free gutter, so it goes unlabelled; a mirrored
-            // right-hand gutter would be the upgrade).
+            // shortcut: trục chính đã ở bên trái thì không còn lề trống, nhóm này không có nhãn;
+            // cần một lề phải nếu phải hiện.
             const leftRect = this.#layout.leftPriceAxisRect(pane.id);
             const left = this.#leftScaleEntries().find((entry) => entry.paneId === pane.id);
             const leftFree =
                 left !== undefined &&
                 leftRect !== null &&
                 this.#layout.priceAxisPlacement() !== 'left';
-            // A pane whose only scale is that left one has nothing else to label:
-            // its axis moves to the left, as the reader asked, instead of showing
-            // the same numbers on both edges. Boxed labels stay on the right.
+            // Khung chỉ có thang trái thì không vẽ lại cùng dãy số ở bên phải.
             if (leftFree && this.#readsPane(left)) {
                 drawPriceAxis(ctx, shown, leftRect, this.#axisStyle);
                 continue;
@@ -3415,11 +2999,7 @@ class Chart implements IChart {
         this.#drawPaneSeparators(ctx);
     }
 
-    /**
-     * A pane's axis ticks: volume in "100M" form, everything else at the
-     * chart's precision. Panes under the prices are short, so their labels may
-     * sit closer (K-41).
-     */
+    /** Khối lượng viết gọn (100M), còn lại theo độ chính xác của biểu đồ. */
     #paneTicks(
         pane: PaneEntry,
         axisRect: Rect,
@@ -3441,10 +3021,7 @@ class Chart implements IChart {
               );
     }
 
-    /**
-     * Every boxed label on the price axes this frame, stacked so none covers
-     * another: last price over previous close over levels over values (K-40).
-     */
+    /** Xếp để không nhãn nào che nhãn nào, theo LABEL_PRIORITY. */
     #layoutAxisLabels(): AxisLabelEntry[] {
         const style = this.#styles.axisLabel;
         const wanted: (Omit<AxisLabelEntry, 'top' | 'height'> & { priority: number })[] = [];
@@ -3479,8 +3056,7 @@ class Chart implements IChart {
 
         if (this.#previousCloseLine && this.#previousClose !== null) {
             const y = main.y + mainScale.priceToY(this.#previousClose);
-            // Off-screen means no box either: a box pinned to the gutter's edge
-            // names a level that is not in view.
+            // Mức ngoài màn hình thì không có nhãn.
             if (inside(y, main)) {
                 wanted.push({
                     kind: 'previousClose',
@@ -3507,7 +3083,7 @@ class Chart implements IChart {
         }
 
         for (const line of this.#lines) {
-            // A line on a scale of its own is not read off its pane's axis.
+            // Đường có thang riêng không đọc theo trục của khung.
             if (line.bound !== null || line.axisLabel === 'none' || !this.#readsPane(line))
                 continue;
             if (line.axisLabel === 'value' && !this.#indicatorValues) continue;
@@ -3548,8 +3124,8 @@ class Chart implements IChart {
                 };
             });
             let spots = stackLabels(requests, axis.y, axis.y + axis.height);
-            // A pane's levels all or none: RSI's 70 left alone beside a line at 54
-            // reads as its value. Without them its ticks read the axis (WP-17).
+            // Các mức của một khung hiện hết hoặc ẩn hết: còn một mức lẻ thì trông như giá trị hiện
+            // tại.
             const isLevel = (id: string): boolean => mine[Number(id)]!.kind === 'level';
             const levels = requests.filter((request) => isLevel(request.id)).length;
             if (spots.filter((spot) => isLevel(spot.id)).length < levels) {
@@ -3573,11 +3149,7 @@ class Chart implements IChart {
         return placed;
     }
 
-    /**
-     * A price as an axis label prints it, in the scale's mode: per cent or
-     * index points on a relabelled axis, so the crosshair and the last price
-     * read the same numbers as the ticks beside them (K-39).
-     */
+    /** Theo kiểu thang đang dùng (phần trăm, chỉ số), để khớp với số trục bên cạnh. */
     #axisText(scale: PriceScale, price: number, fromData: boolean): string {
         const mode = scale.mode();
         if (mode === 'percentage' || mode === 'indexed') {
@@ -3593,7 +3165,7 @@ class Chart implements IChart {
         return fromData ? this.#formatPrice(price) : this.#formatLevel(price);
     }
 
-    /** The magnet crosshair's price: the bar's nearest open, high, low or close, in the price pane. */
+    /** Giá mở, cao, thấp hay đóng gần nhất; chỉ ở khung giá. */
     #magnetPrice(paneId: string, index: number, price: number): number | null {
         if (!this.#crosshairMagnet || paneId !== MAIN_PANE) return null;
         const bar = this.#store.at(index);
@@ -3605,20 +3177,13 @@ class Chart implements IChart {
         return best;
     }
 
-    /**
-     * One hairline between stacked panes, across plot and gutter alike.
-     *
-     * Drawn rather than left as a gap: a one-pixel gap shows whatever the host
-     * page put behind the canvas, which is the wrong colour in one theme or the
-     * other.
-     */
+    /** Vẽ thành nét, vì khe trống sẽ lộ nền của trang. */
     #drawPaneSeparators(ctx: CanvasRenderingContext2D): void {
         if (this.#panes.length < 2) return;
         ctx.save();
         ctx.strokeStyle = this.#axisStyle.lineColor;
         ctx.lineWidth = 1;
-        // On a touch screen each divider also gets a grip: a one-pixel line is
-        // not something a finger looks for, let alone finds.
+        // Màn hình cảm ứng thì vạch chia có thêm tay nắm.
         const grip = this.#coarseScreen || this.#touching();
         const plot = this.#layout.paneRect(MAIN_PANE);
         ctx.fillStyle = this.#axisStyle.textColor;
@@ -3638,13 +3203,7 @@ class Chart implements IChart {
         ctx.restore();
     }
 
-    /**
-     * Size the price gutter to its widest label. True when it changed.
-     *
-     * A fixed gutter cut "100,000,000" to "100,000,00" and a four-digit index
-     * with two decimals ran into the edge. The last price is measured too: it
-     * is the label a reader is looking at.
-     */
+    /** Trả true khi bề rộng đổi. Đo cả giá cuối, không chỉ các số trục. */
     #fitPriceAxis(): boolean {
         const ctx = this.#layers.context('grid');
         ctx.save();
@@ -3681,12 +3240,7 @@ class Chart implements IChart {
         return true;
     }
 
-    /**
-     * Label the extremes of what is on screen.
-     *
-     * At the bar rather than on the axis: the question is "when" as much as
-     * "how much", and an axis label answers only half of it.
-     */
+    /** Nhãn đặt tại nến, để thấy cả thời điểm. */
     #drawRangeLabels(ctx: CanvasRenderingContext2D, rect: Rect, scale: PriceScale): void {
         const range = this.#timeScale.visibleLogicalRange();
         const first = Math.max(0, Math.floor(range.from));
@@ -3721,13 +3275,7 @@ class Chart implements IChart {
         });
     }
 
-    /**
-     * Events placed on the time axis.
-     *
-     * Matched to the bar that covers each event rather than to an exact
-     * timestamp: a dividend is announced for a day, and the chart may be on
-     * any timeframe. An event with no bar is left out.
-     */
+    /** Khớp với nến chứa thời điểm của sự kiện; không có nến thì bỏ. */
     #eventMarkers(): EventMarker[] {
         const markers: EventMarker[] = [];
 
@@ -3736,8 +3284,7 @@ class Chart implements IChart {
         if (first === undefined || last === undefined) return markers;
 
         for (const event of this.#events) {
-            // Outside the loaded history is not a thing to draw at the edge; it
-            // is a thing that is not on screen.
+            // Ngoài các nến đang giữ thì không vẽ dồn ở mép.
             if (event.time < first.time || event.time > last.time) continue;
 
             const index = Math.min(this.#store.indexOfTime(event.time), this.#store.length - 1);
@@ -3779,9 +3326,8 @@ class Chart implements IChart {
     }
 
     /**
-     * The bars drawings read prices from, and which of them a time falls on:
-     * the real bars under a derived series, else the series itself. Past the
-     * last real bar is past them all (length), so a target there is pending.
+     * Nến cho hình đọc giá: nến thật dưới chuỗi tính ra, không thì chính chuỗi. Sau nến cuối,
+     * `indexOf` trả độ dài mảng.
      */
     #priced(): { readonly bars: BarSource; readonly indexOf: (time: EpochMs) => number } {
         const real = this.#sourceBars;
@@ -3808,7 +3354,7 @@ class Chart implements IChart {
         };
     }
 
-    /** What the last-price line and label show: the real last trade, else the newest bar. */
+    /** Giá giao dịch cuối thật, không thì nến mới nhất. */
     #lastPriceBar(): { readonly open: number; readonly close: number } | undefined {
         if (this.#store.length === 0) return undefined;
         return this.#realPrice ?? this.#store.at(this.#store.length - 1);
@@ -3822,17 +3368,16 @@ class Chart implements IChart {
         return this.#drawnCrosshairLabel;
     }
 
-    /** A caller's colour as it is drawn on the background now showing. */
+    /** Màu của host, chỉnh cho đọc được trên nền đang dùng. */
     readonly #ink = (color: string, least?: number): string =>
         inkOn(color, this.#styles.background, least);
 
-    /** One formatter for every price from the data the chart prints itself. */
     #formatPrice(price: number): string {
         if (!this.#exactPrices) return this.#formatLevel(price);
         return this.#formatLevel(price, priceDecimals(price, this.#pricePrecision ?? 2));
     }
 
-    /** A level the chart made up, like the crosshair's: the precision as it is. */
+    /** Mức do biểu đồ tự tính (chữ thập): theo đúng độ chính xác. */
     #formatLevel(price: number, decimals = this.#pricePrecision ?? 2): string {
         return numberFormat(this.#locale, {
             minimumFractionDigits: decimals,
@@ -3840,7 +3385,7 @@ class Chart implements IChart {
         }).format(price);
     }
 
-    /** The chart's own bars in one rectangle, in the renderer for `type`. */
+    /** Theo kiểu `type`. */
     #drawPriceBars(
         ctx: CanvasRenderingContext2D,
         rect: Rect,
@@ -3899,21 +3444,18 @@ class Chart implements IChart {
         const main = this.#layout.paneRect(MAIN_PANE);
         const mainScale = this.#mainScale();
 
-        // Each overlay on its own: one that throws (a bad setting, a host
-        // callback) loses itself for the frame, never the candles drawn after it.
+        // Một lớp ném lỗi thì chỉ mất lớp ấy trong khung hình này.
         const isolated = (draw: () => void): void => {
             ctx.save();
             try {
                 draw();
             } catch {
-                // Skipped this frame; the rest of the chart still draws.
+                // Bỏ qua ở khung hình này, phần còn lại vẫn vẽ.
             } finally {
                 ctx.restore();
             }
         };
 
-        // Under the bars, not over them: a watermark that dimmed the candles
-        // would be a watermark a desk turns off on the first day.
         if (this.#watermark !== null && this.#watermarkVisible && main.height > 0) {
             const watermark = this.#watermark;
             isolated(() =>
@@ -3921,8 +3463,7 @@ class Chart implements IChart {
             );
         }
 
-        // Under the candles, on the floor of the pane: volume is context for the
-        // bars, and a histogram painted over them would hide the wicks.
+        // Dưới nến, kẻo che bấc.
         isolated(() => this.#drawVolumeLayers(ctx, 'overlay'));
         isolated(() => this.#drawVolumeLayers(ctx, 'base'));
 
@@ -3947,12 +3488,12 @@ class Chart implements IChart {
             }
         }
 
-        // Under the candles, like volume: context for the bars, not over them.
+        // Dưới nến.
         if (this.#profileOptions !== null && main.height > 0) {
             isolated(() => this.#drawVisibleProfile(ctx, main, mainScale));
         }
 
-        // Over the profile, which would otherwise tint them (review M-7).
+        // Trên biểu đồ khối lượng theo giá, kẻo bị phủ màu.
         if (this.#rangeLabels && main.height > 0) {
             isolated(() => this.#drawRangeLabels(ctx, main, mainScale));
         }
@@ -3973,8 +3514,7 @@ class Chart implements IChart {
             if (pane === undefined || this.#store.length === 0) continue;
             const rect = this.#layout.paneRect(pane.id);
             if (rect.height <= 0) continue;
-            // One colour overrides every part of the style, so a recoloured layer
-            // cannot show a theme colour through its wicks or fill.
+            // Một màu đè lên mọi phần, để không lộ màu giao diện ở bấc hay nền.
             const color = layer.color === null ? null : this.#ink(layer.color);
             const candle: CandleStyle =
                 color === null
@@ -3997,12 +3537,11 @@ class Chart implements IChart {
             isolated(() => this.#drawSeriesLine(ctx, line));
         }
 
-        // Last, so it sits above the series it describes.
         this.#drawLastPriceLine(ctx);
         this.#drawAxisLabelsOnSeries(ctx);
     }
 
-    /** One indicator line, band or histogram, and its markers. */
+    /** Một đường, dải hay cột của chỉ báo, kèm dấu của nó. */
     #drawSeriesLine(ctx: CanvasRenderingContext2D, line: LineEntry): void {
         const pane = this.#paneById(line.paneId);
         if (pane === undefined) return;
@@ -4052,8 +3591,7 @@ class Chart implements IChart {
                 drawLine(ctx, args);
         }
 
-        // Over the series they mark, because a signal under its own line is a
-        // signal a reader has to look for.
+        // Vẽ trên đường mà nó đánh dấu.
         if (line.markers.length > 0) {
             drawMarkers(
                 ctx,
@@ -4070,7 +3608,7 @@ class Chart implements IChart {
         }
     }
 
-    /** Every boxed axis label, where the layout for this frame put it. */
+    /** Ở vị trí `#layoutAxisLabels` đã xếp. */
     #drawAxisLabelsOnSeries(ctx: CanvasRenderingContext2D): void {
         for (const label of this.#axisLabels) {
             drawPriceLabel(ctx, {
@@ -4084,7 +3622,7 @@ class Chart implements IChart {
         }
     }
 
-    /** A note's words measured the way the drawings layer will draw them (review M-3). */
+    /** Đo bằng đúng phông lớp hình vẽ dùng. */
     readonly #measureText = (text: string, font: string): number => {
         const ctx = this.#layers.context('drawings');
         ctx.font = font;
@@ -4096,36 +3634,30 @@ class Chart implements IChart {
         ctx.clearRect(0, 0, this.#width, this.#height);
 
         const preview = this.#tools.preview();
-        // A drawing pinned to another symbol or timeframe is not on this chart.
-        // Filtered here rather than hidden, because `visible` is the analyst's
-        // own switch and overwriting it would lose their choice the moment they
-        // changed timeframe.
+        // Lọc ở đây chứ không sửa `visible`: đó là lựa chọn của người dùng.
         const committed = this.#here();
 
-        // A note in a theme's own foreground (what a note is made with) is read
-        // in this theme's: one written in light theme kept #131722, the dark
-        // background itself (review I-1). A colour the analyst chose stays.
+        // Ghi chú mang màu chữ mặc định của giao diện kia thì đọc theo giao diện này; màu tự chọn
+        // thì giữ.
         const foreground = this.#axisStyle.textColor;
-        // The in-progress shape is drawn from the same code as a committed one,
-        // so what the user sees while dragging is what they will get.
+        // Hình đang vẽ dở đi qua cùng mã với hình đã đặt.
         const drawings: Drawing[] = committed.map((drawing) => {
             const { style, kind } = drawing;
             const box = (style.backgroundOpacity ?? 1) >= 0.5 && style.background;
             const text = TEXT_KINDS.has(kind);
-            // The marker's own yellow is meant to be pale: it lies over the bars.
+            // Màu vàng mặc định của bút dạ vốn nhạt: không chỉnh độ tương phản.
             if (kind === 'highlighter' && style.color === KIND_STYLES.highlighter?.color)
                 return drawing;
             const color = inkOn(
                 text && THEME_FOREGROUNDS.has(style.color) ? foreground : style.color,
-                // A note is read against its own box, when it has one.
+                // Ghi chú có nền riêng thì tương phản tính theo nền ấy.
                 box || this.#styles.background,
                 undefined,
                 text ? 4.5 : undefined,
             );
             return color === style.color ? drawing : { ...drawing, style: { ...style, color } };
         });
-        // A path's preview has as many points as were placed, plus the live one:
-        // matching its floor exactly showed nothing after the first two (K-80).
+        // Đường gấp khúc dở có số điểm đã đặt cộng điểm đang trỏ, có thể hơn mức tối thiểu.
         if (
             preview !== null &&
             (isVariableAnchorKind(preview.kind)
@@ -4136,7 +3668,7 @@ class Chart implements IChart {
                 id: '__preview__',
                 kind: preview.kind,
                 anchors: preview.anchors,
-                // A kind with a look of its own (a highlighter) is previewed in it.
+                // Loại hình có kiểu riêng thì bản xem trước dùng kiểu ấy.
                 style: {
                     ...DEFAULT_DRAWING_STYLE,
                     color: this.#styles.line.color,
@@ -4159,18 +3691,16 @@ class Chart implements IChart {
             theme: this.#theme,
             ink: this.#ink,
             ...(this.#touching() ? { handleRadius: TOUCH_HANDLE_RADIUS } : {}),
-            // Only copied out when something on the chart actually needs prices
-            // it was not given directly: every other drawing is self-contained in
-            // its own anchors.
+            // Chỉ chép khi có hình cần giá của nến.
             ...(drawings.some((drawing) => drawing.kind === 'regressionTrend')
                 ? { bars: this.#store.slice(0, this.#store.length) }
                 : {}),
-            // A forecast is judged on the market's bars, the real ones under a derived series.
+            // Nến thật khi chuỗi đang vẽ là giá tính ra.
             series: priced.bars,
             seriesIndex: priced.indexOf,
             profileOf: (drawing) => this.#fixedProfile(drawing),
         });
-        // A deleted profile drawing's rows go with it.
+        // Hình đã xoá thì bỏ luôn các hàng đã tính.
         for (const id of this.#profiles.keys()) {
             if (id !== VISIBLE_PROFILE && !drawings.some((drawing) => drawing.id === id)) {
                 this.#profiles.delete(id);
@@ -4182,12 +3712,7 @@ class Chart implements IChart {
         this.#tellMeasure(preview);
     }
 
-    /**
-     * A finger covers the point it is placing. Full-length lines through the
-     * anchor show where it is against the bars and the axes, and a bubble well
-     * above the fingertip reads its price and time (K-83). No offset and no
-     * loupe: the point stays under the finger that is moving it.
-     */
+    /** Ngón tay che điểm đang đặt: kẻ hai đường qua neo và để bong bóng giá, giờ phía trên. */
     #drawPlacement(ctx: CanvasRenderingContext2D, placing: Placement): void {
         const pane = this.#layout.paneRect(MAIN_PANE);
         const { x, y } = placing;
@@ -4216,7 +3741,7 @@ class Chart implements IChart {
             Math.max(...lines.map((line) => ctx.measureText(line).width)) + 2 * BUBBLE_PAD;
         const height = lines.length * BUBBLE_LINE + 2 * BUBBLE_PAD;
         const left = Math.min(Math.max(pane.x, x - width / 2), pane.x + pane.width - width);
-        // Above the fingertip; below the point when it is too near the top to fit.
+        // Quá gần mép trên thì đặt dưới điểm.
         const above = y - BUBBLE_ABOVE - height;
         const top = above >= pane.y ? above : y + BUBBLE_ABOVE;
 
@@ -4231,16 +3756,7 @@ class Chart implements IChart {
         ctx.restore();
     }
 
-    /**
-     * A dashed line at the latest close, with its price on the axis.
-     *
-     * Drawn on the series layer, not the overlay: it persists whatever the
-     * pointer does, and the overlay is cleared every time the pointer leaves.
-     *
-     * Coloured by the bar's own direction rather than by a fixed colour, so the
-     * label says which way the last bar went without the reader comparing it to
-     * anything.
-     */
+    /** Ở lớp series, vì lớp trên bị xoá mỗi khi con trỏ rời đi. Màu theo chiều của chính nến. */
     #drawLastPriceLine(ctx: CanvasRenderingContext2D): void {
         if (!this.#lastPriceLine) return;
 
@@ -4276,14 +3792,11 @@ class Chart implements IChart {
         ctx.clearRect(0, 0, this.#width, this.#height);
         this.#drawnCrosshairLabel = null;
 
-        // A pinned crosshair follows its bar and price through whatever moved
-        // since (history landing, a scroll, autoscale this frame), so the line
-        // and the legend reading it never disagree.
+        // Chữ thập ghim bám nến và giá của nó: tính lại vị trí theo khung nhìn hiện tại.
         this.#pointer.reprojectPin();
         const position = this.#pointer.crosshair();
 
-        // A borrowed crosshair: just the vertical, because the price under
-        // another chart's pointer means nothing on this one's scale.
+        // Chữ thập mượn chỉ có đường dọc: giá ở biểu đồ kia không có nghĩa trên thang này.
         if (position === null) {
             const borrowed = this.#linkedCrosshairTime;
             if (borrowed === null) return;
@@ -4316,9 +3829,7 @@ class Chart implements IChart {
             inkStyle(this.#crosshairStyle, this.#ink),
         );
 
-        // A pinned crosshair whose bar has scrolled off the plot draws no line,
-        // and its labels go with it: a price box stuck at the axis's foot and a
-        // date at its left edge would be reading a bar nobody can see (C1).
+        // Nến được ghim đã cuộn khỏi vùng vẽ: không vẽ đường lẫn nhãn.
         if (position.x < plot.x || position.x > plot.x + plot.width) return;
 
         const labelStyle: AxisLabelStyle = this.#styles.axisLabel;
@@ -4349,9 +3860,8 @@ class Chart implements IChart {
     }
 
     /**
-     * "Wed 11/06/2024", "T4 06/11/2024" in Vietnamese, and the time of day after
-     * it on an intraday chart: the site's own date, assembled from parts so it
-     * does not depend on the browser's date data.
+     * Ghép từ các phần, để thứ tự ngày tháng không tuỳ dữ liệu ngôn ngữ của trình duyệt. Có giờ khi
+     * nến trong ngày.
      */
     #formatCrosshairTime(time: number): string {
         let formats = this.#crosshairTimeFormat;
@@ -4384,7 +3894,6 @@ class Chart implements IChart {
         return this.#intraday() ? `${date}  ${formats.clock.format(time)}` : date;
     }
 
-    /** Whether the bars are less than a day apart: the chart is never told its timeframe. */
     #intraday(): boolean {
         const count = this.#store.length;
         if (count < 2) return false;
@@ -4393,7 +3902,7 @@ class Chart implements IChart {
         return last.time - before.time < 86_400_000;
     }
 
-    /** Every pane together, excluding the time axis — what the crosshair's time line spans. */
+    /** Mọi khung, không gồm trục thời gian. */
     #plotRect(): Rect {
         const first = this.#layout.paneRect(this.#panes[0]!.id);
         const last = this.#layout.paneRect(this.#panes[this.#panes.length - 1]!.id);
@@ -4406,7 +3915,7 @@ class Chart implements IChart {
     }
 }
 
-/** Why a jump fell short, from how its paging ended. "done" there means the time is past the data's start. */
+/** `done` ở đây nghĩa là thời điểm nằm trước lịch sử. */
 function shortfallOf(
     outcome: LoadOutcome | 'detached',
 ): 'exhausted' | 'capped' | 'failed' | 'detached' {
@@ -4415,7 +3924,6 @@ function shortfallOf(
         : 'exhausted';
 }
 
-/** The newest value a series has, or null when it has none. */
 function lastValue(points: readonly LinePoint[]): number | null {
     for (let at = points.length - 1; at >= 0; at -= 1) {
         const value = points[at]!.value;
@@ -4424,7 +3932,7 @@ function lastValue(points: readonly LinePoint[]): number | null {
     return null;
 }
 
-/** Vietnamese weekdays as a desk writes them: CN for Sunday, then T2 to T7. */
+/** Theo tên thứ của `Intl` tiếng Anh. */
 const VI_WEEKDAYS: Readonly<Record<string, string>> = {
     Sun: 'CN',
     Mon: 'T2',
@@ -4435,12 +3943,7 @@ const VI_WEEKDAYS: Readonly<Record<string, string>> = {
     Sat: 'T7',
 };
 
-/**
- * Create a chart inside `container`.
- *
- * The returned object is the entire public surface. Everything else in this
- * package is internal and may change without a major version.
- */
+/** Chỉ object trả về là API công khai của gói. */
 export function createChart(container: HTMLElement, options: ChartOptions = {}): IChart {
     return new Chart(container, options);
 }

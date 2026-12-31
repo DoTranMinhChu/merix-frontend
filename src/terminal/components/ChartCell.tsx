@@ -1,17 +1,8 @@
 /**
- * Một ô của lưới: khung có sẵn chiều cao để `mountChartCell` gắn engine, chú giải, thanh mốc thời
- * gian, nút phóng to, và dòng trạng thái khi ô đang tải, chưa có dữ liệu giá hay lỗi. Phần engine nằm
- * trong `chartCell.ts`. Con trỏ và khoảng thời gian liên kết đi qua `ChartLink`, theo thời gian nến.
- * Phần vẽ: ô đăng ký engine vào store vẽ, bấm lên ô khác thì công cụ sang ô đó trước engine, tẩy xoá
- * hình dưới chỗ bấm, kết quả đo và nút "Xong · Huỷ" của đường nhiều điểm hiện trên ô đang chọn. Ô
- * đang chọn còn có thanh chọn nhanh, ô sửa chữ tại chỗ và bảng thuộc tính (nạp chậm); mỗi ô có menu
- * chuột phải của mình. Hộp cài đặt chỉ báo (nạp chậm) mở trên ô theo tín hiệu cấp trang.
- * Thanh mốc có nút "Tới ngày" (hộp nạp chậm) và ba công tắc thang giá; nút nổi "Về nến mới nhất"
- * hiện khi khung rời nến mới nhất. Cài đặt biểu đồ của trang áp vào ô khi gắn và mỗi lần đổi.
- * Phát lại theo ô, không lưu: lớp chọn nến và thanh phát lại (nạp chậm) nằm dưới khung biểu đồ.
+ * Phần engine nằm trong `chartCell.ts`; ở đây là khung, chú giải, các lớp phủ và hộp của một ô. Con
+ * trỏ và khoảng thời gian liên kết đi qua `ChartLink`, theo thời gian nến.
  *
- * Điện thoại (`phone`): ô đang chọn có nút bút mở bảng công cụ vẽ (ngăn kéo của `Terminal`), dải
- * "đang vẽ" khi cầm công cụ, và bảng thuộc tính là tấm ở đáy màn hình mà Back đóng được.
+ * Ở điện thoại (`phone`), bảng thuộc tính là tấm ở đáy màn hình mà Back đóng được.
  */
 import { baseTimeframe } from '@merix/market';
 import {
@@ -82,39 +73,36 @@ import { RangeBar } from './RangeBar';
 import { isDaily, toolTarget } from './tools/target';
 import type { OpenTool } from './tools/types';
 
-/** Bố cục điện thoại: bảng công cụ vẽ nằm ở `Terminal`, nút bút nằm trên ô. */
 export interface PhoneDrawing {
     paletteOpen: Accessor<boolean>;
     openPalette(): void;
-    /** Tẩy của điện thoại (bật ở bảng công cụ): chạm lên hình là xoá. */
+    /** Tẩy của điện thoại: chạm lên hình là xoá. */
     erasing: Accessor<boolean>;
     stopErasing(): void;
 }
 
 export interface CellView {
     read(): { from: number; to: number } | null;
-    /** Đặt khoảng sau khi lượt nạp đang chạy của ô xong. */
+    /** Đặt khoảng sau khi lượt nạp đang chạy xong. */
     show(range: { from: number; to: number }): void;
 }
 
 export interface ActiveReading {
     readonly readout: CellReadout;
-    /** Con trỏ (của ô này hay ô liên kết) đang ở một nến. */
     readonly hover: boolean;
     readonly unit: 'VND' | 'POINT' | null;
-    /** Ô thôi tải: có nến, không có dữ liệu, hay lỗi. */
     readonly settled: boolean;
 }
 
-/** Khoảng thời gian của các ô, cho liên kết chia sẻ (đọc khi sao chép, đặt khi mở). */
+/** Khoảng thời gian của các ô, cho liên kết chia sẻ. */
 export interface CellViews {
-    /** Khoảng phải đặt cho ô này sau lượt nạp đầu; chỉ trả một lần. */
+    /** Khoảng phải đặt sau lượt nạp đầu; chỉ trả một lần. */
     take(index: number): { from: number; to: number } | undefined;
     /** Trả hàm gỡ đăng ký. */
     register(index: number, view: CellView): () => void;
 }
 
-/** Phần của trang mà mọi ô dùng chung. Đọc `phone` lại mỗi lần cần: nó đổi theo bố cục. */
+/** Đọc `phone` lại mỗi lần cần: nó đổi theo bố cục. */
 export interface ChartPage {
     readonly ws: TerminalWorkspace;
     readonly actions: WorkspaceActions;
@@ -122,33 +110,30 @@ export interface ChartPage {
     readonly mode: Accessor<LayoutMode>;
     readonly locale: Locale;
     readonly views?: CellViews;
-    /** Tài liệu hình vẽ của cả trang; không có thì ô không gắn hình vẽ. */
+    /** Không có thì ô không gắn hình vẽ. */
     readonly docs?: DrawingDocs;
-    /** Store vẽ của trang: ô đăng ký engine vào đó, nhận công cụ, tẩy, đo và nút xong. */
+    /** Ô đăng ký engine vào đó, nhận công cụ, tẩy, đo và nút xong. */
     readonly drawing?: DrawingStore;
-    /** Thông báo của trang: nút hoàn tác khi xoá mẫu kiểu, bảng thuộc tính không tải được. */
+    /** Nút hoàn tác khi xoá mẫu kiểu, bảng thuộc tính không tải được. */
     readonly notices?: Pick<NoticeStore, 'push'>;
-    /** Chỉ có ở bố cục điện thoại: nút bút, dải "đang vẽ", bảng thuộc tính dạng tấm. */
+    /** Chỉ có ở bố cục điện thoại. */
     readonly phone?: PhoneDrawing;
-    /** Hộp cài đặt chỉ báo của trang; không có thì chú giải không có nút bánh răng. */
     readonly settings?: SettingsChannel;
-    /** Ô đã gắn engine theo chỉ số: phím tắt và tự làm mới của trang. */
+    /** Theo chỉ số ô. */
     readonly cells?: Map<number, Cell>;
-    /** Số đọc của ô đang chọn, cho cửa sổ dữ liệu. */
     onReadout?(reading: ActiveReading): void;
     /** Số lần trang xin mở "Tới ngày"; chỉ ô đang chọn mở hộp. */
     readonly goToDateAsks?: Accessor<number>;
-    /** Hộp "Tới ngày" của một ô mở (`true`, kể cả khi chunk còn tải) hay đóng. */
+    /** `true` kể cả khi chunk còn tải. */
     onGoingTo?(open: boolean): void;
-    /** Số lần trang xin phát lại; ô đang chọn mở lớp chọn nến. */
+    /** Số lần trang xin phát lại; chỉ ô đang chọn mở lớp chọn nến. */
     readonly replayAsks?: Accessor<number>;
-    /** Mở ô tìm mã ở chế độ so sánh cho ô đang chọn; đóng thì về `from`. */
+    /** Đóng ô tìm thì tiêu điểm về `from`. */
     onCompare?(from: HTMLElement): void;
-    /** Mở hộp "Cài đặt biểu đồ" của trang. */
     onChartSettings?(): void;
-    /** Mở trình soạn công thức; không có thì chú giải không có mục "Sửa công thức". */
+    /** Không có thì chú giải không có mục "Sửa công thức". */
     onEdit?(target: EditorTarget): void;
-    /** Mở bảng kiểm thử hay cảnh báo; không có thì chú giải và menu chuột phải không có mục ấy. */
+    /** Không có thì chú giải và menu chuột phải không có mục kiểm thử, cảnh báo. */
     readonly onTool?: OpenTool;
 }
 
@@ -157,33 +142,29 @@ export interface ChartCellProps {
     index: number;
     slot: ChartSlot;
     active: boolean;
-    /** Nút phóng to hay thu về; không có khi lưới chỉ một ô. */
+    /** Không có khi lưới chỉ một ô. */
     zoom?: 'maximize' | 'restore';
     children?: JSX.Element;
 }
 
-// Bảng thuộc tính luôn nạp chậm: chunk riêng, tải lần đầu mở bảng (ngân sách tải của `/asset`).
+// Các hộp dưới đây nạp chậm: mỗi hộp một chunk, tải ở lần đầu mở.
 const DrawingProperties = lazy(() =>
     import('./drawing/DrawingProperties').then((m) => ({ default: m.DrawingProperties })),
 );
-// Hộp cài đặt chỉ báo cũng vậy: tải lần đầu bấm bánh răng.
+// Hộp cài đặt chỉ báo: tải lần đầu bấm bánh răng.
 const IndicatorSettings = lazy(() =>
     import('./indicators/IndicatorSettings').then((m) => ({ default: m.IndicatorSettings })),
 );
-// Hộp "Tới ngày" cũng vậy: tải lần đầu bấm nút lịch.
 const GoToDate = lazy(() => import('./GoToDate').then((m) => ({ default: m.GoToDate })));
-// Phát lại (trạng thái, lớp chọn nến, thanh phát lại) cũng vậy: tải lần đầu phát lại.
+// Phát lại: tải lần đầu dùng.
 const LazyReplayController = lazy(() =>
     import('./replay/ReplayController').then((m) => ({ default: m.ReplayController })),
 );
-// Kiểu biến đổi nạp lần đầu chọn: `import()` ở đây chứ không ở `chartCell.ts`, để gói trang mã
-// không mang helper nạp chậm của Vite.
+// `import()` ở đây chứ không ở `chartCell.ts`, để gói trang mã không mang helper nạp chậm của Vite.
 const loadChartTypes = () => import('../data/chartTypes');
-// So sánh mã cũng vậy: nạp lần đầu ô có mã so sánh.
 const loadCompare = () => import('../data/compare');
-// Menu chuột phải, thanh chọn nhanh và ô sửa chữ chỉ hiện sau một thao tác: chunk riêng, ngoài phần
-// nạp ngay. Menu và ô sửa nạp sẵn khi ô gắn xong (`preload`) nên thường dựng đồng bộ; chunk chưa tới
-// thì lần bấm được giữ (menu) hay phím gõ bị chặn (ô sửa) tới khi nó tới.
+// Menu và ô sửa nạp sẵn khi ô gắn xong (`preload`) nên thường dựng đồng bộ; chunk chưa tới thì lần
+// bấm được giữ (menu) hay phím gõ bị chặn (ô sửa) tới khi nó tới.
 const ContextMenu = lazy(() =>
     import('./drawing/ContextMenu').then((m) => ({ default: m.ContextMenu })),
 );
@@ -211,12 +192,12 @@ const NO_READOUT: CellReadout = {
 const PENCIL = 48;
 /** Khoảng chừa dưới bảng thuộc tính: `max-height: calc(100% - 76px)` của CSS trừ `top: 36px`. */
 const PANEL_BOTTOM = 40;
-/** Chiều cao tối thiểu dùng được của bảng thuộc tính và hộp cài đặt: đầu, thẻ, vài dòng (px). */
+/** Chiều cao tối thiểu dùng được của bảng thuộc tính và hộp cài đặt (px). */
 const PANEL_MIN = 220;
 
 /**
- * Bản chụp thuần: store sửa ô tại chỗ, nên phải giữ giá trị chứ không giữ tham chiếu. Trường lồng
- * nhau chép qua JSON: đọc hết mọi trường con nên hiệu ứng theo dõi cả lần đổi tham số hay màu.
+ * Store sửa ô tại chỗ nên phải giữ bản chụp. Chép qua JSON đọc hết mọi trường con, nên hiệu ứng
+ * theo dõi cả lần đổi tham số hay màu.
  */
 const clone = <T,>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
 const snapshot = (slot: ChartSlot): CellState => ({
@@ -239,10 +220,10 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
     const [status, setStatus] = createSignal<CellStatus>({ kind: 'loading' });
     const [readout, setReadout] = createSignal<CellReadout>(NO_READOUT);
     const [hover, setHover] = createSignal(false);
-    // Ô đang hiện khoảng không theo mốc (của ô khác, hay vừa "tới ngày"): thanh mốc không sáng nút
-    // nào. Không lưu, `slot.range` giữ nguyên; bấm một mốc thì về `false`.
+    // Ô đang hiện khoảng không theo mốc: thanh mốc không sáng nút nào. Không lưu, `slot.range` giữ
+    // nguyên; bấm một mốc thì về `false`.
     const [offPreset, setOffPreset] = createSignal(false);
-    // Nút nổi "Về nến mới nhất" và công tắc `A` của thanh mốc; không lưu.
+    // Cho nút nổi "Về nến mới nhất" và công tắc `A`; không lưu.
     const [view, setView] = createSignal({ atRealtime: true, autoScaled: true });
     const [goingTo, setGoingTo] = createSignal(false);
     // Alt+G của trang mở hộp ở ô đang chọn.
@@ -253,43 +234,41 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             { defer: true },
         ),
     );
-    // Khung giá chính và bề rộng khung biểu đồ: chú giải và nút phóng to chừa đúng chỗ trục giá.
-    // `rects`: mọi khung, theo toạ độ của ô, cho khối chú giải của từng khung con.
+    // `rects`: mọi khung, theo toạ độ của ô.
     const [pane, setPane] = createSignal({
         rect: { x: 0, y: 0, width: 0, height: 0 } as Rect,
         width: 0,
         rects: {} as Record<string, Rect>,
         // Chiều cao cả ô: bảng thuộc tính và hộp cài đặt kẹp trong đó.
         height: 0,
-        // Đỉnh khung biểu đồ trong ô: nút bút và nút nổi "Về nến mới nhất" đặt theo nó.
+        // Đỉnh khung biểu đồ trong ô.
         top: 0,
         // Chiều cao khung biểu đồ: lớp chọn nến phát lại phủ đúng khung ấy.
         hostHeight: 0,
     });
     const axisWidth = () => pane().width - pane().rect.x - pane().rect.width;
-    // Đáy khối chú giải khung giá (lớp phủ đặt ở đỉnh ô): bảng thuộc tính hình vẽ đặt dưới nó.
+    // Đáy khối chú giải khung giá: bảng thuộc tính hình vẽ đặt dưới nó.
     const [legendBottom, setLegendBottom] = createSignal(0);
     let overlay: HTMLDivElement | undefined;
     let host: HTMLDivElement | undefined;
     let section: HTMLElement | undefined;
     let cell: Cell | undefined;
-    // Ô đã gắn engine (cho thanh chọn nhanh, ô sửa chữ, menu) và hình chữ đang sửa tại chỗ.
+    // Ô đã gắn engine, và hình chữ đang sửa tại chỗ.
     const [mounted, setMounted] = createSignal<Cell>();
     const [editing, setEditing] = createSignal<string | null>(null);
     createEffect(() => {
         if (!props.active) setEditing(null);
     });
     // Bỏ lần sửa mà ô sửa chưa tới (Esc, chunk hỏng): hình chữ vừa đặt chưa có chữ thì gỡ, như
-    // `finish(false)` của ô sửa, kẻo còn lại một hình chữ trống không thấy.
+    // `finish(false)` của ô sửa, tránh để lại hình trống không thấy.
     const dropEdit = () => {
         const id = editing();
         setEditing(null);
         const now = id === null ? undefined : mounted()?.chart.drawings().get(id);
         if (now?.kind === 'text' && !now.text) store?.actions.remove(now.id);
     };
-    // Ô sửa chữ đã được hỏi mà chưa tới (chunk đang tải): phím gõ lúc ấy không tới phím tắt của
-    // trang hay của engine (Delete xoá hình). Ô sửa tới thì nhận tiêu điểm, phím vào ô như thường;
-    // Esc huỷ lần sửa đang chờ.
+    // Chunk ô sửa chữ đang tải: phím gõ lúc ấy không được tới phím tắt của trang hay của engine
+    // (Delete xoá hình); Esc huỷ lần sửa đang chờ.
     createEffect(() => {
         if (editing() === null) return;
         const hold = (e: KeyboardEvent) => {
@@ -301,10 +280,10 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         window.addEventListener('keydown', hold, true);
         onCleanup(() => window.removeEventListener('keydown', hold, true));
     });
-    // Lần bấm phải (hay nhấn giữ) cuối lên vùng vẽ: menu dựng theo nó, kể cả khi chunk tới sau.
+    // Lần bấm phải cuối lên vùng vẽ: menu dựng theo nó, kể cả khi chunk tới sau.
     const [menuAsk, setMenuAsk] = createSignal<ContextMenuEvent | null>(null);
-    // Chữ thập ngón tay để lại: nút "⋯" cạnh trục giá mở menu vùng trống tại đó (không có
-    // chuột phải). Cuộn khuất khỏi khung thì không có nút.
+    // Chữ thập ngón tay để lại: nút "⋯" mở menu vùng trống tại đó, vì màn chạm không có chuột phải.
+    // Cuộn khuất khỏi khung thì không có nút.
     const [pinned, setPinned] = createSignal<CrosshairPosition | null>(null);
     const chipPin = () => {
         const at = pinned();
@@ -320,16 +299,15 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         top: `${pane().top + at.y - 12}px`,
     });
     // Menu đã dựng thì tự đóng khi bấm ra ngoài. Chưa dựng (chunk đang tới) thì lần bấm hay lăn sau
-    // trong ô huỷ yêu cầu, kẻo menu bật lên muộn ở chỗ người dùng đã bỏ đi.
+    // trong ô huỷ yêu cầu, tránh menu bật lên muộn.
     let menuUp = false;
     const dropMenu = () => {
         if (!menuUp) setMenuAsk(null);
     };
     let prev = snapshot(props.slot);
     const store = page.drawing;
-    // Bảng thuộc tính đang mở mà người dùng chọn hình khác (bấm thường, không phải thêm vào lựa
-    // chọn): bảng sang hình ấy, kẻo bảng còn sửa hình cũ trong khi thanh chọn nhanh của hình mới bị
-    // giấu sau nó. Bỏ chọn hết thì bảng giữ nguyên.
+    // Bảng thuộc tính theo hình vừa chọn (bấm thường, không phải thêm vào lựa chọn): nếu không,
+    // bảng còn sửa hình cũ và che thanh chọn nhanh của hình mới. Bỏ chọn hết thì bảng giữ nguyên.
     createEffect(() => {
         if (!props.active || !store) return;
         const open = store.view.propertiesId;
@@ -337,8 +315,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         if (open !== null && picked.length > 0 && !picked.includes(open))
             store.actions.openProperties(picked.at(-1)!);
     });
-    // Chỗ mở bảng thuộc tính, ghi ngay lúc mở (trước khi thanh chọn nhanh ẩn nút bánh răng); bảng
-    // đóng thì tiêu điểm về đó nếu còn thấy, không thì về biểu đồ.
+    // Chỗ mở bảng thuộc tính, ghi ngay lúc mở, trước khi thanh chọn nhanh ẩn nút bánh răng.
     let opener: HTMLElement | null = null;
     createComputed(
         on(
@@ -348,38 +325,37 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             },
         ),
     );
-    // Về chỗ đã mở nếu còn thấy, không thì về biểu đồ (bảng thuộc tính và hộp cài đặt chỉ báo).
+    // Về chỗ đã mở nếu còn thấy, không thì về biểu đồ.
     const focusBack = (el: HTMLElement | null) =>
         (el !== document.body && el?.isConnected && !el.closest('[hidden]') ? el : host)?.focus();
     const restoreFocus = () => focusBack(opener);
-    // Điện thoại: bảng thuộc tính là tấm ở đáy màn hình, Back đóng nó như ngăn "Thêm".
+    // Bảng thuộc tính là tấm ở đáy màn hình, Back đóng nó.
     const sheet = () => page.phone !== undefined && props.active;
     closeOnBack(
         () => sheet() && (store?.view.propertiesId ?? null) !== null,
         () => store!.actions.openProperties(null),
     );
-    // Nút bút ở góc dưới trái của khung giá chính: tránh nến mới nhất (chỗ hay đặt điểm) và
-    // trục giá; chừa 28px đáy khung cho hàng dấu sự kiện (P, C).
+    // Góc dưới trái của khung giá chính: tránh nến mới nhất và trục giá; chừa 28px đáy khung cho
+    // hàng dấu sự kiện.
     const pencilStyle = (): JSX.CSSProperties => ({
         top: `${pane().top + pane().rect.y + pane().rect.height - PENCIL - 28}px`,
         left: `${pane().rect.x + 12}px`,
     });
-    // Bảng nằm dưới khối chú giải khung giá, không che dòng chỉ báo, đáy ở `bottom` (toạ độ ô; mặc
-    // định chừa trục thời gian và thanh mốc như CSS). Dưới chú giải không đủ `PANEL_MIN` thì bảng
-    // kéo lên đè chú giải; ô thấp hơn cả thế thì bảng dài tới sát đáy ô. Không bao giờ cao 0.
+    // Bảng nằm dưới khối chú giải, đáy ở `bottom` (toạ độ ô). Dưới chú giải không đủ `PANEL_MIN`
+    // thì kéo lên đè chú giải; ô thấp hơn cả thế thì bảng dài tới sát đáy ô. Không cao 0.
     const panelBox = (bottom = pane().height - PANEL_BOTTOM) => {
         const below = legendBottom() + 8;
-        // Ô chưa đo: theo cách cũ, đo từ đỉnh mới của bảng.
+        // Ô chưa đo.
         if (pane().height <= 0)
             return { top: `${below}px`, 'max-height': `calc(100% - ${below + PANEL_BOTTOM}px)` };
         const top = bottom - below >= PANEL_MIN ? below : Math.max(8, bottom - PANEL_MIN);
-        // Ô dưới 16px (không bố cục nào có): 0 thay vì số âm mà trình duyệt bỏ qua.
+        // Ô dưới 16px: 0 thay vì số âm mà trình duyệt bỏ qua.
         const height = Math.max(0, bottom - top, Math.min(PANEL_MIN, pane().height - top - 8));
         return { top: `${top}px`, 'max-height': `${height}px` };
     };
     const atRight = () => ({ right: `${axisWidth() + 8}px` });
-    // Bảng đặt phía ô trống hơn: hình ở nửa phải thì bảng sang trái, kẻo che hình đang sửa. Bên
-    // trái thì dừng trên khung con đầu tiên, kẻo che khối chú giải của nó; không đủ chỗ thì sang phải.
+    // Bảng đặt phía không có hình đang sửa. Bên trái thì dừng trên khung con đầu tiên để không che
+    // chú giải của nó; không đủ chỗ thì sang phải.
     const panelStyle = (id: string): JSX.CSSProperties => {
         const b = mounted()?.chart.drawings().bounds(id);
         if (!b || b.x + b.width / 2 <= (host?.clientWidth ?? 0) / 2)
@@ -394,8 +370,8 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             : { ...panelBox(), ...atRight() };
     };
     const indicatorOf = (id: string) => props.slot.indicators.find((each) => each.id === id);
-    // Hộp cài đặt chỉ báo của ô này: chỉ khi phiên bản còn trong ô. Phiên bản đi mất (gỡ ở chú
-    // giải, cây đối tượng, hay ô bị gỡ khỏi lưới) thì tín hiệu về `null`, kẻo hoàn tác mở lại hộp.
+    // Chỉ khi phiên bản còn trong ô. Phiên bản đi mất thì tín hiệu về `null`, nếu không hoàn tác sẽ
+    // mở lại hộp.
     const settingsHere = () => {
         const target = page.settings?.target() ?? null;
         return target?.slot === props.index && indicatorOf(target.id) ? target : null;
@@ -425,7 +401,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             () => props.slot.indicators,
         );
     };
-    // Lên bản thư viện mới, giữ chỗ và cài đặt. Hoàn tác đổi lại đúng chỉ báo ấy; đã gỡ thì thôi.
+    // Giữ chỗ và cài đặt. Hoàn tác đổi lại đúng chỉ báo ấy; đã gỡ thì thôi.
     const upgradeIndicator = (id: string) => {
         const inst = indicatorOf(id);
         if (!inst || !isUserDefId(inst.defId)) return;
@@ -454,8 +430,8 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         const defId = indicatorOf(id)?.defId;
         if (isUserDefId(defId)) userHost()?.retry(defId);
     };
-    // Mục "Khối lượng" của menu chuột phải: bật là đang thấy trên biểu đồ. Đang ẩn thì hiện lại (giữ
-    // kiểu đã sửa), đang thấy thì gỡ như chú giải (có hoàn tác), chưa có thì thêm.
+    // Bật là đang thấy trên biểu đồ: đang ẩn thì hiện lại (giữ kiểu đã sửa), đang thấy thì gỡ, chưa
+    // có thì thêm.
     const volumeOf = () => props.slot.indicators.find((each) => each.defId === 'volume');
     const volume = {
         get on() {
@@ -477,7 +453,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         openSettings: page.onChartSettings,
         alert: page.onTool && ((draft) => page.onTool!('alerts', draft)),
     };
-    /** Menu trục giá; chọn mục cũng chọn ô này trước, như menu vùng vẽ. */
+    /** Chọn mục cũng chọn ô này trước, như menu vùng vẽ. */
     const priceScaleMenu = (c: Cell, request: ContextMenuEvent) => {
         const r = host!.getBoundingClientRect();
         return (
@@ -504,8 +480,8 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             />
         );
     };
-    // Chỗ đặt mức đầu tiên, ở nến cuối: giá trị của chỉ báo; chưa có thì giá đóng cửa, nhưng chỉ với
-    // công thức vẽ trên giá (dao động có thang riêng, giá ép trục của khung).
+    // Mức đầu tiên của cảnh báo, ở nến cuối: giá trị của chỉ báo; chưa có thì giá đóng cửa, nhưng
+    // chỉ với công thức vẽ trên giá (dao động có thang riêng, giá ép trục của khung).
     const latestOf = (id: string): number | undefined => {
         const now = cell?.readout(null) ?? NO_READOUT;
         const value = now.indicators
@@ -531,11 +507,11 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         const drawn = page.docs ? bindCellDrawings(c, page.docs) : null;
         drawn?.setSymbol(prev.symbol);
         const unregister = store && drawn ? store.register(props.index, c, drawn) : undefined;
-        // Hình chữ vừa đặt hay được nhấn đúp: hỏi chữ ngay tại hình, khi tài liệu sửa được. Nhấn
-        // đúp lên hình khác mở bảng thuộc tính của nó.
+        // Hình chữ vừa đặt hay được nhấn đúp: hỏi chữ ngay tại hình. Nhấn đúp lên hình khác mở bảng
+        // thuộc tính của nó.
         const editable = () => props.active && store!.view.docState === 'ready';
-        // Engine đang đặt điểm ở một trong hai lần bấm của cú nhấn đúp: nhấn đúp ấy là để vẽ
-        // (xong đường gấp khúc, điểm cuối của một đường), không mở bảng thuộc tính.
+        // Engine đang đặt điểm ở một trong hai lần bấm của cú nhấn đúp: đó là để vẽ, không mở bảng
+        // thuộc tính.
         let placingPresses = [false, false];
         const offText = unregister
             ? watchTextEdits(
@@ -548,7 +524,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                       store!.actions.openProperties(id),
               )
             : undefined;
-        // Engine luôn chặn menu của trình duyệt: ô nghe sự kiện ngay khi gắn, không chờ chunk menu.
+        // Engine luôn chặn menu của trình duyệt: nghe sự kiện ngay khi gắn, không chờ chunk menu.
         const offMenu = unregister
             ? c.chart.subscribeContextMenu((e) => {
                   menuUp = false;
@@ -565,13 +541,13 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         page.cells?.set(props.index, c);
 
         let gone = false;
-        // `goTo` chờ lượt nạp đang chạy (kể cả đặt khung theo mốc) xong, rồi tải lùi tới `from` khi
-        // `from` cũ hơn nến đã có; sau đó mới đặt đúng khoảng của liên kết và phát nó một lần.
+        // `goTo` chờ lượt nạp đang chạy xong rồi tải lùi tới `from`; sau đó mới đặt đúng khoảng và
+        // phát nó một lần.
         const show = (range: { from: number; to: number }) => {
             const symbol = props.slot.symbol;
             const clicks = rangeClicks;
             void c.goTo(range.from, range).then(() => {
-                // Ô đã gỡ, đã đổi mã (hoàn tác) hay mốc được bấm trong lúc chờ thì thôi.
+                // Ô đã gỡ, đã đổi mã hay mốc được bấm trong lúc chờ thì thôi.
                 if (gone || props.slot.symbol !== symbol || rangeClicks !== clicks) return;
                 setOffPreset(true);
             });
@@ -587,8 +563,8 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         const shared = page.views?.take(props.index);
         if (shared) show(shared);
 
-        // Pha capture của ô, trước engine (lắng nghe trên khung biểu đồ): công cụ sang ô này trước
-        // lần bấm, và tẩy xoá hình dưới con trỏ mà engine không bắt đầu kéo nó.
+        // Pha capture, trước engine: công cụ sang ô này trước lần bấm, và tẩy xoá hình dưới con trỏ
+        // mà engine không bắt đầu kéo nó.
         const onPress = (e: PointerEvent) => {
             dropMenu();
             if (!props.active) {
@@ -597,13 +573,12 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             }
             // Sau khi công cụ đã sang ô này, trước engine.
             placingPresses = [placingPresses[1]!, c.chart.drawings().active() !== null];
-            // Chỉ nút chính (chuột trái, ngón tay, bút): chuột phải mở menu ngữ cảnh, không tẩy.
-            // Điện thoại theo tẩy của chính nó (bảng công cụ có nút bật tắt và dải "Đang tẩy"):
-            // tẩy lưu từ máy tính không xoá hình ở đây (chạm là chọn), lựa chọn đã lưu giữ nguyên.
+            // Chỉ nút chính: chuột phải mở menu, không tẩy. Điện thoại theo tẩy của chính nó: tẩy
+            // lưu từ máy tính không xoá hình ở đây.
             const erasing = page.phone ? page.phone.erasing() : store?.view.cursor === 'eraser';
             if (!store || !erasing || e.button !== 0) return;
             if (!host!.contains(e.target as Node)) return;
-            // Chỗ bấm chứ không phải chỗ rê: ngón tay không rê (WP-03).
+            // Chỗ bấm chứ không phải chỗ rê: ngón tay không rê.
             const r = host!.getBoundingClientRect();
             const id = c.chart
                 .drawings()
@@ -636,27 +611,27 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             });
         };
         layout();
-        // Khung biểu đồ đổi cỡ hay dời chỗ trong ô (dải trên ô hiện, ẩn): đo lại cả đỉnh của nó.
+        // Khung biểu đồ có thể dời chỗ trong ô (dải trên ô hiện, ẩn): đo lại cả đỉnh của nó.
         const hostSize = new ResizeObserver(layout);
         hostSize.observe(host!);
-        // Lớp phủ ở đỉnh ô: đáy của nó là đáy khối chú giải khung giá, kể cả khi lùi xuống nhường
-        // dải "đang vẽ" (border-box gồm `padding-top`).
+        // Đáy lớp phủ là đáy khối chú giải, kể cả khi lùi xuống nhường dải "đang vẽ" (border-box
+        // gồm `padding-top`).
         const legendSize = new ResizeObserver(() => setLegendBottom(overlay!.offsetHeight));
         legendSize.observe(overlay!, { box: 'border-box' });
-        // Nến chú giải đọc: dưới con trỏ của chính ô, không thì dưới con trỏ liên kết, không thì nến
-        // cuối. Giữ thời gian, không giữ chỉ số: tải lùi nối nến cũ vào đầu thì chỉ số đổi.
+        // Nến chú giải đọc: dưới con trỏ của chính ô, không thì dưới con trỏ liên kết, không thì
+        // nến cuối. Giữ thời gian, không giữ chỉ số: tải lùi nối nến cũ vào đầu thì chỉ số đổi.
         let own: number | null = null;
         let linked: number | null = null;
         const refresh = () => {
             const time = own ?? linked;
-            // Nến cuối có `time <= mốc` của chính ô: hai mã có thể khác ngày giao dịch. Mỗi lần rê
-            // chuột: tìm nhị phân, không chép cả mảng nến.
+            // Nến cuối có `time <= mốc` của chính ô: hai mã có thể khác ngày giao dịch. Đường nóng
+            // khi rê chuột: tìm nhị phân.
             const i = time === null ? -1 : c.barIndexAt(time);
             setHover(i >= 0);
             setReadout(c.readout(i < 0 ? null : i));
         };
-        // Đang áp dụng con trỏ hay khoảng của ô khác: engine báo lại ngay, và lời báo ấy không
-        // được phát đi lần nữa, kẻo hai ô đẩy qua đẩy lại.
+        // Đang áp dụng con trỏ hay khoảng của ô khác: engine báo lại ngay, và lời báo ấy không được
+        // phát đi, nếu không hai ô đẩy qua đẩy lại.
         let applying = false;
         const apply = (fn: () => void) => {
             applying = true;
@@ -669,11 +644,9 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
 
         const offs = [
             c.chart.subscribeLayoutChange(layout),
-            // Lớp chỉ báo báo một lần sau khi kéo thanh chia xong: một lần ghi.
+            // Báo một lần sau khi kéo thanh chia xong: một lần ghi.
             c.layer.onHeights((heights) => page.actions.setIndicatorHeights(props.index, heights)),
-            // Kết quả của chỉ báo người dùng về từ worker, sau lần vẽ nến.
             c.layer.onAsync(refresh),
-            // Màu cột khối lượng ở chú giải theo nền (ô đã đổi nền trước, vì nghe trước).
             onTheme(refresh),
             () => legendSize.disconnect(),
             () => hostSize.disconnect(),
@@ -681,7 +654,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                 setStatus(s);
                 refresh();
             }),
-            // Mã so sánh tải xong, lỗi, hay vẽ lại theo khung nhìn mới (phần trăm tính từ đầu khung).
+            // Cả khi vẽ lại theo khung nhìn mới: phần trăm tính từ đầu khung.
             c.onCompareStatus(refresh),
             c.onCrosshair((time) => {
                 own = time;
@@ -699,7 +672,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                 if (page.ws.sync.timeRange && !applying)
                     page.link.publishRange({ source: props.index, from, to });
             }),
-            // `setVisibleTimeRange` kẹp khoảng nằm ngoài nến của chính ô về nến đầu hay nến cuối.
+            // Khoảng nằm ngoài nến của chính ô được `setVisibleTimeRange` kẹp về nến đầu hay cuối.
             page.link.onRange(({ source, from, to }) => {
                 if (source === props.index || !page.ws.sync.timeRange) return;
                 apply(() => c.setVisibleTimeRange({ from, to }));
@@ -709,7 +682,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             // Đối tượng engine trả được sửa tại chỗ: chép để tín hiệu thấy lần đổi.
             c.onCrosshairPin((at) => setPinned(at && { ...at })),
         ];
-        // Cài đặt biểu đồ dùng chung cho mọi ô; chép qua JSON để theo dõi mọi trường.
+        // Chép qua JSON để theo dõi mọi trường.
         createEffect(() => c.applySettings(clone(page.ws.chartSettings)));
         // Tắt liên kết con trỏ thì xoá đường con trỏ của ô khác còn để lại.
         createEffect(() => {
@@ -726,17 +699,16 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                     (key) => JSON.stringify(next[key]) !== JSON.stringify(prev[key]),
                 ).map((key) => [key, next[key]]),
             ]);
-            // Cùng luật với ô (`shapeKey`): tham số mà kiểu đang vẽ không đọc không đổi nến.
+            // Tham số mà kiểu đang vẽ không đọc không đổi nến.
             const reshaped = shapeKey(next) !== shapeKey(prev);
             prev = next;
             if (Object.keys(patch).length === 0) return;
             // Ghi và gỡ hình của mã cũ trước khi ô đổi sang nến mã mới.
             if (patch.symbol !== undefined) drawn?.setSymbol(patch.symbol);
-            // Nến khác (ô tự thoát phát lại trong `setState`): thanh phát lại và lớp chọn nến đóng.
+            // Ô tự thoát phát lại trong `setState`: thanh phát lại và lớp chọn nến phải đóng.
             if (patch.symbol !== undefined || patch.timeframe !== undefined || reshaped)
                 setReplayAsk(null);
             void c.setState(patch);
-            // Chỉ báo được gắn ngay trong `setState`: chú giải đọc lại để có dòng mới.
             refresh();
         });
         onCleanup(() => {
@@ -752,7 +724,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         });
     });
 
-    // Số lần bấm mốc: "tới ngày" xong mà có lần bấm mốc trong lúc đi thì mốc thắng, thanh vẫn sáng.
+    // Số lần bấm mốc: mốc bấm trong lúc "tới ngày" đang đi thì mốc thắng.
     let rangeClicks = 0;
     const onRange = (range: RangeId) => {
         // Áp dụng thẳng (bấm lại mốc đang chọn vẫn đặt lại khung), rồi báo store; hiệu ứng trên
@@ -770,35 +742,35 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         const settled = s.kind !== 'loading';
         page.onReadout({ readout: readout(), hover: hover(), unit, settled });
     });
-    // Tới ngày: thanh mốc thôi sáng, thiếu lịch sử thì báo (ngày viết theo thứ tự ô ngày đọc).
+    // Thanh mốc thôi sáng; thiếu lịch sử thì báo.
     const goTo = async (time: number) => {
         const clicks = rangeClicks;
         const result = await cell!.goTo(time);
         if (rangeClicks === clicks) setOffPreset(true);
-        // Chỉ hộp "Tới ngày" gọi tới đây, và hộp đã nạp `navigation.ts`: import không tải gì thêm.
+        // Hộp "Tới ngày" đã nạp `navigation.ts`: import này không tải gì thêm.
         const { shortfallNotice } = await import('../data/navigation');
         const notice = shortfallNotice(result, page.locale);
         if (notice) page.notices?.push(notice.key, notice.params);
         return result;
     };
     const closeGoTo = () => setGoingTo(false);
-    // Trang nhường phím cho hộp từ lúc xin mở: chữ gõ khi chunk chưa tới không mở ô nhập khung.
+    // Trang nhường phím từ lúc xin mở: chữ gõ khi chunk chưa tới không mở ô nhập khung.
     createEffect(() => {
         if (!goingTo()) return;
         page.onGoingTo?.(true);
         onCleanup(() => page.onGoingTo?.(false));
     });
-    // Và chữ gõ lúc ấy vào ô ngày khi hộp tới.
+    // Chữ gõ lúc ấy vào ô ngày khi hộp tới.
     const heldGoTo = holdKeys(
         goingTo,
         () => section?.querySelector('.go-to-date input'),
         closeGoTo,
         page.notices,
     );
-    // Điện thoại: Back đóng hộp như đóng tấm, không rời trang.
+    // Điện thoại: Back đóng hộp, không rời trang.
     closeOnBack(() => page.phone !== undefined && goingTo(), closeGoTo);
     const toggleMaximize = () => page.actions.toggleMaximize(props.index);
-    // Kiểu biến đổi không vẽ được thì nói lý do (chữ của terminal; trang mã không gặp trường hợp này).
+    // Kiểu biến đổi không vẽ được thì nói lý do.
     const statusLine = () => {
         const s = status();
         return s.kind === 'empty' && s.reason ? tt(`chartType.${s.reason}`) : statusText(t, s);
@@ -808,8 +780,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         return s.kind === 'ready' ? s : null;
     };
 
-    // Phát lại của ô (không lưu): lớp điều khiển nạp chậm sống khi đang chọn nến hay đang phát.
-    // Mỗi lần xin là một đối tượng mới; `null` là thoát (ô vẽ lại đủ nến, chạy lần nạp đã hoãn).
+    // Không lưu. Mỗi lần xin là một đối tượng mới; `null` là thoát.
     const [replayAsk, setReplayAsk] = createSignal<ReplayAsk | null>(null);
     const askReplay = (at: number | null) => ready() && setReplayAsk({ at });
     createEffect(
@@ -820,8 +791,8 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
         ),
     );
     createEffect(on(replayAsk, (ask) => ask || cell?.stopReplay(), { defer: true }));
-    // A path has no point count to reach; it ends when the reader says so, on
-    // the chart it is drawn on (K-80). A brush or highlighter ends on release.
+    // Đường nhiều điểm không có số điểm để tự kết thúc, nên cần nút "Xong". Cọ và bút dạ kết thúc
+    // khi nhả.
     const finishable = () => {
         const tool = store?.view.tool ?? null;
         return (
@@ -832,7 +803,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             !isStrokeKind(tool)
         );
     };
-    // Dải "đang vẽ" (điện thoại) hay nút "Xong · Huỷ" ở đỉnh ô: chú giải lùi xuống.
+    // Dải "đang vẽ" hay nút "Xong · Huỷ" ở đỉnh ô: chú giải lùi xuống.
     const chipShown = () =>
         finishable() ||
         (page.phone !== undefined &&
@@ -915,8 +886,8 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             <Show when={store && mounted()}>
                 {(c) => (
                     <>
-                        {/* Mỗi lần mở một khung `LazyPanel` mới: chunk hỏng một lần không khoá
-                            vĩnh viễn thanh chọn nhanh, ô sửa hay menu, lần mở sau tải lại. */}
+                        {/* Mỗi lần mở một khung `LazyPanel` mới: chunk hỏng một lần không khoá vĩnh
+                           viễn, lần mở sau tải lại. */}
                         <Show when={props.active}>
                             <Show
                                 when={editing()}
@@ -1026,7 +997,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
             <Show when={props.active && store}>
                 {(s) => <MeasureReadout measure={s().view.measure} locale={page.locale} />}
             </Show>
-            {/* Bấm đúp lên thanh tiêu đề (chú giải) phóng to ô; nút trong đó thì không. */}
+            {/* Bấm đúp lên thanh tiêu đề phóng to ô; nút trong đó thì không. */}
             <div
                 ref={(el) => (overlay = el)}
                 class="chart-overlay"
@@ -1177,7 +1148,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                 }
                 onAutoScale={() => {
                     cell?.chart.setAutoScale('main', true);
-                    // Khung giá có thể không đổi (thang báo khi khung đổi): sáng nút ngay.
+                    // Khung giá có thể không đổi (thang chỉ báo khi khung đổi): sáng nút ngay.
                     setView((v) => ({ ...v, autoScaled: true }));
                 }}
                 onGoToDate={() => setGoingTo(true)}
@@ -1192,7 +1163,7 @@ export function ChartCell(props: ChartCellProps): JSX.Element {
                     />
                 </LazyPanel>
             </Show>
-            {/* Vùng thông báo luôn có mặt để trình đọc màn hình nghe được lần đổi; `ready` thì rỗng. */}
+            {/* Luôn có mặt để trình đọc màn hình nghe được lần đổi; `ready` thì rỗng. */}
             <p class="cell-status" role="status">
                 {statusLine()}
             </p>

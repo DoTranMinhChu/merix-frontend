@@ -1,10 +1,6 @@
 /**
- * Catalog chữ riêng của terminal biểu đồ (tiếng Việt), phần màn hình đầu cần. Chữ của các phần nạp
- * chậm ở `vi-panels.ts`, tự thêm vào `vi` khi phần đó tới. Hai file là nguồn kiểu của `TerminalKey`.
- *
- * Quy tắc: không dùng chữ của phần dự báo ("xác suất", "dự báo", "kiểm chứng", "kỳ hạn"); mọi
- * chữ của khung dự báo lấy từ catalog chính `core/i18n`. Từ ngữ theo MERIX: "Danh mục theo dõi".
- * Tham số viết `{name}`.
+ * Chữ màn hình đầu cần. Chữ của các phần nạp chậm ở `vi-panels.ts`, tự thêm vào `vi` khi phần đó
+ * tới.
  */
 import type { viPanels } from './vi-panels';
 
@@ -87,10 +83,8 @@ const first = {
         'Dữ liệu này đã được lưu bằng phiên bản MERIX mới hơn, nên thay đổi ở trang này không được lưu. Hãy tải lại trang để cập nhật.',
     'notice.layoutNotSaved':
         'Không lưu được bố cục biểu đồ: bộ nhớ trình duyệt đầy hoặc bị chặn. Thay đổi sẽ mất khi đóng trang.',
-    // Biểu đồ nằm trong trang Lọc mã.
     'notice.unsaved': 'Thay đổi trên biểu đồ ở trang này không được lưu, trừ hình vẽ.',
     'notice.openSymbol': 'Mở trang mã',
-    // Thay cho câu báo đó khi chunk của nó không tải được.
     'notice.syncNotLoaded':
         'Không tải được thông báo về tài khoản. Thay đổi ở trang này có thể không được lưu. Hãy tải lại trang.',
 
@@ -100,8 +94,6 @@ const first = {
     'chart.close': 'Đ',
     'chart.goToRealtime': 'Về nến mới nhất',
 
-    // Đi tới ngày và ba công tắc thang giá của thanh mốc: khoá và chữ BI. Nút đóng hộp dùng lại
-    // `settings.close` ("Đóng"), nút huỷ dùng `settings.cancel`.
     'nav.goToDate': 'Tới ngày',
     'scale.percent': 'Thang phần trăm',
     'scale.log': 'Thang logarit',
@@ -115,7 +107,6 @@ const first = {
     'legend.hide': 'Ẩn',
     'legend.show': 'Hiện',
     'legend.settings': 'Cài đặt',
-    // Không dùng `legend.more` "Thêm" của BI: "Thêm RSI 14" nghe như "thêm chỉ báo".
     'legend.options': 'Tùy chọn',
     'legend.paneUp': 'Đưa khung này lên',
     'legend.paneDown': 'Đưa khung này xuống',
@@ -127,7 +118,7 @@ const first = {
     'legend.removed': 'Đã gỡ {name}',
     'legend.toMain': 'Đưa vào khung giá',
     'legend.toOwn': 'Đưa ra khung riêng',
-    // Chỉ báo người dùng tự viết: lý do không vẽ được đứng ngay sau tên, nên viết thường.
+    // Đứng ngay sau tên chỉ báo nên viết thường.
     'legend.user.missing': 'không tìm thấy bản nháp',
     'legend.user.missingVersion': 'không tìm thấy trong thư viện',
     'legend.user.removed': 'đã bị gỡ khỏi MERIX',
@@ -154,7 +145,6 @@ const first = {
     'legend.upgrade': 'Cập nhật lên {version}',
     'legend.newVersion': 'Có bản mới',
 
-    // Câu báo về chỉ báo; `indicators.limit` là của MERIX.
     'indicators.addedOne': 'Đã thêm {name}',
     'indicators.addedNameless': 'chỉ báo',
     'indicators.trying': 'Đang xem tạm {name}',
@@ -204,7 +194,6 @@ const first = {
     'widget.forecast': 'Dự báo',
     'widget.news': 'Tin mới',
     'widget.peers': 'Cùng ngành',
-    // Chunk nạp chậm (bảng thuộc tính, cây đối tượng) không tải được: mất mạng hay trang vừa có bản mới.
     'panel.loadFailed': 'Không tải được bảng này, thử lại sau',
 
     'phone.tabs': 'Các trang',
@@ -222,9 +211,6 @@ const first = {
     'drawing.rebaseFailed':
         'Chưa tính lại được hình vẽ theo giá điều chỉnh mới; tải lại trang để thử lại',
 
-    // Phần vẽ: khoá và chữ chép theo tên từ broker_intelligence `frontend/src/i18n/vi.ts`
-    // (`750b1eb`), cùng thứ tự. Riêng `tool.forecast` đổi chữ (catalog này cấm chữ "dự báo") và dời
-    // xuống cuối khối; các khoá sau nó là của MERIX.
     'tool.cursor': 'Con trỏ',
     'tool.cursorModes': 'Kiểu con trỏ',
     'cursor.cross': 'Chữ thập',
@@ -336,8 +322,6 @@ const first = {
         'Bản đã lưu của {symbol} theo giá điều chỉnh khác: hình chưa lưu được ở tab này đã bị thay thế',
     'phone.erasing': 'Đang tẩy: chạm vào hình để xoá',
     'phone.stopErasing': 'Thôi tẩy',
-    // Tên 30 chỉ báo dựng sẵn (`indicators/registry.ts`): khoá và chữ BI; `volume`, `cmf`,
-    // `envelope`, `aroon`, `stochRsi` là của MERIX, `pivots` đổi chữ vì mốc là tháng trước.
     'indicator.user.loading': 'Đang tải chỉ báo',
     'indicator.user.unnamed': 'Chỉ báo của người dùng',
     'indicator.user.hidden': 'Ẩn công thức',
@@ -371,7 +355,6 @@ const first = {
     'indicator.stdev': 'Độ lệch chuẩn',
     'indicator.donchian': 'Kênh Donchian',
     'indicator.keltner': 'Kênh Keltner',
-    // Tên đường, mức, vùng tô theo `title` của công thức; tên tắt (RSI, %K, R1…) không có khoá.
     'indicator.part.Upper': 'Dải trên',
     'indicator.part.Lower': 'Dải dưới',
     'indicator.part.Basis': 'Đường cơ sở',
@@ -395,7 +378,6 @@ const first = {
     'indicator.part.Aroon Down': 'Aroon giảm',
     'indicator.part.Volume MA': 'MA khối lượng',
     'indicator.part.StDev': 'Độ lệch chuẩn',
-    // Mức ±100 của CCI là ngưỡng, không phải dải.
     'indicator.part.level.Upper': 'Mức trên',
     'indicator.part.level.Lower': 'Mức dưới',
 

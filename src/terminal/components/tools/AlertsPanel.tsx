@@ -1,8 +1,6 @@
 /**
- * Trang cảnh báo của thanh bên: đặt, sửa, tạm dừng, xoá và xem những lần đã báo. Máy chủ xét sau mỗi
- * phiên trên giá đóng cửa; ở đây không xét gì.
- *
- * Danh sách thuộc về một tài khoản, còn cookie là chung của mọi thẻ: biết người dùng đã đổi là bỏ ngay.
+ * Danh sách thuộc về một tài khoản, còn cookie là chung của mọi thẻ: biết người dùng đã đổi là bỏ
+ * ngay.
  */
 import {
     createEffect,
@@ -39,15 +37,10 @@ export interface AlertsPanelProps {
     signedIn: boolean;
     /** `n` tăng mỗi lần yêu cầu: đặt lại đúng cảnh báo vừa bỏ vẫn là yêu cầu mới. */
     draft: (AlertDraft & { n: number }) | null;
-    /** Mã của biểu đồ đang chọn. */
     symbol: string;
-    /**
-     * Giá đóng cửa của phiên mới nhất, đơn vị của biểu đồ; `null` khi không ô nào đang vẽ mã này và khi
-     * đang phát lại.
-     */
+    /** Đơn vị của biểu đồ; `null` khi không ô nào đang vẽ mã này và khi đang phát lại. */
     lastClose(symbol: string): number | null;
     loadHost(): Promise<Workbench>;
-    /** Mở mã ở ô đang chọn. */
     openSymbol(symbol: string): void;
 }
 
@@ -70,15 +63,16 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
     const [store, setStore] = createStore<{ list: AlertView[] | null }>({ list: null });
     const [fires, setFires] = createSignal<AlertFire[] | null>(null);
     const [failed, setFailed] = createSignal(false);
-    /** `account`: trang của người cũ, phải tải lại. `session`: phiên đã hết, vẫn có thể là người này. */
+    /**
+     * `account`: trang của người cũ, phải tải lại. `session`: phiên đã hết, vẫn có thể là người
+     * này.
+     */
     const [left, setLeft] = createSignal<'account' | 'session' | null>(null);
     const [form, setForm] = createSignal<FormSubject | null>(null);
     const [busy, setBusy] = createSignal<ReadonlySet<string>>(new Set());
     const [rowError, setRowError] = createSignal<{ id: string; text: string } | null>(null);
 
-    // ── Biểu mẫu ───────────────────────────────────────────────────────────────────────────────
-
-    /** Biểu mẫu vừa được yêu cầu, chờ người dùng quyết định về bản đang điền dở. */
+    /** Vừa được yêu cầu, chờ người dùng quyết định về bản đang điền dở. */
     const [waiting, setWaiting] = createSignal<FormSubject | null>(null);
     let touched = false;
     const show = (next: FormSubject | null) => {
@@ -93,15 +87,14 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
         const edited = form()?.alert?.alertId;
         show(waiting());
         if (form()) return;
-        // Sửa ngay tại dòng thì tiêu điểm về nút sửa của dòng ấy, không về nút tạm dừng đứng trước nó.
+        // Sửa ngay tại dòng thì tiêu điểm về nút sửa của dòng ấy, không về nút tạm dừng đứng trước
+        // nó.
         const row = [...root.querySelectorAll<HTMLElement>('[data-alert]')].find(
             (each) => each.dataset.alert === edited,
         );
         const find = (what: string) => row?.querySelector<HTMLElement>(what);
         (find('[data-edit]') ?? find('.alert-actions .btn') ?? root).focus();
     };
-
-    // ── Ai đang xem ────────────────────────────────────────────────────────────────────────────
 
     const leave = (why: 'account' | 'session') => {
         // Lệnh xoá đang hẹn là của người cũ: không gửi thay ai.
@@ -112,7 +105,7 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
         setFires(null);
         setLeft(why);
         if (why === 'session') return;
-        // Bản đang điền còn trong kho: khách vừa đăng nhập ở thẻ khác gặp lại nó sau khi tải lại.
+        // Bản đang điền còn trong kho: người vừa đăng nhập ở thẻ khác gặp lại nó sau khi tải lại.
         setWaiting(null);
         setForm(null);
     };
@@ -127,9 +120,7 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
         if ((event as CustomEvent<SyncEvent>).detail.type === 'accountChanged') leave('account');
     };
 
-    // ── Tải ────────────────────────────────────────────────────────────────────────────────────
-
-    /** Lượt tải mới nhất; câu trả lời của lượt cũ hơn bị bỏ. */
+    /** Câu trả lời của lượt tải cũ hơn bị bỏ. */
     let asked = 0;
     let loading = false;
     const load = async () => {
@@ -172,8 +163,6 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
         }
         if (loading || !list) void load();
     };
-
-    // ── Xoá, có hoàn tác ───────────────────────────────────────────────────────────────────────
 
     const [pending, setPending] = createSignal<ReadonlySet<string>>(new Set());
     /** Đã gửi lệnh xoá: không hiện lại dù một lượt tải cũ còn thấy nó. */
@@ -229,8 +218,6 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
         if (!gone) void load();
     };
 
-    // ── Vòng đời ───────────────────────────────────────────────────────────────────────────────
-
     createEffect(
         on(
             () => props.draft?.n,
@@ -263,15 +250,13 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
         });
     });
 
-    // ── Hiện ───────────────────────────────────────────────────────────────────────────────────
-
     const alerts = () => store.list?.filter(({ alertId }) => !removed().has(alertId)) ?? null;
     const counts = () => {
         const now = alerts();
         const formulas = now?.filter(({ kind }) => kind === 'INDICATOR' || kind === 'FORMULA');
         return now && { count: now.length, formulas: formulas!.length };
     };
-    /** Phiên mới nhất đã xét, nói một lần cho cả danh sách. */
+    /** Nói một lần cho cả danh sách. */
     const checked = () =>
         alerts()
             ?.filter(({ state }) => state === 'ACTIVE')
@@ -279,9 +264,8 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
             .sort()
             .at(-1) ?? null;
     /**
-     * Cảnh báo đang được sửa ngay tại dòng của nó; `null` thì biểu mẫu đứng đầu trang. Dòng đã mất (hết phiên,
-     * xoá ở thẻ khác, sang thẻ kia) thì biểu mẫu lên đầu trang và ở đó: đặt lại vào dòng thì chỗ cũ,
-     * dọn sau, gỡ mất nó.
+     * Cảnh báo đang được sửa ngay tại dòng của nó; `null` thì biểu mẫu đứng đầu trang. Dòng đã mất
+     * thì biểu mẫu lên đầu trang và ở đó: đặt lại vào dòng thì chỗ cũ, dọn sau, gỡ mất nó.
      */
     const seat = createMemo<{ subject: FormSubject | null; row: string | null }>(
         (was) => {
@@ -353,8 +337,8 @@ export function AlertsPanel(props: AlertsPanelProps): JSX.Element {
     );
 
     /**
-     * Dựng một lần cho mỗi yêu cầu rồi đặt vào dòng hay đầu trang: dòng biến mất giữa chừng thì vẫn là biểu
-     * mẫu ấy, cùng những gì đã điền.
+     * Dựng một lần cho mỗi yêu cầu rồi đặt vào dòng hay đầu trang: dòng biến mất giữa chừng thì vẫn
+     * còn những gì đã điền.
      */
     const formView = createMemo(() => {
         const subject = form();

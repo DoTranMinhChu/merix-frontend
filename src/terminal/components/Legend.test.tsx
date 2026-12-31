@@ -24,7 +24,7 @@ vi.mock('../indicators/resolve', async (importOriginal) => {
 });
 
 afterEach(cleanup);
-// Dòng so sánh nạp chậm: biên dịch sẵn chunk, kẻo lần đầu lúc cả bộ chạy song song quá hạn chờ.
+// Biên dịch sẵn chunk, kẻo lần đầu quá hạn chờ khi cả bộ chạy song song.
 beforeAll(() => import('./CompareRows'), 30_000);
 
 const bar = (patch: Partial<Pick<MerixBar, 'ohlcFilled' | 'raw'>> = {}): MerixBar => ({
@@ -121,7 +121,7 @@ describe('Legend', () => {
     it('writes prices in the reader locale', () => {
         const vi = show({});
         expect(vi).toContain('FPT');
-        // Ngày đủ năm theo mẫu của ngôn ngữ (`datePattern`): kéo về năm cũ vẫn biết nến năm nào.
+        // Đủ năm theo mẫu của ngôn ngữ (`datePattern`).
         expect(vi).toContain('18/12/2026');
         expect(vi).toContain('47.05');
         expect(vi).toContain('1.2tr');
@@ -198,7 +198,7 @@ describe('Legend', () => {
         cleanup();
         show({}, { paneRect: { x: 0, y: 0, width: 712, height: 180 } });
         expect(labels()).not.toContain(volume);
-        // Lề phải là phần khung không thuộc vùng giá: trục giá, đo thật chứ không đoán.
+        // Lề phải là phần khung không thuộc vùng giá, theo khung đo.
         const legend = document.querySelector<HTMLElement>('.chart-legend')!;
         expect(legend.style.marginRight).toBe(`${764 - 0 - 712}px`);
     });
@@ -272,8 +272,7 @@ describe('Legend', () => {
     });
 
     it('a crosshair move rewrites the header fields, not their nodes', () => {
-        // Mỗi lần rê chuột là một khung hình: dựng lại span của từng ô giá tốn thời gian khung.
-        // Nến tăng rồi nến giảm: màu của ô giá phải đổi theo, không chỉ chữ.
+        // Nến tăng rồi nến giảm: màu của ô giá phải đổi trên cùng các phần tử, không dựng lại.
         const up = { open: 47.1, high: 47.5, low: 46.7, close: 47.4 };
         const [readout, setReadout] = createSignal<CellReadout>({
             bar: { ...bar(), ...up, raw: up },

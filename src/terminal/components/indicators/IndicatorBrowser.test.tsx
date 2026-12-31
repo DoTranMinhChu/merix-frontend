@@ -1,7 +1,4 @@
 // @vitest-environment happy-dom
-// Dựa trên broker_intelligence `frontend/test/indicator-search.test.tsx` (`750b1eb`); đã sửa: dựng
-// riêng trình duyệt (không dựng cả ứng dụng), React Testing Library thay bằng
-// `@solidjs/testing-library`, thêm ca giới hạn, "một mỗi biểu đồ", Esc và dạng bảng.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createRoot, createSignal, Show } from 'solid-js';
@@ -668,7 +665,7 @@ describe('IndicatorBrowser sets', () => {
 
     it('saving with the button keeps the focus in the dialog', () => {
         // Nút Lưu tắt ngay khi ô tên rỗng: tiêu điểm còn ở nút thì rơi xuống `body`, Esc và Tab
-        // không tới hộp nữa (e2e `a set saves and applies with undo`).
+        // không tới hộp nữa.
         setup({ indicators: TREND });
         tab('Bộ chỉ báo');
         fireEvent.input(nameInput(), { target: { value: 'Xu hướng' } });

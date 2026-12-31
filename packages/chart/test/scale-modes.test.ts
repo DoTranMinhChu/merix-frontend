@@ -3,10 +3,6 @@ import { PriceScale } from '../src/scales/price-scale.js';
 
 const HEIGHT = 400;
 
-/**
- * The ways a price axis can be read: percentage change from a baseline,
- * indexed to 100, inverted, or locked in place.
- */
 describe('price scale modes', () => {
     let scale: PriceScale;
 
@@ -36,8 +32,7 @@ describe('price scale modes', () => {
         });
 
         it('still places prices by pixel the way linear does', () => {
-            // The axis is relabelled, not re-laid-out: the candles must not move
-            // when a reader switches to percentage.
+            // Đổi sang phần trăm chỉ đổi chữ trên trục, nến không được dời.
             const linear = new PriceScale();
             linear.setHeight(HEIGHT);
             linear.setManualRange(100, 200);
@@ -45,8 +40,7 @@ describe('price scale modes', () => {
         });
 
         it('has nothing to say without a baseline', () => {
-            // A window whose first bar is absent has nothing to measure from, and
-            // reporting zero would claim the price had not moved.
+            // Chưa có gốc thì trả null, không trả 0.
             const fresh = new PriceScale();
             fresh.setHeight(HEIGHT);
             fresh.setManualRange(100, 200);
@@ -102,8 +96,7 @@ describe('price scale modes', () => {
 
     describe('locked (SCL-09)', () => {
         it('refuses an auto-scale offer', () => {
-            // A reader who pinned a range is comparing two stretches of the chart
-            // against the same axis. The next bar must not move it.
+            // Đang khoá thì nến mới không được dời trục.
             scale.setLocked(true);
             scale.autoScaleTo({ min: 0, max: 1_000 });
             expect(scale.visibleRange()).toEqual({ min: 100, max: 200 });
@@ -116,7 +109,7 @@ describe('price scale modes', () => {
         });
 
         it('still takes a range set deliberately', () => {
-            // Locked means "stop moving on your own", not "stop responding to me".
+            // Khoá chỉ chặn tự co, không chặn đặt tay.
             scale.setLocked(true);
             scale.setManualRange(10, 20);
             expect(scale.visibleRange()).toEqual({ min: 10, max: 20 });

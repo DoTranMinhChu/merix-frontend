@@ -19,7 +19,7 @@ describe('history loading versus indicator alignment', () => {
     let raf: FakeRaf;
     let chart: IChart;
 
-    /** Bars strictly older than the request, as a real provider would return. */
+    /** Chỉ trả nến cũ hơn mốc. */
     const source: ChartDataSource = {
         loadHistory: (request) =>
             Promise.resolve(
@@ -135,7 +135,7 @@ describe('history loading versus indicator alignment', () => {
         chart.setDataSource(source, { instrumentId: 'VN30', timeframe: '1D' }, PAGE);
         await settle();
 
-        // The pane autoscales from the values inside the visible window.
+        // Khung tự co theo các giá trị đang thấy.
         const range = chart.paneScale('osc')!.visibleRange();
         expect(range.max - range.min).toBeGreaterThan(1);
         expect(range.max).toBeGreaterThan(1);

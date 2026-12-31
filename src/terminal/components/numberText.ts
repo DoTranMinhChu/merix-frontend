@@ -1,7 +1,7 @@
 /**
- * Ô số bằng ô chữ: `type="number"` đọc dấu thập phân theo ngôn ngữ của trình duyệt chứ không theo
- * trang, nên "0,3" ở trình duyệt tiếng Anh thành 3 mà không báo lỗi. Chữ đọc bằng `parseNumber`; ở đây
- * là phần còn lại mà ô số từng cho: cách viết, bàn phím điện thoại và phím mũi tên.
+ * Dùng ô chữ vì `type="number"` đọc dấu thập phân theo ngôn ngữ của trình duyệt chứ không theo
+ * trang: "0,3" ở trình duyệt tiếng Anh thành 3 mà không báo lỗi. Ở đây là phần còn lại mà ô số từng
+ * cho: cách viết, bàn phím điện thoại và phím mũi tên.
  */
 import { parseNumber } from '../i18n/numbers';
 
@@ -13,11 +13,11 @@ interface Bounds {
     readonly step?: number | undefined;
 }
 
-/** Viết để `parseNumber` đọc lại đúng số ấy, nên không chia nghìn. */
+/** Không chia nghìn, để `parseNumber` đọc lại đúng số ấy. */
 export const writeNumber = (value: number): string =>
     value.toLocaleString('en-US', { useGrouping: false, maximumFractionDigits: 20 });
 
-/** Chữ của ô viết lại thành số đã hiểu ("1,250" thành "1250"), để thấy nó được đọc là bao nhiêu. */
+/** Viết lại chữ của ô thành số đã hiểu ("1,250" thành "1250"). */
 export const echoNumber = (text: string): string => {
     const value = parseNumber(text);
     return value === null ? text : writeNumber(value);
@@ -27,7 +27,7 @@ export const echoNumber = (text: string): string => {
 export const keypad = ({ above = -1, min = above }: Bounds, whole: boolean) =>
     min < 0 ? 'text' : whole ? 'numeric' : 'decimal';
 
-/** Số chữ số lẻ, kể cả của số viết kiểu `1e-7`. */
+/** Kể cả của số viết kiểu `1e-7`. */
 function decimals(value: number): number {
     const [digits = '', exponent = '0'] = String(value).split('e');
     return Math.max(0, (digits.split('.')[1]?.length ?? 0) - Number(exponent));
@@ -51,10 +51,11 @@ function stepped(value: number, by: 1 | -1, { min, max, step }: Bounds): number 
 }
 
 /**
- * Số sau khi bấm mũi tên lên hay xuống; `null` là phím khác. `value`: khi chữ trong ô không đọc được.
+ * Số sau khi bấm mũi tên lên hay xuống; `null` là phím khác. `value`: khi chữ trong ô không đọc
+ * được. `read`: khi ô đọc chữ theo cách riêng.
  *
- * Viết số ấy vào ô rồi phát `input`, như ô số của trình duyệt: nơi nào nghe người dùng sửa thì nghe
- * được cả mũi tên. `read`: khi ô đọc chữ theo cách riêng.
+ * Phát `input` sau khi viết số, như ô số của trình duyệt: nơi nào nghe người dùng sửa thì nghe được
+ * cả mũi tên.
  */
 export function stepKey(
     event: KeyboardEvent & { currentTarget: HTMLInputElement },

@@ -1,23 +1,15 @@
 import type { Bar } from '../types.js';
 
-/**
- * A least-squares fit over closes, for the regression trend tool.
- *
- * The line itself, plus the one spread of the fit: `stdev` is what a channel
- * around it would be drawn at, so this module is the whole computation and
- * nothing downstream has to know what a regression is.
- */
 export interface RegressionLine {
-    /** The fitted price at any bar index — not clamped to the window. */
+    /** Tính được cả ngoài cửa sổ đã khớp. */
     valueAt(index: number): number;
-    /** Standard deviation of the closes from the fitted line, inside the window. */
+    /** Độ lệch chuẩn của giá đóng so với đường khớp, trong cửa sổ. */
     readonly stdev: number;
 }
 
 /**
- * Fit a line to the closes from `from` to `to`, inclusive, both clamped to
- * the data. Null when there is nothing to fit — no bars, an out-of-range
- * window, or a window of a single bar, which has a price but no slope.
+ * Bình phương tối thiểu trên giá đóng từ `from` tới `to`, gồm cả hai, kẹp theo dữ liệu. Null khi có
+ * ít hơn hai nến.
  */
 export function regressionLine(
     bars: readonly Bar[],
@@ -31,8 +23,7 @@ export function regressionLine(
     const closes = bars.slice(start, end + 1).map((bar) => bar.close);
     const n = closes.length;
 
-    // x measured from the window's own start, so the arithmetic stays small
-    // and accurate regardless of how far into the series the window sits.
+    // Tính x từ đầu cửa sổ, để số nhỏ và không mất độ chính xác.
     const meanX = (n - 1) / 2;
     const meanY = closes.reduce((sum, value) => sum + value, 0) / n;
 
@@ -43,7 +34,7 @@ export function regressionLine(
         denominator += (i - meanX) ** 2;
     }
 
-    // Every x identical only happens at n=1, already refused above.
+    // Mẫu số chỉ bằng 0 khi có một nến, đã loại ở trên.
     const slope = denominator === 0 ? 0 : numerator / denominator;
     const intercept = meanY - slope * meanX;
 

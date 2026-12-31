@@ -1,4 +1,4 @@
-/** Vốn và chi phí, dùng chung cho kiểm thử và dò tham số, nhớ ở trình duyệt. Người dùng gõ phần trăm. */
+/** Nhớ ở trình duyệt. Người dùng gõ phần trăm. */
 import { createSignal, For, Show, type JSX } from 'solid-js';
 import { LIMITS, rulesFor } from '@merix/analysis';
 import type { InputDeclaration } from '@merix/formula';
@@ -18,7 +18,7 @@ const DEFAULTS: TestRules = {
     slippage: 0.001,
 };
 
-/** Bản đã lưu; hỏng, ngoài giới hạn hay trình duyệt chặn lưu trữ thì là mặc định. */
+/** Hỏng, ngoài giới hạn hay trình duyệt chặn lưu trữ thì là mặc định. */
 export function loadRules(): TestRules {
     try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY)!);
@@ -64,7 +64,7 @@ const clean = (value: number) => Number(value.toPrecision(12));
 
 const shown = (rules: TestRules, name: Field) => clean(rules[name] / FIELDS[name].unit);
 
-/** Dòng chi phí, và cả vốn khi `capital`: cùng một câu ở ô sửa và ở kết quả cũ. */
+/** `capital`: kèm cả vốn. */
 export function rulesText(rules: TestRules, t: TesterT, locale: Locale, capital = false): string {
     const text = (name: Field) => formatNumber(shown(rules, name), locale);
     const costs = t('tester.rules', {

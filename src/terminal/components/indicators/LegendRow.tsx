@@ -1,11 +1,3 @@
-/**
- * Một dòng chú giải của chỉ báo: ô màu, tên, giá trị, rồi các nút ẩn hiện, cài đặt, gỡ và menu "⋯"
- * (đưa khung lên, xuống, vào khung giá hay ra khung riêng, gỡ). Dựa trên broker_intelligence
- * `components/ChartLegend.tsx` và `components/IndicatorMenu.tsx` (`750b1eb`); đã sửa: viết lại bằng
- * Solid, menu dòng là `MenuButton` thay menu chuột phải, bỏ kéo thả, chạm giữ, cảnh báo, "áp mọi ô" và
- * "thêm vào khung này". Chỉ báo của người dùng thêm khoá, lý do hỏng, "Thử lại", dấu có bản mới, và trong
- * menu "Cập nhật lên…", "Sửa công thức".
- */
 import { createMemo, Index, onCleanup, Show, untrack, type JSX } from 'solid-js';
 import { localePath, type Locale } from '@core/i18n';
 import { NO_VALUE } from '@core/i18n/format';
@@ -38,15 +30,13 @@ export interface LegendRowCallbacks {
     onRemove(id: string): void;
     onMove(id: string, delta: -1 | 1): void;
     onPlace(id: string, pane: 'main' | 'own'): void;
-    /** Không có thì không có nút bánh răng. */
     onSettings?(id: string, opener: HTMLElement): void;
-    /** Chỉ cho chỉ báo của người dùng: sửa công thức, lên bản mới, chạy lại sau lỗi. */
+    /** Chỉ cho chỉ báo của người dùng. */
     onEdit?(id: string): void;
     onUpgrade?(id: string): void;
     onRetry?(id: string): void;
-    /** Đặt cảnh báo trên một đường; `name` là tên đầy đủ của nó. */
+    /** `name` là tên đầy đủ của đường. */
     onAlert?(id: string, plotId: string, name: string): void;
-    /** Kiểm thử chỉ báo có `buy()`. */
     onTest?(id: string): void;
 }
 
@@ -85,9 +75,8 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
         def()?.source !== null &&
         def()?.volumeProfile !== true &&
         !(def()?.onVolume === true && props.reading.paneId === 'volume');
-    // Dòng ẩn không có giá trị: ô màu giữ màu đường đầu của phiên bản (màu người chọn, không thì của
-    // công thức, như khi hiện; rồi CSS làm mờ). Chạy công thức trên nến giả một lần mỗi khi tham số
-    // hay kiểu đổi, không mỗi lần rê chuột (chú giải đọc lại mỗi lần).
+    // Dòng ẩn không có giá trị: ô màu lấy màu đường đầu. Chạy công thức trên nến giả một lần mỗi
+    // khi tham số hay kiểu đổi, không mỗi lần rê chuột.
     const valueless = createMemo(() => props.reading.values.length === 0);
     const sampleColour = createMemo(() =>
         valueless() ? (theme(), resolveSample(props.instance).plots[0]?.color) : undefined,
@@ -98,8 +87,8 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
         );
     let row: HTMLDivElement | undefined;
     /**
-     * Chạy `fn` (ẩn hiện, gỡ) khi tiêu điểm đang ở dòng này. Dòng có thể bị dựng lại ở khối khác hay
-     * bị gỡ: tiêu điểm rơi khỏi chú giải thì đưa về `selector` trong lớp phủ của ô, không thì biểu đồ.
+     * Dòng có thể bị dựng lại ở khối khác hay bị gỡ: tiêu điểm rơi khỏi chú giải thì đưa về
+     * `selector` trong lớp phủ của ô, không thì biểu đồ.
      */
     const keepFocus = (fn: () => void, selector: string) => {
         const scope = row?.closest<HTMLElement>('.chart-overlay');
@@ -121,7 +110,7 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
     const eye = () => `.legend-row[data-id="${id()}"] .legend-eye`;
     const toggle = () => keepFocus(() => props.onToggle(id()), eye());
     const remove = () => keepFocus(() => props.onRemove(id()), '.legend-toggle');
-    // Đổi khung dựng lại dòng ở khối khác hay đổi chỗ các khối: tiêu điểm về nút "⋯" của dòng.
+    // Đổi khung dựng lại dòng ở khối khác: tiêu điểm về nút "⋯" của dòng.
     const options = () => `.legend-row[data-id="${id()}"] .legend-button[aria-haspopup]`;
     const move = (delta: -1 | 1) => keepFocus(() => props.onMove(id(), delta), options());
     const place = (pane: 'main' | 'own') => keepFocus(() => props.onPlace(id(), pane), options());
@@ -132,8 +121,8 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
             () => props.onUpgrade!(id()),
             `.legend-row[data-at="${props.index}"] .legend-button[aria-haspopup]`,
         );
-    // Tải xong, lâu sau cú bấm, dòng mới sang khối của khung riêng: tiêu điểm đang ở nó thì theo sang.
-    // Hai chuỗi lấy sẵn: lúc dọn, `props.instance` có thể không còn.
+    // Tải xong, dòng mới sang khối của khung riêng: tiêu điểm đang ở nó thì theo sang. Hai chuỗi
+    // lấy sẵn: lúc dọn, `props.instance` có thể không còn.
     const [toEye, toOptions] = [eye(), options()];
     onCleanup(() => {
         const active = document.activeElement;
@@ -267,7 +256,7 @@ export function LegendRow(props: LegendRowProps): JSX.Element {
                 label={named('legend.options')}
                 menu={(close) => (
                     <>
-                        {/* Chỉ khi có khung để đổi chỗ (PF14): Vol MA trong khung khối lượng thì không. */}
+                        {/* Chỉ khi có khung để đổi chỗ. */}
                         <Show when={props.canMoveUp || props.canMoveDown}>
                             {item(t('legend.paneUp'), () => move(-1), close, !props.canMoveUp)}
                             {item(t('legend.paneDown'), () => move(1), close, !props.canMoveDown)}

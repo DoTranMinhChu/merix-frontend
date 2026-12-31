@@ -1,6 +1,6 @@
 /**
- * Dãy số trên biểu đồ: những gì biểu đồ và ngăn dự báo chưa nói. Thuần chuỗi, máy chủ dựng lần đầu
- * và trình duyệt dựng lại khi đổi mã bằng cùng một hàm. Tệp này nằm trong lượt tải đầu: giữ nhỏ.
+ * Thuần chuỗi: máy chủ dựng lần đầu và trình duyệt dựng lại khi đổi mã bằng cùng một hàm. Nằm trong
+ * lượt tải đầu: giữ nhỏ.
  */
 import { ageOf, chanceClass, weekOf, type M0Forecasts } from '@core/api/m0';
 import { escapeHtml as e } from '@core/api/market';
@@ -23,18 +23,21 @@ export interface FactsInput {
     stopped: string | null;
 }
 
-/** Ngăn không có gì để nói về loại mã này: chỉ số và ngành không có mã cùng ngành, chỉ số không có tin. */
+/**
+ * Loại mã không có dữ liệu cho ngăn này: chỉ số và ngành không có mã cùng ngành, chỉ số không có
+ * tin.
+ */
 export const lacks = (level: string | undefined, page: string | null): boolean =>
     (page === 'peers' && level !== undefined && level !== 'STOCK') ||
     (page === 'news' && level === 'MARKET');
 
 /**
- * Phiên đầu tiên của một mã: máy chủ lấy chính giá đóng cửa làm tham chiếu, nên tham chiếu và mức thay đổi
- * không phải số có thật.
+ * Phiên đầu tiên của một mã: máy chủ lấy chính giá đóng cửa làm tham chiếu, nên tham chiếu và mức
+ * thay đổi không phải số có thật.
  */
 const debut = (o: SymbolOverview): boolean => o.sessions.length < 2;
 
-/** `FPT, Công ty Cổ phần FPT, 44.60, −1.76%`; chỉ số không nhắc mã vì tên đã là nó. */
+/** Dạng `FPT, Công ty Cổ phần FPT, 44.60, −1.76%`; chỉ số không nhắc mã vì tên đã là nó. */
 export function headingText(o: SymbolOverview): string {
     const { quote: q } = o;
     return [
@@ -105,7 +108,7 @@ export function factsHtml(t: Translate, { overview: o, ...x }: FactsInput): stri
                 ? formatBoardDate(t.locale, q.foreignDate)
                 : null;
         const label = late ? t('symbol.foreignOn', t('symbol.foreign'), late) : t('symbol.foreign');
-        // Màn hẹp: ngày thay chỗ chữ "ròng", kẻo số tràn mép phải.
+        // Màn hẹp: ngày thay chỗ chữ "ròng", tránh tràn mép phải.
         const short = late ? t('symbol.foreignShortOn', late) : t('symbol.foreignShort');
         groups.push([
             item(
@@ -156,6 +159,6 @@ export function factsHtml(t: Translate, { overview: o, ...x }: FactsInput): stri
     );
 }
 
-/** Tải không được: một câu và nút thử lại (`data-retry`), dùng chung cho dãy số và các ngăn. */
+/** Dùng chung cho dãy số và các ngăn; nút thử lại mang `data-retry`. */
 export const loadErrorHtml = (t: Translate, code: string, lead = ''): string =>
     `<p class="load-error" role="alert">${e(lead)} ${e(errorMessage(t, { code }))} <button type="button" class="btn btn-text" data-retry>${e(t('load.retry'))}</button></p>`;

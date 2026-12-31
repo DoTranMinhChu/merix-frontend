@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { PriceScale } from '../src/scales/price-scale.js';
 
 const HEIGHT = 600;
-const MARGIN = 0.1 * HEIGHT; // default 10% top and bottom
+const MARGIN = 0.1 * HEIGHT; // mặc định 10% trên và dưới
 const PLOT_HEIGHT = HEIGHT - 2 * MARGIN;
 
 describe('PriceScale', () => {
@@ -46,7 +46,7 @@ describe('PriceScale', () => {
         });
 
         it('extrapolates beyond the range rather than clamping', () => {
-            // A bar poking above the autoscaled window must still draw, above the margin.
+            // Nến vượt khoảng tự co vẫn phải vẽ, phía trên lề.
             expect(scale.priceToY(1300)).toBeLessThan(MARGIN);
         });
     });
@@ -142,7 +142,7 @@ describe('PriceScale', () => {
             scale.onChange(changes);
             scale.setAutoScale(true);
             expect(changes).toHaveBeenCalledTimes(1);
-            // Saying it again is not a change.
+            // Gọi lại với cùng giá trị thì không báo đổi.
             scale.setAutoScale(true);
             expect(changes).toHaveBeenCalledTimes(1);
         });

@@ -1,4 +1,4 @@
-/** Ô cho từng `input` mà công thức khai báo; giá trị lưu theo nháp. */
+/** Giá trị lưu theo nháp. */
 import { For, Show, type JSX } from 'solid-js';
 import type { InputDeclaration, ParameterValue } from '@merix/formula';
 import type { Locale } from '@core/i18n';
@@ -8,7 +8,7 @@ import { InputControl } from '../indicators/InputControl';
 
 export function ParameterPanel(props: {
     inputs: readonly InputDeclaration[];
-    /** Giá trị đang chạy, đã thay mặc định cho giá trị không còn hợp. */
+    /** Đã thay mặc định cho giá trị không còn hợp. */
     values: Params;
     onChange(name: string, value: ParameterValue): void;
     t: TerminalT;

@@ -1,8 +1,6 @@
 /**
- * Liên kết chia sẻ `#view=1.<base64url(JSON)>`: bố cục, ô đang chọn, các ô đang hiện và khoảng thời
- * gian; không có hình vẽ. Viết lại quanh `IndicatorInstance` theo ý của broker_intelligence
- * `workspace/share.ts` (`750b1eb`). Ô được đọc lại bằng chính `readSlot` của kho, nên không có bộ
- * kiểm thứ hai để lệch.
+ * Liên kết chia sẻ `#view=1.<base64url(JSON)>`, không có hình vẽ. Ô được đọc lại bằng chính
+ * `readSlot` của kho, nên không có bộ kiểm thứ hai để lệch.
  */
 import { newInstance, type IndicatorInstance } from '../indicators/instance';
 import {
@@ -20,9 +18,8 @@ import {
 
 export const MAX_VIEW_LINK = 8000;
 /**
- * Hash dài nhất được giải mã. `encodeView` không vượt `MAX_VIEW_LINK` (8000 ký tự): bốn ô đủ mọi
- * trường mà dài hơn thì bỏ kiểu rồi bỏ ô; chỉ liên kết một ô đã bỏ kiểu không bị kẹp, và 12 chỉ báo
- * chỉ có tham số cũng chưa tới 5000. Gấp bốn cho chắc; dài hơn là liên kết dựng tay.
+ * Hash dài nhất được giải mã. `encodeView` giữ liên kết trong `MAX_VIEW_LINK`, trừ liên kết một ô
+ * đã bỏ kiểu; dài gấp bốn là liên kết dựng tay.
  */
 const MAX_VIEW_HASH = 4 * MAX_VIEW_LINK;
 const PREFIX = '#view=1.';
@@ -43,7 +40,7 @@ const byPosition = (list: readonly IndicatorInstance[]) =>
 const changed = <T>(value: T, fallback: T): T | undefined =>
     JSON.stringify(value) === JSON.stringify(fallback) ? undefined : value;
 
-/** Bản nháp chỉ có trên máy đã viết nó: máy khác mở liên kết sẽ không bao giờ tìm thấy. */
+/** Bản nháp chỉ có trên máy đã viết nó: máy khác mở liên kết sẽ không tìm thấy. */
 const isDraft = (each: IndicatorInstance) => each.defId.startsWith('custom:');
 const shareable = (list: readonly IndicatorInstance[]) => list.filter((each) => !isDraft(each));
 
@@ -119,11 +116,12 @@ export function encodeView(
 const isObject = (v: unknown): v is Record<string, unknown> =>
     typeof v === 'object' && v !== null && !Array.isArray(v);
 
-/** Ô của liên kết; `null` khi không phải ô (thiếu mã hợp lệ). Trường hỏng khác về mặc định. */
+/** `null` khi không phải ô (thiếu mã hợp lệ). Trường hỏng khác về mặc định. */
 function unpackSlot(raw: unknown, mine: ChartSlot): ChartSlot | null {
     if (!isObject(raw) || typeof raw.y !== 'string') return null;
     if (!SYMBOL_PATTERN.test(raw.y.trim().toUpperCase())) return null;
-    // Cắt về `MAX_COMPARE` trước mọi việc trên từng mục: mảng dài trong liên kết không làm treo trang.
+    // Cắt về `MAX_COMPARE` trước mọi việc trên từng mục: mảng dài trong liên kết không làm treo
+    // trang.
     const hidden = new Set<unknown>(Array.isArray(raw.ch) ? raw.ch.slice(0, MAX_COMPARE) : []);
     const slot = readSlot(
         {

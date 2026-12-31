@@ -40,8 +40,7 @@ describe('chart series and panes', () => {
             height: HEIGHT,
         });
         chart.addCandlestickSeries().setData(makeBars(120));
-        // The last price line also fills a rectangle for its axis label, so it
-        // is turned off here to keep body counts exact.
+        // Đường giá cuối cũng tô một ô nhãn: tắt để đếm đúng số thân nến.
         chart.setLastPriceLine(false);
         raf.tick();
     });
@@ -121,13 +120,13 @@ describe('chart series and panes', () => {
             line.setPoints(makeBars(120).map((bar, i) => ({ index: i, value: bar.close })));
             raf.tick();
 
-            // Count a full frame with the line present…
+            // Đếm một khung hình có đường…
             series().reset();
             chart.resize(WIDTH, HEIGHT - 1);
             raf.tick();
             const withLine = series().callsTo('stroke').length;
 
-            // …then the same frame without it.
+            // …rồi cùng khung hình không có đường.
             series().reset();
             line.remove();
             raf.tick();
@@ -231,7 +230,6 @@ describe('chart series and panes', () => {
             overlay().reset();
             movePointer(400, 200);
             raf.tick();
-            // One label on each axis.
             expect(overlay().callsTo('roundRect').length).toBeGreaterThanOrEqual(2);
         });
 

@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// The drawing kinds WP-23 adds: geometry, hit-testing and how each is made.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createChart } from '../src/index.js';
 import type { IChart } from '../src/index.js';
@@ -27,7 +26,7 @@ import { makeBars } from './helpers/fixtures.js';
 
 const RECT: Rect = { x: 0, y: 0, width: 800, height: 400 };
 
-/** time -> x and price -> y one to one, so assertions read as coordinates. */
+/** Thời gian là x, giá là y, để đọc phép thử như toạ độ. */
 const projection: DrawingProjection = {
     timeToX: (time) => RECT.x + time,
     priceToY: (price) => RECT.y + price,
@@ -52,7 +51,6 @@ function hit(store: DrawingStore, x: number, y: number): string | null {
     return hitTest({ x, y }, store.all(), projection, RECT)?.drawingId ?? null;
 }
 
-/** A chart on a fake canvas, with pointer input dispatched to its container. */
 function chartOnPage(): {
     chart: IChart;
     raf: FakeRaf;
@@ -135,7 +133,7 @@ describe('highlighter', () => {
             ],
             style: { lineWidth: 20 },
         });
-        // Past a thin line's 6px reach, inside the 10px half-width plus that reach.
+        // Ngoài 6px của nét mảnh, nhưng trong 10px nửa bề rộng cộng 6px ấy.
         expect(hit(store, 200, 112)).toBe('d1');
         expect(hit(store, 200, 115)).toBe('d1');
         expect(hit(store, 200, 140)).toBeNull();
@@ -147,7 +145,7 @@ describe('highlighter', () => {
             commands: new CommandStack(),
             projection: () => projection,
         });
-        // Samples 6px apart, closer than a handle's reach.
+        // Mẫu cách nhau 6px, gần hơn tầm của tay nắm.
         const anchors = Array.from({ length: 30 }, (_v, i) => ({ time: 100 + i * 6, price: 200 }));
         store.add({ kind: 'highlighter', anchors });
         expect(hitTest({ x: 190, y: 200 }, store.all(), projection, RECT)?.handle).toBeNull();
@@ -162,16 +160,16 @@ describe('highlighter', () => {
     });
 
     it('is moved whole by a finger when its end handles would cover all of it', () => {
-        // 30px long: every sample is within a finger's 20px of one end or the other.
+        // Nét dài 30px: mọi mẫu đều trong 20px của một trong hai đầu.
         const anchors = Array.from({ length: 6 }, (_v, i) => ({ time: 100 + i * 6, price: 200 }));
         store.add({ kind: 'highlighter', anchors });
         const finger = (x: number) =>
             hitTest({ x, y: 200 }, store.all(), projection, RECT, TOUCH_TOLERANCE);
         expect(finger(100)).toEqual({ drawingId: 'd1', handle: null });
         expect(finger(115)).toEqual({ drawingId: 'd1', handle: null });
-        // A mouse's handles are small enough to leave its middle free: its ends still reshape it.
+        // Tay nắm của chuột nhỏ nên hai đầu vẫn sửa được hình.
         expect(hitTest({ x: 100, y: 200 }, store.all(), projection, RECT)?.handle).toBe(0);
-        // A long stroke keeps its end handles under a finger.
+        // Nét dài thì hai đầu vẫn có tay nắm cho ngón tay.
         store.add({
             kind: 'highlighter',
             anchors: Array.from({ length: 30 }, (_v, i) => ({ time: 400 + i * 6, price: 300 })),
@@ -210,7 +208,7 @@ describe('circle', () => {
         store = new DrawingStore();
     });
 
-    /** Centre (300, 200), edge 30 right and 40 down: a radius of 50px. */
+    /** Tâm (300, 200), điểm mép lệch 30 và 40: bán kính 50px. */
     function circle(): Drawing {
         return store.add({
             kind: 'circle',
@@ -240,7 +238,7 @@ describe('circle', () => {
         expect(hit(store, 340, 220)).toBe('d1');
         expect(hit(store, 300, 254)).toBe('d1');
         expect(hit(store, 300, 270)).toBeNull();
-        // Its box's corner is outside a circle.
+        // Góc của hộp nằm ngoài hình tròn.
         expect(hit(store, 345, 245)).toBeNull();
     });
 
@@ -264,7 +262,7 @@ describe('circle', () => {
 });
 
 describe('forecast', () => {
-    /** Bars at time 0, 100, 200, …: index = time / 100. Closes 100, 101, 102, …; highs a point over. */
+    /** Nến ở thời điểm 0, 100, 200…; giá đóng 100, 101, 102…; giá cao hơn giá đóng 1. */
     function rising(count: number, lastClosed = true): Bar[] {
         return Array.from({ length: count }, (_v, i) => ({
             time: i * 100,
@@ -284,21 +282,21 @@ describe('forecast', () => {
 
     it('succeeds once a bar after the source reaches the target, up or down', () => {
         const bars = rising(20);
-        // Up to 106 from bar 2: bar 5's high is 106.
+        // Lên 106 từ nến 2: giá cao của nến 5 là 106.
         expect(forecastOutcome(at(200, 102), at(1500, 106), bars, projection)).toBe('success');
-        // Down to 99 from bar 10: never, the market only rose; the target's bar is past.
+        // Xuống 99 từ nến 10: giá chỉ tăng, và nến đích đã qua.
         expect(forecastOutcome(at(1000, 110), at(1500, 99), bars, projection)).toBe('failure');
-        // Down to 104 from bar 10 on falling bars.
+        // Xuống 104 từ nến 10, trên chuỗi giảm.
         const falling = rising(20).map((bar, i) => ({ ...bar, high: 121 - i, low: 119 - i }));
         expect(forecastOutcome(at(1000, 110), at(1500, 104), falling, projection)).toBe('success');
     });
 
     it("fails only once its target's bar has closed without reaching it", () => {
-        // Target bar 25 is not there yet: still open.
+        // Nến đích 25 chưa có.
         expect(forecastOutcome(at(200, 102), at(2500, 200), rising(20), projection)).toBe(
             'pending',
         );
-        // Target on the forming bar: still open until it closes.
+        // Nến đích đang chạy.
         expect(forecastOutcome(at(200, 102), at(1900, 200), rising(20, false), projection)).toBe(
             'pending',
         );
@@ -308,11 +306,11 @@ describe('forecast', () => {
     });
 
     it("does not count the source bar itself, nor bars past the target's", () => {
-        // Down to 109.5 from bar 10: only bar 10's own low (109) is that low.
+        // Xuống 109,5 từ nến 10: chỉ chính nến 10 có giá thấp ấy.
         expect(forecastOutcome(at(1000, 110), at(1500, 109.5), rising(20), projection)).toBe(
             'failure',
         );
-        // Up to 110 from bar 2: bar 9's high is 110, after the target at bar 5.
+        // Lên 110 từ nến 2: nến 9 mới tới 110, sau nến đích 5.
         expect(forecastOutcome(at(200, 102), at(500, 110), rising(20), projection)).toBe('failure');
         expect(forecastOutcome(at(200, 103.5), at(200, 103), rising(20), projection)).toBe(
             'pending',
@@ -348,9 +346,9 @@ describe('forecast', () => {
         expect(isForecast(at(200, 102), at(500, 110), projection)).toBe(true);
         expect(isForecast(at(200, 102), at(500, 90), projection)).toBe(true);
         expect(isForecast(at(500, 102), at(200, 110), projection)).toBe(false);
-        expect(isForecast(at(200, 102), at(240, 110), projection)).toBe(false); // the same bar
+        expect(isForecast(at(200, 102), at(240, 110), projection)).toBe(false); // cùng một nến
         expect(isForecast(at(200, 102), at(500, 102), projection)).toBe(false);
-        // A saved one at its source's price never succeeds on the next bar.
+        // Đích bằng giá nguồn: không thể đạt.
         expect(forecastOutcome(at(200, 102), at(500, 102), rising(20), projection)).toBe('pending');
     });
 
@@ -362,7 +360,7 @@ describe('forecast', () => {
         pointer('pointerup', 400, 200);
         raf.tick();
         expect(chart.drawings().all()).toHaveLength(0);
-        // Still armed, to draw it the right way round.
+        // Vẫn cầm công cụ để vẽ lại.
         expect(chart.drawings().active()).toBe('forecast');
         pointer('pointerdown', 400, 300);
         pointer('pointermove', 600, 200);
@@ -412,14 +410,14 @@ describe('bars pattern', () => {
             pattern,
         });
         expect(drawing.pattern).toEqual(pattern);
-        // Pasted and cloned copies carry their bars.
+        // Bản dán và bản nhân bản mang theo nến đã chép.
         const [pasted] = store.paste([drawing]);
         expect(pasted!.pattern).toEqual(pattern);
     });
 
     it('draws each copied bar between its corners, its high and low on theirs', () => {
         const store = new DrawingStore();
-        // Highest high (20) at y 100, lowest low (9) at y 320: 20px a dong.
+        // Giá cao nhất (20) ở y 100, thấp nhất (9) ở y 320: 20px mỗi đơn vị giá.
         const drawing = store.add({
             kind: 'barsPattern',
             anchors: [
@@ -431,7 +429,7 @@ describe('bars pattern', () => {
         const recording = render([drawing]);
         const moves = recording.callsTo('moveTo').map((call) => call.args as number[]);
         const lines = recording.callsTo('lineTo').map((call) => call.args as number[]);
-        // High to low of each bar, at x 100, 200, 300.
+        // Nét cao-thấp của từng nến, ở x 100, 200, 300.
         expect(moves[0]).toEqual([100, 100 + (20 - 14) * 20]);
         expect(lines[0]).toEqual([100, 100 + (20 - 9) * 20]);
         expect(moves[3]).toEqual([200, 100]);
@@ -445,7 +443,7 @@ describe('bars pattern', () => {
             priceToY: (price) => 1000 - 300 * Math.log(price),
         };
         const store = new DrawingStore();
-        // Corners on the pattern's own high and low: the copy lands on the originals.
+        // Hai góc đúng ở giá cao nhất và thấp nhất: bản chép trùng nến gốc.
         const drawing = store.add({
             kind: 'barsPattern',
             anchors: [
@@ -464,13 +462,13 @@ describe('bars pattern', () => {
         });
         const moves = recording.callsTo('moveTo').map((call) => call.args as number[]);
         expect(moves[0]![1]).toBeCloseTo(log.priceToY(14), 9);
-        expect(moves[4]![1]).toBeCloseTo(log.priceToY(13), 9); // bar 1's open tick
+        expect(moves[4]![1]).toBeCloseTo(log.priceToY(13), 9); // giá mở của nến 1
         expect(moves[6]![1]).toBeCloseTo(log.priceToY(19), 9);
     });
 
     it('is refused where it would copy no bars, the tool kept armed', () => {
         const { chart, raf, pointer } = chartOnPage();
-        // Fifty empty bars of room past the last one, and the pattern drawn in them.
+        // Chừa 50 nến trống sau nến cuối và vẽ ở đó.
         chart.setRightMargin(50);
         chart.scrollToRealtime();
         raf.tick();
@@ -518,7 +516,7 @@ describe('bars pattern', () => {
         expect(drawing.anchors[0]!.price).toBe(Math.max(...copied.map((bar) => bar.high)));
         expect(drawing.anchors[1]!.price).toBe(Math.min(...copied.map((bar) => bar.low)));
 
-        // Duplicated, it keeps its bars rather than copying new ones.
+        // Nhân bản thì giữ nến đã chép, không chép nến mới.
         const id = drawing.id;
         chart.drawings().duplicate();
         const copy = chart.drawings().all().at(-1)!;
@@ -549,7 +547,7 @@ describe('bars pattern', () => {
 });
 
 describe('triangle pattern', () => {
-    // Each side narrowing by a quarter of a pixel a pixel: converging at x 525.
+    // Hai cạnh hội tụ ở x 525.
     const converging = [
         { time: 100, price: 100 },
         { time: 150, price: 300 },
@@ -566,12 +564,12 @@ describe('triangle pattern', () => {
     });
 
     it('runs its two sides on to where they meet, when they meet ahead of it', () => {
-        // A->C: y = 100 + (x - 100) / 4; B->D: y = 300 - (x - 150) / 4: apex x 525, y 206.25.
+        // A-C: y = 100 + (x - 100) / 4; B-D: y = 300 - (x - 150) / 4; đỉnh ở x 525, y 206,25.
         expect(triangleApex(converging.map(({ time, price }) => ({ x: time, y: price })))).toEqual({
             x: 525,
             y: 206.25,
         });
-        // Parallel or opening up: no apex.
+        // Song song hay mở ra: không có đỉnh.
         expect(
             triangleApex([
                 { x: 100, y: 100 },
@@ -593,16 +591,16 @@ describe('triangle pattern', () => {
     it('is grabbed on its zigzag and on its sides out to the apex', () => {
         const store = new DrawingStore();
         store.add({ kind: 'trianglePattern', anchors: converging });
-        expect(hit(store, 225, 225)).toBe('d1'); // B to C
-        expect(hit(store, 450, 187.5)).toBe('d1'); // A's side, past C
-        expect(hit(store, 450, 225)).toBe('d1'); // B's side, past D
-        expect(hit(store, 600, 206)).toBeNull(); // past the apex
-        expect(hit(store, 450, 206)).toBeNull(); // inside, between the sides
+        expect(hit(store, 225, 225)).toBe('d1'); // trên cạnh B-C
+        expect(hit(store, 450, 187.5)).toBe('d1');
+        expect(hit(store, 450, 225)).toBe('d1');
+        expect(hit(store, 600, 206)).toBeNull();
+        expect(hit(store, 450, 206)).toBeNull();
     });
 });
 
 describe('Cypher pattern', () => {
-    // X 100, A 200 (XA 100), B 150 (AB/XA 0.5), C 230 (XC/XA 1.3), D 126 (CD/XC 0.8).
+    // AB/XA 0,5; XC/XA 1,3; CD/XC 0,8.
     const cypher = [
         { time: 100, price: 100 },
         { time: 150, price: 200 },
@@ -617,7 +615,7 @@ describe('Cypher pattern', () => {
 
     it("measures B against XA, C's reach past A against XA, and D against XC", () => {
         expect(cypherRatios(cypher)).toEqual({ ab: 0.5, xc: 1.3, cd: 0.8 });
-        // A move of nothing has no ratio.
+        // Đoạn bằng 0 thì không có tỉ lệ.
         const flat = cypher.map((anchor) => ({ ...anchor, price: 100 }));
         expect(cypherRatios(flat)).toEqual({ ab: null, xc: null, cd: null });
     });
@@ -630,7 +628,7 @@ describe('Cypher pattern', () => {
             expect.arrayContaining(['X', 'A', 'B', 'C', 'D', '0.5', '1.3', '0.8']),
         );
         expect(recording.callsTo('fill')).toHaveLength(2);
-        // CD/XC on the C-D leg it measures: C (250, 230), D (300, 126).
+        // CD/XC ghi trên cạnh C-D.
         const cd = recording.callsTo('fillText').find((call) => call.args[0] === '0.8')!;
         expect(cd.args.slice(1)).toEqual([275, 178]);
     });
@@ -638,9 +636,9 @@ describe('Cypher pattern', () => {
     it('is grabbed on its legs and inside its two triangles', () => {
         const store = new DrawingStore();
         store.add({ kind: 'cypherPattern', anchors: cypher });
-        expect(hit(store, 125, 150)).toBe('d1'); // on X to A
-        expect(hit(store, 150, 170)).toBe('d1'); // inside XAB
-        expect(hit(store, 250, 180)).toBe('d1'); // inside BCD
+        expect(hit(store, 125, 150)).toBe('d1');
+        expect(hit(store, 150, 170)).toBe('d1');
+        expect(hit(store, 250, 180)).toBe('d1');
         expect(hit(store, 120, 250)).toBeNull();
     });
 });
@@ -704,7 +702,7 @@ describe('final review', () => {
             close: 100 + i,
             isClosed: true,
         }));
-        // A store-like source, not an array.
+        // Nguồn kiểu kho nến, không phải mảng.
         const series = { length: bars.length, at: (index: number) => bars[index] };
         const recording = createRecordingContext();
         drawDrawings(recording.ctx, {
@@ -722,7 +720,7 @@ describe('final review', () => {
 
 describe('on a derived series (Heikin Ashi, Renko…), drawings read the real bars (WP-25)', () => {
     const real = makeBars(300);
-    /** Heikin Ashi-like: the same bars and times, other prices. */
+    /** Cùng nến, cùng thời điểm, khác giá. */
     const shifted = (bar: Bar): Bar => ({
         ...bar,
         open: bar.open + 40,
@@ -783,7 +781,7 @@ describe('on a derived series (Heikin Ashi, Renko…), drawings read the real ba
         const { chart, raf, texts } = derivedChart(real.map(shifted));
         const from = 250;
         const to = 255;
-        // Over every real high in the window, under every drawn one.
+        // Cao hơn mọi giá thật trong miền, thấp hơn mọi giá đang vẽ.
         const target = Math.max(...real.slice(from + 1, to + 1).map((bar) => bar.high)) + 20;
         chart.drawings().paste([
             {
@@ -818,7 +816,7 @@ describe('on a derived series (Heikin Ashi, Renko…), drawings read the real ba
     });
 
     it('copies every real bar under the drawn ones when they are fewer (Renko)', () => {
-        // A brick for every third real bar, at that bar's time.
+        // Mỗi viên gạch thay cho ba nến thật, mang thời điểm của nến ấy.
         const bricks = real.filter((_bar, index) => index % 3 === 0).map(shifted);
         const { chart, drag } = derivedChart(bricks);
         chart.drawings().activate('barsPattern');

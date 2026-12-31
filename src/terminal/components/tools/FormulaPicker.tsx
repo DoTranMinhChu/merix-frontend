@@ -1,7 +1,4 @@
-/**
- * Chọn công thức để lọc mã: mẫu sẵn, bản nháp, chỉ báo ở ô biểu đồ đang chọn, chỉ báo trong thư viện,
- * hay thứ vừa đưa vào bảng (`target`). Chỉ giữ lựa chọn; `source()` cho biết lấy công thức ra sao.
- */
+/** Chỉ giữ lựa chọn; `source()` cho biết lấy công thức ra sao. */
 import {
     batch,
     createEffect,
@@ -60,7 +57,7 @@ const VALUE_LABEL: Record<PresetId, ScanKey> = {
     volumeSpike: 'scan.value.volume',
 };
 
-/** Chỉ báo cho thấy mẫu sẵn trên biểu đồ; `value` là số người dùng gõ. */
+/** `value` là số người dùng gõ. */
 const presetIndicators = (preset: PresetId, value: number): readonly WantedIndicator[] => {
     if (preset === 'volumeSpike') return [{ defId: 'volume' }, { defId: 'volumeMa' }];
     if (preset === 'aboveSma' || preset === 'belowSma')
@@ -80,21 +77,20 @@ export type Formula =
 export interface ScanSource {
     name(): string;
     readonly preset: boolean;
-    /**
-     * Chỉ báo cho thấy điều kiện này trên biểu đồ, với tham số sẽ gửi đi: đọc sau `formula()`. Công thức
-     * chưa lưu ở đâu thì không có.
-     */
+    /** Với tham số sẽ gửi đi: đọc sau `formula()`. Công thức chưa lưu ở đâu thì không có. */
     readonly indicators: readonly WantedIndicator[];
-    /** Phần sau `#scan=` dẫn lại đúng nó: bản trong thư viện, hay `formula` là chữ trong trình soạn. */
+    /**
+     * Phần sau `#scan=` dẫn lại đúng nó: bản trong thư viện, hay `formula` là chữ trong trình soạn.
+     */
     readonly link?: string | undefined;
-    /** Đã biết là có phần ẩn; `false` thì có thể chưa biết. */
+    /** `false` có thể là chưa biết. */
     hidden(): boolean;
     /** Đã biết là không mở được, và vì sao. */
     problem?(): string | null;
     formula(): Promise<Formula>;
 }
 
-/** "Breakout (50; 0.5)": dấu chấm phẩy vì dấu phẩy là của hàng nghìn. */
+/** Dạng "Breakout (50; 0.5)": dấu chấm phẩy vì dấu phẩy là của hàng nghìn. */
 export function withInputs(name: string, params: Params, locale: Locale): string {
     const values = Object.values(params).map((value) =>
         typeof value === 'number'
@@ -110,7 +106,7 @@ const MAX_QUERY = 80;
 const SIGNALS = ['FILTER', 'COLUMN'] as const;
 type Cursors = Partial<Record<(typeof SIGNALS)[number], string>>;
 
-/** Chỉ báo của thư viện lọc được. Máy chủ lọc một tín hiệu mỗi lượt, nên mỗi trang là hai lượt. */
+/** Máy chủ lọc một tín hiệu mỗi lượt, nên mỗi trang là hai lượt. */
 function createLibrary(active: () => boolean) {
     const [query, setQuery] = createSignal('');
     const wanted = createMemo(() =>
@@ -173,11 +169,9 @@ export function createFormulaPicker(props: {
     readonly locale: Locale;
     readonly target: ToolTarget | null;
     loadHost(): Promise<Workbench>;
-    /** Chỉ báo của ô đang chọn ở biểu đồ bên cạnh; không có biểu đồ thì đọc bố cục đã lưu. */
+    /** Không có biểu đồ thì đọc bố cục đã lưu. */
     chartIndicators?: (() => readonly IndicatorInstance[]) | undefined;
-    /** Các nến sẽ xét. */
     frame(): PresetFrame;
-    /** Nhấn Enter ở ô số. */
     onEnter(): void;
 }): {
     /** `null`: chưa chọn, hay ô số đang sai. */
@@ -190,10 +184,10 @@ export function createFormulaPicker(props: {
     const storage = browserStorage();
 
     const [kind, setKind] = createLasting<Kind>('kind', 'preset');
-    // Terminal bỏ `target` khi bảng gỡ, nên bảng tự nhớ nó cho lần mở sau. Rời trang thì không: tên và
-    // tham số của nó đọc sống từ host.
+    // Terminal bỏ `target` khi bảng gỡ, nên bảng tự nhớ nó cho lần mở sau. Rời trang thì không: tên
+    // và tham số của nó đọc sống từ host.
     const [given, setGiven] = createKept<ToolTarget | null>('given', null);
-    // Phần để dựng lại nó sau khi rời trang. Công thức đang soạn thì địa chỉ của trang mang.
+    // Đủ để dựng lại nó sau khi rời trang. Công thức đang soạn thì địa chỉ của trang mang.
     const [givenId, setGivenId] = createLasting<Pick<ToolTarget, 'defId' | 'params'> | null>(
         'givenId',
         null,
@@ -252,7 +246,7 @@ export function createFormulaPicker(props: {
             },
             async formula() {
                 const host = await props.loadHost().catch(() => null);
-                // Lần nạp hỏng (mất mạng) không tự lặp lại: bấm chạy là thử lại.
+                // Lần nạp hỏng không tự lặp lại: bấm chạy là thử lại.
                 if (info()?.state === 'failed') host?.retry(target.defId as UserDefId);
                 const got = await host?.serverTarget(target.defId).catch(() => null);
                 // Tới đây công thức mới chắc chắn đã nạp: trước đó `target.params` có thể còn rỗng.
@@ -276,8 +270,6 @@ export function createFormulaPicker(props: {
             return name || (isUserDefId(defId) ? (userInfo(defId).name ?? '') : '');
         },
     });
-
-    /* ------------------------------------------------------------- mẫu sẵn */
 
     const [presetId, setPresetId] = createLasting<PresetId>('preset', PRESETS[0]!.id);
     const preset = () => PRESETS.find((each) => each.id === presetId())!;
@@ -329,7 +321,8 @@ export function createFormulaPicker(props: {
                 </label>
                 <input
                     id={`${id}-value`}
-                    // Không phải `type="number"`: ô đó bỏ mất dấu phẩy ở trình duyệt tiếng Anh, "0,3" thành 3.
+                    // Không phải `type="number"`: ô đó bỏ mất dấu phẩy ở trình duyệt tiếng Anh,
+                    // "0,3" thành 3.
                     type="text"
                     inputMode="decimal"
                     autocomplete="off"
@@ -347,9 +340,7 @@ export function createFormulaPicker(props: {
         </>
     );
 
-    /* ------------------------------------------------------- nháp, biểu đồ */
-
-    /** Danh sách tính lại khi `stale` đổi, chỉ lúc nguồn đó đang được chọn. */
+    /** Tính lại khi `stale` đổi, chỉ lúc nguồn đó đang được chọn. */
     const listOf = (own: Kind, read: () => readonly ToolTarget[]) => {
         const [stale, setStale] = createSignal(0);
         const list = createMemo(() => (stale(), kind() === own ? read() : []));
@@ -431,8 +422,6 @@ export function createFormulaPicker(props: {
     globalThis.addEventListener(LOCAL_WRITE_EVENT, onWrite);
     onCleanup(() => globalThis.removeEventListener(LOCAL_WRITE_EVENT, onWrite));
 
-    /* ------------------------------------------------------------ thư viện */
-
     const [card, setCard] = createLasting<IndicatorCard | null>('card', null);
     const library = createLibrary(() => kind() === 'library' && card() === null);
     const items = createMemo(() =>
@@ -450,7 +439,8 @@ export function createFormulaPicker(props: {
         return library.state() === 'loading' ? et('library.loading') : t('scan.libraryEmpty');
     };
     let other: HTMLButtonElement | undefined;
-    // Đổi nguồn bằng phím mũi tên đi ngang qua ô tìm: chỉ lấy tiêu điểm khi bấm "Chọn chỉ báo khác".
+    // Đổi nguồn bằng phím mũi tên đi ngang qua ô tìm: chỉ lấy tiêu điểm khi bấm "Chọn chỉ báo
+    // khác".
     let returning = false;
     const libraryFields = () => (
         <Show
@@ -577,7 +567,7 @@ export function createFormulaPicker(props: {
                         <Show when={given()}>
                             {(target) => (
                                 <option value="given" selected={kind() === 'given'}>
-                                    {/* Liên kết tới chỉ báo không có hay đã gỡ thì không bao giờ có tên. */}
+                                    {/* Liên kết tới chỉ báo không có hay đã gỡ thì không có tên. */}
                                     {target().name || fromHost(target()).problem?.()
                                         ? t('scan.source.given', {
                                               name: withInputs(

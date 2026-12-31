@@ -1,6 +1,6 @@
 /**
- * Bảng lọc mã: chọn điều kiện, máy chủ chạy nó trên mọi cổ phiếu. Không bao giờ tự chạy. Kết quả ghi
- * rõ của điều kiện và phiên nào, nên đổi cài đặt không làm nó thành sai; lượt mới xong thì thay nó.
+ * Không tự chạy. Kết quả ghi rõ của điều kiện và phiên nào, nên đổi cài đặt không làm nó thành sai;
+ * lượt mới xong thì thay nó.
  */
 import { NO_VALUE } from '@core/i18n/format';
 import {
@@ -35,20 +35,19 @@ export interface ScanPanelProps {
     target: ToolTarget | null;
     signedIn: boolean;
     loadHost(): Promise<Workbench>;
-    /** Chỉ báo người dùng có ở biểu đồ bên cạnh; không có biểu đồ thì bỏ trống. */
+    /** Không có biểu đồ bên cạnh thì bỏ trống. */
     chartIndicators?: (() => readonly IndicatorInstance[]) | undefined;
-    /** Vào danh mục đang mở; mã đã có hay danh mục đầy thì bỏ qua, so `watchlist()` trước và sau. */
+    /**
+     * Vào danh mục đang mở; mã đã có hay danh mục đầy thì bỏ qua, so `watchlist()` trước và sau.
+     */
     addToWatchlist(symbols: readonly string[]): void;
-    /** Khỏi danh mục đang mở. */
     removeFromWatchlist(symbols: readonly string[]): void;
-    /** Mã của danh mục đang mở. */
     watchlist(): readonly string[];
-    /** Danh mục đang mở là cái nào, và tên của nó. */
     watchlistId: string;
     watchlistName: string;
     /** Bảng kết quả vừa có danh sách khác, theo thứ tự đang hiện. */
     onListed?(): void;
-    /** Kết quả đang hiện là của các chỉ báo này: biểu đồ bật chúng lên được. */
+    /** Để biểu đồ bật được các chỉ báo của kết quả đang hiện. */
     onRan?(indicators: readonly WantedIndicator[]): void;
 }
 
@@ -56,7 +55,7 @@ const TIMEFRAMES = ['1D', '1W', '1M'] as const;
 const WITHIN = [1, 3, 5, 10, 20] as const;
 /** Trình đọc màn hình nghe tiến độ sau mỗi phần tư, không phải mỗi giây. */
 const SPOKEN_STEPS = 4;
-/** Hỏng vì máy chủ bận hay mất mạng: hỏi lại y như cũ là đủ. */
+/** Máy chủ bận hay mất mạng: hỏi lại y như cũ là đủ. */
 const PASSING = new Set([
     'LOST',
     'RUNNER_UNAVAILABLE',
@@ -69,7 +68,6 @@ const PASSING = new Set([
     'NETWORK',
 ]);
 
-/** Điều kiện của một lượt lọc, như lúc bấm. */
 interface Asked {
     readonly name: string;
     readonly preset: boolean;
@@ -97,8 +95,6 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
         }),
     );
 
-    /* ---------------------------------------------------------------- chạy */
-
     const [state, setState] = createSignal<ScanState>({ phase: 'idle' });
     /** Đang mở công thức, trước khi gửi. */
     const [opening, setOpening] = createSignal(false);
@@ -115,7 +111,7 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
         if (next.phase !== 'done') return;
         setFound({ asked: asked!, status: next.status });
         props.onRan?.(asked!.indicators);
-        // Kết quả lên ngay dưới tên điều kiện; nút vừa bấm bị giấu thì tiêu điểm về chỗ mở lại.
+        // Nút vừa bấm bị giấu thì tiêu điểm về chỗ mở lại.
         const leaving = side.contains(document.activeElement);
         side.open = false;
         if (leaving) side.querySelector('summary')!.focus();
@@ -136,7 +132,7 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
         return why ? { text: why } : null;
     });
 
-    // Lời từ chối là của công thức vừa chọn trước đó.
+    // Lời từ chối là của công thức đã chọn trước đó.
     createEffect(on(picker.source, () => setRefused(null), { defer: true }));
 
     function begin(next: Asked) {
@@ -162,7 +158,7 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
         const got = await source.formula();
         if (mine !== turn) return;
         if (!got.ok || (got.hidden && !props.signedIn)) {
-            // Lỗi của lượt trước không còn là chuyện đang nói.
+            // Lỗi của lượt trước không còn liên quan.
             setState({ phase: 'idle' });
             setRefused(got.ok ? guest() : { text: got.text });
         } else
@@ -189,8 +185,6 @@ export function ScanPanel(props: ScanPanelProps): JSX.Element {
             },
         ),
     );
-
-    /* ----------------------------------------------------------------- chữ */
 
     const problem = createMemo((): Problem | null => {
         const now = state();

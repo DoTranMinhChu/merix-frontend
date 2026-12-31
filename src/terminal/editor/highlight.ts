@@ -1,5 +1,3 @@
-// Chép từ broker_intelligence `frontend/src/ide/highlight.ts` (`750b1eb`); đã thêm `LITERAL` và
-// `blankLiterals` cho định dạng, chữ ký và gợi ý dùng chung.
 import { tokenize, TokenKind } from '@merix/formula';
 
 export interface HighlightSpan {
@@ -21,17 +19,17 @@ const CLASS_FOR: Record<string, string> = {
 /** Giữa hai token chỉ có khoảng trắng và chú thích. */
 const COMMENT = /\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*/g;
 
-/** Chú thích và chuỗi, kể cả cái chưa đóng: phần mã nguồn không phải cú pháp. */
+/** Chú thích và chuỗi, kể cả cái chưa đóng. */
 export const LITERAL = /\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*|"(?:\\[\s\S]|[^"\\\n])*\\?"?/g;
 
-/** Thay chú thích và chuỗi bằng khoảng trắng; độ dài và chỗ xuống dòng giữ nguyên. */
+/** Độ dài và chỗ xuống dòng giữ nguyên. */
 export function blankLiterals(source: string): string {
     return source.replace(LITERAL, (text) => text.replace(/[^\n]/g, ' '));
 }
 
 /**
- * Tô màu theo bộ tách từ của chính ngôn ngữ. Mỗi ký tự nằm trong đúng một đoạn, theo thứ tự, nên
- * lớp tô khớp từng ký tự với `textarea` bên dưới.
+ * Mỗi ký tự nằm trong đúng một đoạn, theo thứ tự, nên lớp tô khớp từng ký tự với `textarea` bên
+ * dưới.
  */
 export function highlight(source: string): HighlightSpan[] {
     const spans: HighlightSpan[] = [];

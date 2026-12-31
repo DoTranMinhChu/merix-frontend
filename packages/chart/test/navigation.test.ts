@@ -25,8 +25,7 @@ describe('navigation', () => {
         });
 
         it('finds the next bar when the date itself did not trade', () => {
-            // A weekend, a holiday, a halt. Landing on the next session is what a
-            // reader means by "go to that day".
+            // Rơi vào khoảng trống thì lấy phiên kế tiếp.
             const target = store.at(100)!.time + ONE_DAY_MS / 2;
             expect(indexAtOrAfter(store, target)).toBe(101);
         });
@@ -49,7 +48,7 @@ describe('navigation', () => {
 
             const range = scale.visibleLogicalRange();
             expect((range.from + range.to) / 2).toBeCloseTo(300, 6);
-            // The span is what the reader had; going to a date is not a zoom.
+            // Giữ mức phóng.
             expect(range.to - range.from).toBeCloseTo(100, 6);
         });
     });
@@ -72,8 +71,7 @@ describe('navigation', () => {
         it('shows the last month, ending at the newest bar', () => {
             const range = rangeForPreset(store, '1M')!;
             expect(range.to).toBe(store.length - 1);
-            // Around 22 trading days in a month of daily bars; the fixture has no
-            // calendar, so this is a span rather than an exact count.
+            // Dữ liệu giả không có lịch nên chỉ kiểm độ rộng, không kiểm số đúng.
             expect(range.to - range.from).toBeGreaterThan(5);
             expect(range.to - range.from).toBeLessThan(60);
         });
@@ -91,7 +89,7 @@ describe('navigation', () => {
         });
 
         it('gives the whole series when the preset reaches past its start', () => {
-            // Five years of a two-year series is two years, not an empty chart.
+            // Khoảng dài hơn chuỗi thì lấy cả chuỗi.
             expect(rangeForPreset(store, '5Y')).toEqual({ from: 0, to: store.length - 1 });
         });
 
@@ -107,15 +105,14 @@ describe('navigation', () => {
         });
 
         it('keeps the newest bar clear of the axis when a margin is set', () => {
-            // Room on the right is where a reader puts a trend line's projection
-            // and where the next bars will appear.
+            // Lề phải để trống sau nến mới nhất.
             scale.setRightMargin(20);
             scale.scrollToLatest(store.length);
             expect(scale.visibleLogicalRange().to).toBeCloseTo(store.length - 1 + 20, 6);
         });
 
         it('refuses a margin that would be most of the screen', () => {
-            // A margin wider than the viewport is a chart with no bars on it.
+            // Lề không được đẩy hết nến ra ngoài.
             scale.setVisibleLogicalRange({ from: 0, to: 99 });
             scale.setRightMargin(1_000);
             scale.scrollToLatest(store.length);
@@ -145,8 +142,7 @@ describe('navigation', () => {
         });
 
         it('keeps the newest bar in place while stretching', () => {
-            // The right edge is the anchor, which is what makes dragging the axis
-            // feel like pulling the history toward you.
+            // Mép phải đứng yên.
             scale.setVisibleLogicalRange({ from: 100, to: 200 });
             scale.stretchBy(0.5);
             expect(scale.visibleLogicalRange().to).toBeCloseTo(200, 6);
@@ -170,7 +166,7 @@ describe('navigation', () => {
         it('keeps five bars on screen however far a pan runs into the future', () => {
             for (let drag = 0; drag < 6; drag += 1) bounded.pan(600);
             const range = bounded.visibleLogicalRange();
-            // The newest MIN_VISIBLE_BARS bars, store.length - 5 … store.length - 1, still in view.
+            // `MIN_VISIBLE_BARS` nến mới nhất còn trong khung nhìn.
             expect(range.from).toBeCloseTo(store.length - MIN_VISIBLE_BARS, 6);
             expect(range.to - range.from).toBeCloseTo(100, 6);
         });
@@ -192,7 +188,7 @@ describe('navigation', () => {
 
         it('stops a zoom out from swinging the window past the newest bar', () => {
             bounded.setVisibleLogicalRange({ from: 480, to: 520 });
-            // Zooming out about the right edge with all the room in the future.
+            // Thu nhỏ quanh mép phải khi còn trống về phía tương lai.
             bounded.zoom(WIDTH, 50);
             expect(bounded.visibleLogicalRange().from).toBeLessThanOrEqual(
                 store.length - MIN_VISIBLE_BARS + 1e-9,
@@ -213,7 +209,7 @@ describe('navigation', () => {
             scale.pan(-60);
             expect(scale.isAtLatest(store.length)).toBe(false);
             scale.scrollToLatest(store.length);
-            // Into the future counts as away too: the button has to bring it back.
+            // Cuộn về phía tương lai cũng là đã rời nến mới nhất.
             scale.pan(120);
             expect(scale.isAtLatest(store.length)).toBe(false);
         });

@@ -1,14 +1,6 @@
 /**
- * Menu chuột phải trên vùng vẽ và trục thời gian của một ô (trục giá: `settings/PriceScaleMenu`,
- * ô chọn theo vùng bấm). Dựa trên broker_intelligence
- * `components/DrawingContextMenu.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid, chỉ giữ các mục của
- * 1c (bỏ gợi ý phím), thêm nhóm lại, bỏ nhóm và dán; mọi mục sửa hình đi qua `actions` của store
- * (kiểm `ready`). Vùng trống có mục bật tắt Khối lượng (1d), "Phát lại từ đây", "So sánh" và "Cài đặt
- * biểu đồ" (1e). Cảnh báo (6a): ở giá dưới chỗ bấm, hay trên hình. Trục thời gian mở menu ba mục.
- *
- * Phím, vị trí và cách đóng ở `MenuShell`: chỉ Esc, Tab và chọn mục trả tiêu điểm về khung biểu đồ;
- * lần bấm ra ngoài tự chuyển tiêu điểm, kéo về ô cũ sẽ chọn lại ô cũ. Chọn mục thì chọn ô của menu
- * trước, nên mục luôn tác động lên đúng ô của nó.
+ * Phím, vị trí và cách đóng ở `MenuShell`. Chọn mục thì chọn ô của menu trước, nên mục luôn tác
+ * động lên đúng ô của nó. Lần bấm ra ngoài không trả tiêu điểm về ô cũ: làm vậy sẽ chọn lại ô cũ.
  */
 import { For, Show, type JSX } from 'solid-js';
 import type { ContextMenuEvent, Drawing, DrawingPatch } from '@merix/chart';
@@ -28,41 +20,35 @@ interface Item {
     readonly params?: Readonly<Record<string, string>>;
     readonly run: () => void;
     readonly disabled?: boolean;
-    /** Có thì mục là `menuitemcheckbox` với trạng thái này. */
+    /** Có thì mục là `menuitemcheckbox`. */
     readonly checked?: boolean;
 }
 
-/** Việc của trang cho các mục ngoài hình vẽ. */
 export interface ChartMenus {
     goToDate(): void;
     compare?(): void;
     openSettings?(): void;
-    /** Mở biểu mẫu cảnh báo với thứ dưới chỗ bấm. */
     alert?(draft: AlertDraft): void;
 }
 
 export interface ContextMenuProps {
     menus: ChartMenus;
     store: DrawingStore;
-    /** Chỉ số ô của menu: chọn mục thì ô này thành ô đang chọn trước. */
+    /** Chọn mục thì ô này thành ô đang chọn trước. */
     slot: number;
     cell: ChartCell;
-    /** Khung biểu đồ của ô: toạ độ của sự kiện tính theo nó, đóng menu thì tiêu điểm về đó. */
+    /** Toạ độ của sự kiện tính theo nó, đóng menu thì tiêu điểm về đó. */
     host: HTMLElement;
     t: TerminalT;
     locale: Locale;
-    /** Khối lượng đang hiện trên ô không; bật tắt thì hiện lại, thêm hoặc gỡ nó. */
+    /** Bật tắt thì hiện lại, thêm hoặc gỡ chỉ báo Khối lượng. */
     volume: { on: boolean; toggle(): void };
-    /** Phát lại từ nến (chỉ số từ 0) dưới chỗ bấm phải; không có thì không có mục này. */
+    /** `index` từ 0, dưới chỗ bấm phải; không có thì không có mục này. */
     startReplay?(index: number): void;
-    /** Ô có nến để phát lại; không thì mục "Phát lại từ đây" tắt. */
+    /** Ô có nến để phát lại; không thì mục tắt. */
     replayReady?: boolean;
-    /**
-     * Lần bấm phải lên vùng vẽ hay trục thời gian mà menu này mở cho. Ô nghe engine và dựng một menu mới cho mỗi lần
-     * bấm (chunk menu nạp chậm, có thể tới sau lần bấm).
-     */
+    /** Mỗi lần bấm một menu mới; chunk menu có thể tới sau lần bấm. */
     request: ContextMenuEvent;
-    /** Menu đã đóng: ô gỡ nó. */
     onClose(): void;
 }
 
@@ -71,7 +57,7 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
     const { alert } = props.menus;
     /** Ô chưa có nến thì không có mã hay giá nào để đặt cảnh báo. */
     const ref = alert && props.cell.barsRef();
-    /** Chỉ hình có mức giá theo thời gian; hình khác không có mục này. */
+    /** Chỉ hình có mức giá theo thời gian mới có mục này. */
     function drawingAlert(drawing: Drawing): Item[] {
         if (!alert || !ref) return [];
         const log = props.cell.chart.priceScale().effectiveMode() === 'logarithmic';
@@ -87,7 +73,6 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
         };
         return [{ key: 'menu.alertDrawing', run: () => alert(draft) }];
     }
-    /** Giá dưới chỗ bấm, khi bấm trong khung giá. */
     function priceAlert(y: number): Item[] {
         if (!alert || !ref) return [];
         const pane = props.cell.chart.paneRect('main');
@@ -109,7 +94,7 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
         const d = props.cell.chart.drawings();
         const drawing = d.get(id)!;
         const selected = [...d.selectedIds()];
-        // Engine giữ lựa chọn có hình được bấm phải: nhiều hình rời nhau (hay nhiều nhóm) thì nhóm được.
+        // Nhiều hình rời nhau (hay nhiều nhóm) thì nhóm được.
         const groups = new Set(selected.map((x) => d.get(x)?.groupId ?? x));
         const each = (patch: DrawingPatch) => act.updateMany(selected, patch);
         return [
@@ -141,17 +126,14 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
                     run: () => each({ visible: !drawing.visible }),
                 },
             ],
-            // Engine bỏ qua hình khoá khi xoá phần đang chọn (cả nhóm).
+            // Engine bỏ qua hình khoá khi xoá phần đang chọn.
             [{ key: 'drawing.delete', run: () => act.deleteSelected(), disabled: drawing.locked }],
         ];
     }
 
-    /**
-     * `clientX`: chỗ bấm phải trên màn hình, để phát lại từ nến dưới nó. `y`: trong khung biểu đồ, để
-     * đặt cảnh báo ở giá dưới nó.
-     */
+    /** `clientX`: toạ độ màn hình. `y`: toạ độ trong khung biểu đồ. */
     const emptyItems = (clientX: number, y: number): Item[][] => {
-        // Ô bị khoá (tài liệu chưa `ready`): store từ chối, nên mục tắt hẳn.
+        // Tài liệu chưa `ready`: store từ chối, nên mục tắt hẳn.
         const locked = props.store.view.docState !== 'ready';
         const empty = props.cell.chart.drawings().here().length === 0;
         const replay = props.startReplay;
@@ -216,7 +198,7 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
               : emptyItems(r.left + e.x, e.y)
     ).filter((s) => s.length > 0);
 
-    /** `refocus`: tiêu điểm đang trong menu sắp bị gỡ, trả về khung biểu đồ của ô. */
+    /** `refocus`: tiêu điểm đang trong menu sắp bị gỡ, trả về khung biểu đồ. */
     const close = (refocus: boolean): void => {
         const host = props.host;
         props.onClose();
@@ -249,9 +231,8 @@ export function ContextMenu(props: ContextMenuProps): JSX.Element {
                                     disabled={item.disabled}
                                     onClick={() => {
                                         act.activateOn(props.slot);
-                                        // Đóng trước: hộp mà mục mở ra lấy khung
-                                        // biểu đồ làm chỗ trả tiêu điểm, và không bị
-                                        // giành tiêu điểm.
+                                        // Đóng trước: hộp mà mục mở ra lấy khung biểu đồ làm chỗ
+                                        // trả tiêu điểm, và không bị giành tiêu điểm.
                                         close(true);
                                         item.run();
                                     }}

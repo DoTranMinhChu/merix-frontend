@@ -9,8 +9,7 @@ describe('how many decimals a price is printed with', () => {
     });
 
     it('is more when the price itself carries more, so a print is never rounded', () => {
-        // A feed off its own tick grid: rounding 131.23 to 131.2 on the axis while
-        // the legend says 131.23 puts two "last" prices on one screen.
+        // Giá lệch lưới bước giá thì giữ đủ chữ số, không làm tròn.
         expect(priceDecimals(131.23, 1)).toBe(2);
         expect(priceDecimals(0.000_125, 2)).toBe(6);
     });

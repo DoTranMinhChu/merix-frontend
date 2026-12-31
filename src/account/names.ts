@@ -1,11 +1,11 @@
-/** Tên của dữ liệu được đồng bộ, cho người dùng đọc: không bao giờ hiện khoá `localStorage`. */
+/** Tên cho người dùng đọc, thay cho khoá `localStorage`. */
 import { LEGACY_WATCHLIST_KEY } from '../terminal/workspace/watchlists';
 import type { AccountTranslate } from './i18n';
 import { docRefOf, WATCHLISTS_STORAGE_KEY } from './units';
 
 const MAX_NAMES = 3;
 
-/** Khoá của phần cất dưới tên chủ (`keptKeyOf`): có mặt ở đây là khi chuỗi của nó hỏng. */
+/** Khoá này lọt vào danh sách khi chuỗi của phần cất bị hỏng. */
 export const isKeptKey = (key: string): boolean => key.startsWith('merix.sync.kept.');
 
 export function dataName(t: AccountTranslate, key: string): string {

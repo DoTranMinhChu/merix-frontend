@@ -1,18 +1,6 @@
-// Dựa trên broker_intelligence `frontend/test/compare.test.ts` (`750b1eb`); đã sửa: import
-// `@merix/chart`, phần kho theo `addComparison(ws, ô, mã)` của MERIX; mã của chính ô được giữ (ô không
-// vẽ nó, xem `global-constraints.md`), mã sai mẫu bị từ chối thay cho mã "không biết".
-//
-// Overlaying a second symbol: rebasing both series to a common starting
-// value so the comparison is about shape, not absolute price.
 import { describe, expect, it } from 'vitest';
 import type { Bar } from '@merix/chart';
-import {
-    COMPARE_COLOURS,
-    alignedCloses,
-    compareColours,
-    compareReading,
-    rebasedPoints,
-} from './compare';
+import { COMPARE_COLOURS, alignedCloses, compareColours, rebasedPoints } from './compare';
 import {
     DEFAULT_WORKSPACE,
     addComparison,
@@ -41,7 +29,7 @@ function workspace(overrides: Partial<TerminalWorkspace> = {}): TerminalWorkspac
 
 const symbols = (ws: TerminalWorkspace, at = 0) => ws.slots[at]?.compare.map((e) => e.symbol);
 
-/** Rebased from the first bar, as a chart scrolled to its oldest bar draws it. */
+/** Tính từ nến đầu, như khi biểu đồ cuộn về nến cũ nhất. */
 function fromStart(main: readonly Bar[], other: readonly Bar[]): ReturnType<typeof rebasedPoints> {
     return rebasedPoints(main, alignedCloses(main, other), 0);
 }
@@ -61,8 +49,7 @@ describe('rebasing a comparison', () => {
     });
 
     it('aligns on time, not on position', () => {
-        // The other instrument starts two days later — a stock that listed after
-        // the index did, which is ordinary.
+        // Mã kia bắt đầu muộn hơn hai ngày.
         const points = fromStart(bars([100, 110, 120, 130]), bars([50, 60], 2));
 
         expect(points.map((point) => point.index)).toEqual([2, 3]);
@@ -96,8 +83,7 @@ describe('rebasing a comparison', () => {
 });
 
 describe('time-keyed alignment survives older history', () => {
-    // Three hundred older bars prepended renumber every bar: a line keyed by
-    // index would slide 300 bars to the left of the dates it belongs to.
+    // Ba trăm nến cũ nối vào đầu đánh số lại mọi nến: đường khoá theo chỉ số sẽ lệch 300 nến.
     const older = 300;
     const mainAll = bars(Array.from({ length: older + 220 }, (_, i) => 100 + Math.sin(i / 7) * 10));
     const otherAll = bars(Array.from({ length: older + 220 }, (_, i) => 50 + (i % 13)));
@@ -121,22 +107,6 @@ describe('time-keyed alignment survives older history', () => {
     });
 });
 
-describe("a comparison's own reading", () => {
-    const other = bars([50, 55, 44], 10);
-
-    it('is its close at that time and the move from its previous close', () => {
-        expect(compareReading(other, 11 * DAY)?.close).toBe(55);
-        expect(compareReading(other, 11 * DAY)?.percent).toBeCloseTo(10, 9);
-        expect(compareReading(other, 12 * DAY)?.percent).toBeCloseTo(-20, 9);
-    });
-
-    it('is the nearest earlier bar between two, and nothing before the first', () => {
-        expect(compareReading(other, 11 * DAY + 5)?.close).toBe(55);
-        expect(compareReading(other, 9 * DAY)).toBeNull();
-        expect(compareReading(other, 10 * DAY)).toEqual({ close: 50, percent: null });
-    });
-});
-
 describe('which symbols a chart compares against', () => {
     it('adds one to the active chart and leaves the others alone', () => {
         const next = addComparison(workspace({ activeSlot: 1 }), 1, 'FPT');
@@ -150,7 +120,7 @@ describe('which symbols a chart compares against', () => {
         expect(symbols(addComparison(once, 0, 'FPT'))).toEqual(['FPT']);
     });
 
-    // MERIX: mã của ô vẫn được giữ (đổi mã ô đi rồi đổi lại), ô chỉ không vẽ nó.
+    // Ô vẫn giữ mã của chính nó, chỉ không vẽ.
     it("keeps the chart's own symbol, for the chart to leave undrawn", () => {
         const symbol = DEFAULT_WORKSPACE.slots[0]!.symbol;
         expect(symbols(addComparison(workspace(), 0, symbol))).toEqual([symbol]);
@@ -183,7 +153,6 @@ describe('which symbols a chart compares against', () => {
     });
 });
 
-// WP-08 review M-4: a comparison keeps its colour while others come and go.
 describe("a comparison's colour", () => {
     it('is given in order, then kept by symbol when an earlier one goes', () => {
         const two = compareColours(['FPT', 'HPG'], new Map());
