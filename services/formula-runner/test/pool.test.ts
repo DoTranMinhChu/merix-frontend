@@ -10,7 +10,7 @@ afterEach(() => {
     vi.restoreAllMocks();
 });
 
-/** Thành viên giả: test tự gọi `ready`, `reply`, `exit` thay chúng. */
+/** Test tự gọi `ready`, `reply`, `exit` thay các thành viên. */
 function pool(size: number) {
     const members: MemberEvents<string>[] = [];
     const made = createPool<string, string>({
@@ -62,7 +62,7 @@ it('nothing holds a job once it has started or left the queue', async () => {
     const { members, run } = pool(1);
     members[0]!.ready();
     const done = run('a');
-    // Chỉ còn đồng hồ của việc đang chạy: đồng hồ chờ giữ cả thân yêu cầu.
+    // Chỉ còn đồng hồ của việc đang chạy.
     expect(vi.getTimerCount()).toBe(1);
     const refused = run('b');
     expect(vi.getTimerCount()).toBe(2);

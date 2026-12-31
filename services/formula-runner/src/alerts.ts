@@ -13,17 +13,16 @@ import { isObject, isRoot, linker, open, type Root } from './programs';
 import { SYMBOL_MS, threadMs } from './scan';
 
 /**
- * Một cảnh báo cần xét. Bốn loại:
+ * Bốn loại:
  *
  * - giá: `level` và `condition`;
  * - hình vẽ: `geometry` và `condition`;
  * - đường của chỉ báo: `root`, `plotId`, `condition`; có `level` thì so đường với mức ấy, không có
- *   thì so giá đóng cửa với đường;
+ * thì so giá đóng cửa với đường;
  * - công thức: `root`, `condition` là `null`, xét `filter()`.
  */
 export interface AlertCheck {
     readonly id: number;
-    /** Vị trí trong `symbols`. */
     readonly symbol: number;
     readonly condition: AlertCondition | null;
     readonly level: number | null;
@@ -58,16 +57,15 @@ export interface AlertsReply {
 /** `CUMULATIVE`: so tổng cộng dồn với một mức cố định, xem `hasRunningTotal`. */
 type Problem = 'FAILED' | 'HEAVY' | 'CUMULATIVE';
 
-/** Nghỉ lâu rồi xét lại thì chỉ báo chuyện của ngần này phiên gần nhất. */
 const MAX_SESSIONS = 5;
 
 /**
- * Dừng trước khi tiến trình bị giết ở 15 giây (`main.ts`): lúc ấy mất câu trả lời của cả lô. Phần dư
- * đủ cho cảnh báo đang chạy dở trên một máy bận.
+ * Phải nhỏ hơn `timeoutMs` của nhóm lô trong `main.ts`: tiến trình bị giết thì mất câu trả lời của
+ * cả lô.
  */
 const BATCH_MS = 12_000;
 
-/** Nến cuối không muộn hơn một ngày; −1 khi mọi nến đều muộn hơn. */
+/** Nến cuối không muộn hơn `date`; −1 khi mọi nến đều muộn hơn. */
 function indexOf(date: string, bars: readonly DailyBar[]): number {
     const time = sessionTime(date);
     if (!Number.isFinite(time)) throw new RangeError('session');
@@ -97,11 +95,11 @@ function firesOf(
     }
 
     const opened = open(root, links);
-    // Công thức biết nến cuối thì hôm nay nói một đằng, mai xét lại cùng phiên ấy nói một nẻo.
+    // Công thức biết nến cuối thì xét lại cùng một phiên có thể ra kết quả khác.
     if (!opened.ok || !opened.causal) return 'FAILED';
-    // Biểu đồ cộng từ nến đầu nó tải, ở đây từ nến đầu máy chủ gửi: người đặt mức nhìn một số khác.
+    // Tổng cộng dồn phụ thuộc nến đầu tiên, mà biểu đồ và máy chủ bắt đầu ở nến khác nhau.
     if (condition !== null && level !== null && opened.runningTotal) return 'CUMULATIVE';
-    // Vòng nền không tính vào hạn mức của ai: số lượt gọi chỉ báo ẩn ở đây không được báo lại.
+    // `sealedCalls` ở đây không được báo lại.
     const ran = opened.run(params, toColumns(bars), '1D', [], SYMBOL_MS, threadMs);
     if (!ran.ok) return ran.reason === 'HEAVY' ? 'HEAVY' : 'FAILED';
 
@@ -111,8 +109,8 @@ function firesOf(
     }
     const plot = ran.output.plots.find((each) => each.plotId === plotId);
     if (plot === undefined) return 'FAILED';
-    // Cùng chỗ biểu đồ vẽ đường ấy (`layer.ts`). Đường lùi về sau thì không có số ở các phiên mới
-    // nhất: nói là hỏng còn hơn để cảnh báo nằm đó mà không bao giờ báo.
+    // Cùng chỗ biểu đồ vẽ đường ấy (`layer.ts`). Đường lùi về sau không có số ở các phiên mới nhất
+    // nên không bao giờ báo được.
     const shift = Math.min(MAX_OFFSET, Math.trunc(plot.style.offset ?? 0));
     if (shift < 0) return 'FAILED';
     const line = bars.map((_, index) => plot.values[index - shift] ?? null);
@@ -129,7 +127,7 @@ function firesOf(
     return fires(indexes, line);
 }
 
-/** Mỗi cảnh báo một câu trả lời, đúng thứ tự: cái hỏng không kéo theo cái khác. */
+/** Mỗi cảnh báo một câu trả lời, đúng thứ tự; cái hỏng không kéo theo cái khác. */
 function alertsJob(frame: Frame): AlertsReply {
     const { alerts, programs } = frame.head as unknown as AlertHead;
     const deadline = Date.now() + BATCH_MS;
@@ -156,7 +154,7 @@ function alertsJob(frame: Frame): AlertsReply {
     };
 }
 
-/** Thân `/alerts` thành JSON của `AlertsReply`; `null` khi thân sai dạng. */
+/** `null` khi thân sai dạng. */
 export function alertsBytes(bytes: Uint8Array): Buffer | null {
     const frame = readFrame(bytes);
     if (frame === null) return null;

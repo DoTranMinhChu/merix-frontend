@@ -27,9 +27,9 @@ export type ScanColumn = Pick<ColumnOutput, 'name' | 'format' | 'decimals' | 'al
 
 export interface ScanRow {
     readonly symbol: string;
-    /** `Bar.time` của nến thoả, theo giờ Việt Nam: với nến tuần, tháng là phiên đầu của nó. */
+    /** Ngày Việt Nam của nến thoả: với nến tuần, tháng là phiên đầu của nó. */
     readonly date: string;
-    /** Đơn vị của biểu đồ. */
+    /** Nghìn đồng, hay điểm. */
     readonly close: number;
     readonly volume: number | null;
     readonly values: readonly (number | null)[];
@@ -47,18 +47,17 @@ interface Scanned {
 
 export type ScanReply = (Scanned | Refusal) & Counted;
 
-/** Thời gian của một mã theo {@link threadMs}, tính cả mọi chỉ báo nó gọi. */
+/** Đo bằng {@link threadMs}, tính cả mọi chỉ báo nó gọi. */
 export const SYMBOL_MS = 200;
 /**
- * Mili giây bộ xử lý mà luồng này đã dùng. Theo giờ thật thì trên máy bận, một mã bị hệ điều hành
- * cho đứng chờ cũng thành mã nặng. Công thức không tự chờ được, nên việc của nó vẫn bị chặn; giờ thật
- * của cả lô thì `main.ts` chặn.
+ * Mili giây bộ xử lý mà luồng này đã dùng: trên máy bận, giờ thật tính cả lúc bị hệ điều hành cho
+ * đứng chờ. Giờ thật của cả lô do `main.ts` chặn.
  */
 export const threadMs = (): number => {
     const { user, system } = process.threadCpuUsage();
     return (user + system) / 1_000;
 };
-/** Quá ngần này mã nặng thì dừng: chạy tiếp là giữ tiến trình cho một công thức sẽ bị từ chối. */
+/** Quá ngần này mã nặng thì dừng cả lô. */
 const MAX_HEAVY = 5;
 /** Cùng số với `MAX_COLUMNS` của `scan_jobs.rs` ở backend. */
 const MAX_COLUMNS = 16;
@@ -73,7 +72,7 @@ function scanJob(frame: Frame): ScanReply {
         if (!opened.accepts(params)) return refuse('PARAMS');
         if (!opened.signals.some((signal) => signal === 'FILTER' || signal === 'COLUMN'))
             return refuse('NOTHING');
-        // Nến cũ mà biết nến cuối thì dòng của nó chưa từng có vào ngày ấy.
+        // Công thức biết nến cuối thì kết quả ở nến cũ không có thật vào ngày ấy.
         if (within > 1 && !opened.causal) return refuse('NOT_CAUSAL');
 
         let columns: ScanColumn[] = [];
@@ -85,7 +84,6 @@ function scanJob(frame: Frame): ScanReply {
         for (const [index, { symbol }] of symbols.entries()) {
             try {
                 const bars = aggregateBars(frame.bars(index), timeframe);
-                // Mã chưa có nến thì không có gì để thoả, cũng không nói gì về công thức.
                 if (bars.length === 0) continue;
                 const prices = toColumns(bars);
                 const ran = opened.run(params, prices, timeframe, sealedCalls, SYMBOL_MS, threadMs);
@@ -120,7 +118,6 @@ function scanJob(frame: Frame): ScanReply {
             }
         }
         if (!anyRan && refused !== null) return refuse(refused);
-        // Mã không có cột nào thì để trống dưới các cột của mã khác.
         const blank = columns.map(() => null);
         const filled = rows.map((row) => (row.values.length > 0 ? row : { ...row, values: blank }));
         return { ok: true, columns, rows: filled, heavy, failed };
@@ -130,7 +127,7 @@ function scanJob(frame: Frame): ScanReply {
     return { ...reply, sealedCalls: [...distinct.values()] };
 }
 
-/** Thân `/scan` thành JSON của `ScanReply`; `null` khi thân sai dạng. */
+/** `null` khi thân sai dạng. */
 export function scanBytes(bytes: Uint8Array): Buffer | null {
     const frame = readFrame(bytes);
     if (frame === null) return null;

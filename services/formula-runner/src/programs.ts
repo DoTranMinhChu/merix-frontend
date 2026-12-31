@@ -28,17 +28,15 @@ export interface RunImport {
     readonly id: number;
 }
 
-/** Một phiên bản đã đăng; `id` của ai người đó đặt, runner chỉ dùng để nối và để báo lại. */
+/** `id` do nơi gọi đặt, chỉ dùng để nối và để báo lại. */
 export interface RunProgram {
     readonly id: number;
-    /** Từ `encodeProgram`. */
     readonly ir: unknown;
-    /** Chỉ báo ẩn. Thiếu cờ thì coi là ẩn. */
+    /** Thiếu cờ thì coi là ẩn. */
     readonly sealed: boolean;
     readonly imports: readonly RunImport[];
 }
 
-/** Một phiên bản đã đăng, hay mã nguồn người gọi vừa gửi. */
 export type Root =
     | { readonly programId: number }
     | { readonly source: string; readonly imports: readonly RunImport[] };
@@ -52,11 +50,9 @@ export interface Refusal {
         | 'HEAVY'
         | 'FAILED'
         | 'SOURCE'
-        /** Lọc mã mà không có `filter()` lẫn `column()`; kiểm thử mà không có `buy()`. */
         | 'NOTHING'
         | 'NOT_CAUSAL'
         | 'TOO_MANY_COMBINATIONS'
-        /** Lọc mã bằng công thức có quá 16 cột. */
         | 'TOO_MANY_COLUMNS'
         /** Tiến trình con chết giữa một lô; chỉ `server.ts` trả. */
         | 'CRASHED';
@@ -71,13 +67,13 @@ export interface SealedCall {
 
 export interface Counted {
     /**
-     * Mọi lượt đã chạy vào chỉ báo ẩn, kể cả khi sau đó lần chạy hỏng. Chỉ để `main-service` đếm số
-     * bộ tham số; không được đi tiếp ra ngoài.
+     * Mọi lượt đã chạy vào chỉ báo ẩn, kể cả khi sau đó lần chạy hỏng. Chỉ cho `main-service`;
+     * không được đi tiếp ra ngoài.
      */
     readonly sealedCalls: readonly SealedCall[];
 }
 
-/** Chữ của một chỉ báo ẩn đi lại trong `sealedCalls`: không trần thì nó đẩy cả lời từ chối quá 4 MB. */
+/** Chữ đi lại trong `sealedCalls`: không trần thì cả lời từ chối cũng vượt `MAX_REPLY_BYTES`. */
 const MAX_TEXT = 200;
 const PRICE_SOURCES: readonly unknown[] = ['open', 'high', 'low', 'close', 'volume'];
 
@@ -116,7 +112,8 @@ export function linker(programs: readonly RunProgram[]) {
         waiting.delete(id);
         const lowered = decodeProgram(entry.ir);
         const imports = bind(entry.imports);
-        // Bộ thông dịch để một import thiếu thành khoảng trống: đường sai mà không ai biết.
+        // Bộ thông dịch để một import thiếu thành khoảng trống mà không báo lỗi, nên phải kiểm ở
+        // đây.
         const aliases = [...imports.keys()];
         const bound = (name: string) =>
             aliases.some((alias) => name === alias || name.startsWith(`${alias}.`));
@@ -137,9 +134,8 @@ export function linker(programs: readonly RunProgram[]) {
 }
 
 /**
- * Cùng luật với đối số của một chỉ báo ẩn (`sealedArgument` của `@merix/formula`), trên giá trị JSON
- * thay vì thanh ghi. Khác hai chỗ: chữ được nhận, vì hộp cài đặt gửi cả ô chữ; và gửi lại đúng mặc
- * định của tác giả luôn được, vì nó cho cùng kết quả với không gửi.
+ * Cùng luật với `sealedArgument` của `@merix/formula`, trên giá trị JSON thay vì thanh ghi. Khác
+ * hai chỗ: chữ được nhận, và mặc định của tác giả luôn được dù nằm ngoài giới hạn.
  */
 function accepts(input: InputDeclaration, value: unknown): boolean {
     if (value === input.defaultValue && value !== null) return true;
@@ -184,7 +180,6 @@ export function counted<T extends object>(
     }
 }
 
-/** Một công thức đã nối xong, chạy được nhiều lần. */
 export interface Opened {
     readonly ok: true;
     readonly sealed: boolean;
@@ -260,13 +255,12 @@ export function open(root: Root, { get, bind, idOf }: ReturnType<typeof linker>)
 
             const error = diagnostics.find(({ severity }) => severity === 'error');
             if (error === undefined) return { ok: true, output, columnCount };
-            // Vượt trần của chỉ báo ẩn cũng là `HEAVY`: nói khác đi mới là để lộ.
+            // Vượt trần của chỉ báo ẩn cũng là `HEAVY`: mã lỗi riêng sẽ để lộ nó.
             if (error.code.startsWith('FL4')) return refuse('HEAVY');
-            // Lỗi trong một chương trình đã lưu mang vị trí của lời gọi, hoặc rỗng: không bao giờ là chỗ trong mã của nó.
+            // Lỗi trong một chương trình đã lưu mang vị trí của lời gọi, hoặc rỗng.
             const at = 'source' in root && error.end.offset > 0 ? problem(error) : undefined;
             if (error.code === DIAGNOSTIC_CODES.protectedArgument) return refuse('ARGUMENT', at);
             if (error.code === DIAGNOSTIC_CODES.protectedCalls) return refuse('CALLS', at);
-            // Có lỗi kiểu chỉ lộ ra lúc chạy: người viết phải biết nó ở dòng nào.
             return at === undefined ? refuse('FAILED') : refuse('SOURCE', at);
         },
     };
@@ -275,18 +269,18 @@ export function open(root: Root, { get, bind, idOf }: ReturnType<typeof linker>)
 export const isObject = (value: unknown): value is Record<string, unknown> =>
     typeof value === 'object' && value !== null && !Array.isArray(value);
 
-/** Đối tượng JSON trong các byte UTF-8, hay `null`. */
+/** `null` khi không phải đối tượng JSON trong UTF-8. */
 export function readObject(bytes: Uint8Array): Record<string, unknown> | null {
     try {
         const value: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
         return isObject(value) ? value : null;
     } catch {
-        // Câu lỗi của `JSON.parse` chép một đoạn thân: không cho nó đi đâu cả.
+        // Câu lỗi của `JSON.parse` chép một đoạn thân nên không được chuyển đi.
         return null;
     }
 }
 
-/** Gốc của một lần chạy đúng dạng không; sâu hơn mà sai thì `open` ném lỗi. */
+/** Chỉ soi lớp ngoài; sâu hơn mà sai thì `open` ném lỗi. */
 export const isRoot = (root: unknown): root is Root =>
     isObject(root) &&
     (typeof root.source === 'string'

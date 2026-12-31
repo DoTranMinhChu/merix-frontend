@@ -50,7 +50,7 @@ export const TOO_COMPLEX: CompileReply = { ok: false, reason: 'TOO_COMPLEX', dia
 const MAX_IR_BYTES = 4_000_000;
 /** Tìm dòng, cột phải đọc mã từ đầu; bằng trần `MAX_DIAGNOSTICS` của bộ biên dịch. */
 const MAX_IMPORT_PROBLEMS = 200;
-/** Đúng dạng một phiên bản đăng được: ba số 0–9999, không có số 0 thừa ở đầu. */
+/** Ba số 0–9999, không có số 0 thừa ở đầu. */
 const VERSION = /^(?:0|[1-9]\d{0,3})(?:\.(?:0|[1-9]\d{0,3})){2}$/;
 
 export function compileSource(source: string): CompileReply {

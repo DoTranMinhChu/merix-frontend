@@ -17,7 +17,7 @@ afterEach(async () => {
     vi.unstubAllEnvs();
 });
 
-/** Tiến trình thật, một cái, trần nhỏ: máy chạy test không có nhiều bộ nhớ. */
+/** Một tiến trình, trần nhỏ: máy chạy test không có nhiều bộ nhớ. */
 function children(over: Partial<ChildOptions> = {}): ChildPool {
     const made = createChildren({
         entry: new URL('./fixtures/child.mjs', import.meta.url),
@@ -113,7 +113,7 @@ describe('children', { timeout: 40_000 }, () => {
         const pool = children({ rssMb: 400 });
         const { pid } = await echo(pool);
         for (let i = 0; i < 20; i += 1) expect((await echo(pool)).pid).toBe(pid);
-        // Quá nửa trần: việc sau sẽ bị giết oan vì thứ việc trước để lại.
+        // Còn chiếm quá nửa trần.
         expect(await pool.run('leave', 200)).toBe(pid);
         expect((await echo(pool)).pid).not.toBe(pid);
         expect(alive(pid)).toBe(false);

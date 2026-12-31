@@ -28,7 +28,7 @@ export interface RunBody {
     readonly programs: readonly RunProgram[];
     readonly params: Readonly<Record<string, unknown>>;
     readonly timeframe: string;
-    /** Nến ngày đúng như API nến trả; `null`: chỉ xin cấu trúc. */
+    /** `null`: chỉ xin cấu trúc. */
     readonly bars: DailyBarsPayload | null;
     /** Có thì kiểm thử chiến lược thay vì trả các đường; cần nến, và khung `1D`, `1W` hay `1M`. */
     readonly test?: TestInput | null;
@@ -44,7 +44,7 @@ export interface RunResult {
 export type RunReply = ({ readonly ok: true; readonly result: RunResult } | Refusal) & Counted;
 
 export const MAX_REPLY_BYTES = 4_000_000;
-/** Dài khoảng 200 kB khi mọi phần tử là số: bước nhảy của phép đếm trong `encodeWithin`. */
+/** Số phần tử viết mỗi lần, cỡ 200 kB khi là số. */
 const CHUNK = 10_000;
 
 /** Bỏ mọi giá trị tính trên nến giả, giữ số đường, tên và kiểu. */
@@ -86,17 +86,15 @@ export const runJob = ({ root, programs, params, timeframe, bars }: RunBody): Ru
             result: {
                 times: grouped.map((bar) => bar.time),
                 causal: opened.causal,
-                // Chỉ runner biết gốc có ẩn không, nên tín hiệu phải bị bỏ ngay ở đây.
+                // Tín hiệu của gốc ẩn phải bị bỏ ở đây: chỉ runner biết gốc có ẩn không.
                 output: opened.sealed ? { ...shown, filter: null, buy: null, sell: null } : shown,
             },
         };
     });
 
 /**
- * Đúng thứ `JSON.stringify` viết, hay `null` khi dài hơn `max` byte.
- *
- * Viết từng đoạn và dừng ngay khi quá: không bao giờ có cả chuỗi khổng lồ trong bộ nhớ. Giá trị là
- * dữ liệu thuần ngắn chữ (`sanitise` cắt tiêu đề và id còn 60 ký tự), không có `toJSON`.
+ * Đúng thứ `JSON.stringify` viết, hay `null` khi dài hơn `max` byte. Viết từng đoạn và dừng khi
+ * quá, để không có cả chuỗi khổng lồ trong bộ nhớ. Giá trị là dữ liệu thuần, không có `toJSON`.
  */
 export function encodeWithin(value: unknown, max: number): Buffer | null {
     const parts: Buffer[] = [];
@@ -154,7 +152,7 @@ function readBody(bytes: Uint8Array): RunBody | null {
     return valid ? (body as unknown as RunBody) : null;
 }
 
-/** Thân `/run` thành JSON của `RunReply`; `null` khi thân sai dạng. */
+/** `null` khi thân sai dạng. */
 export function runBytes(bytes: Uint8Array): Buffer | null {
     const body = readBody(bytes);
     if (body === null) return null;

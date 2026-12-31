@@ -7,7 +7,6 @@ export interface ChildOptions extends Pick<
 > {
     /** File gọi `serve` của `serve.ts`. */
     readonly entry: URL;
-    /** Trần heap của V8. */
     readonly heapMb: number;
     /** Trần bộ nhớ của cả tiến trình: dãy số của công thức nằm ngoài heap của V8. */
     readonly rssMb: number;
@@ -15,20 +14,20 @@ export interface ChildOptions extends Pick<
 
 export interface ChildPool {
     /**
-     * Gửi `payload` cho việc `name` của `entry`; cả hai chiều chép bằng structured clone, nên
-     * `Buffer` và mảng số đi thẳng. `signal` huỷ thì việc đang chạy cũng bị dừng, chỗ của nó trống.
-     * Lỗi: `BusyError` khi chưa chạy, `LostError` khi tiến trình chết giữa chừng.
+     * Cả hai chiều chép bằng structured clone, nên `Buffer` và mảng số đi thẳng. `signal` huỷ thì
+     * việc đang chạy cũng bị dừng. Lỗi: `BusyError` khi chưa chạy, `LostError` khi tiến trình chết
+     * giữa chừng.
      */
     run(name: string, payload: unknown, signal?: AbortSignal): Promise<unknown>;
     close(): Promise<void>;
 }
 
 /**
- * Nhóm tiến trình con cho việc có thể phá cả tiến trình: một mảng hay một `Map` đủ lớn làm V8 thoát
- * mã 134, và không trần nào của worker thread chặn được.
+ * Tiến trình con chứ không phải worker thread: một mảng hay một `Map` đủ lớn làm V8 thoát mã 134,
+ * không trần nào của worker chặn được.
  *
- * Một tiến trình làm nhiều việc. Nó bị thay khi còn chiếm quá nửa `rssMb` sau một việc: để lại thì
- * việc sau bị giết oan vì rác của việc trước.
+ * Tiến trình bị thay khi còn chiếm quá nửa `rssMb` sau một việc, để việc sau không bị giết vì rác
+ * của việc trước.
  */
 export function createChildren(opts: ChildOptions): ChildPool {
     const maxRss = opts.rssMb * 1_000_000;
@@ -45,7 +44,7 @@ export function createChildren(opts: ChildOptions): ChildPool {
                     '--disallow-code-generation-from-strings',
                 ],
                 serialization: 'advanced',
-                // Lỗi không ai bắt được in nguyên thông báo ra stderr, mà nó có thể chép công thức.
+                // stderr bỏ đi: thông báo của lỗi không ai bắt có thể chép công thức.
                 stdio: ['ignore', 'pipe', 'ignore', 'ipc'],
             });
             const gone = new Promise<void>((resolve) => {
