@@ -1,6 +1,6 @@
 /**
- * Việc chưa gửi của một tài khoản khi trình duyệt không còn là của tài khoản đó: được dời khỏi các
- * khoá đang dùng vào một khoá mang tên chủ, và trở lại ở lần chủ của nó mở trang kế tiếp.
+ * Việc chưa gửi của một tài khoản khi trình duyệt không còn là của tài khoản đó: dời vào một khoá
+ * mang tên chủ, và trả lại khi chủ mở trang kế tiếp.
  */
 import { LOCAL_BACKUP_KEY, withBackup } from '@core/localBackup';
 import { isRecord, parseJson, writeAll } from '@core/storage';
@@ -110,17 +110,17 @@ function moveMark(from: SyncMeta, to: SyncMeta, key: string): void {
     if (seen === undefined) delete to.unsaved?.[key];
     else {
         delete from.unsaved![key];
-        // Đã sửa từ khi đăng nhập, xem `SyncMeta.unsaved`.
+        // Xem `SyncMeta.unsaved`: rỗng là đã sửa từ khi đăng nhập.
         to.unsaved = { ...to.unsaved, [key]: '' };
     }
 }
 
 /**
- * Dọn dữ liệu của một tài khoản khỏi máy: phần máy chủ đã có thì xoá, việc chưa gửi thì dời vào khoá
- * mang tên chủ, phần của trình duyệt ở lại. `meta` phải vừa qua `scan`.
+ * Dọn dữ liệu của một tài khoản: phần máy chủ đã có thì xoá, việc chưa gửi thì dời, phần của trình
+ * duyệt ở lại. `meta` phải vừa qua `scan`.
  *
- * Trả các khoá không dời được (kho đầy): chúng ở yên dưới dấu của chủ. Không còn khoá nào thì
- * `merix.sync` cũng bị xoá.
+ * Trả các khoá không dời được (kho đầy): chúng ở yên dưới dấu của chủ. Hết khoá thì `merix.sync`
+ * cũng bị xoá.
  */
 export function moveOut(storage: Storage, meta: SyncMeta, now: number): string[] {
     const { userId } = meta;
@@ -139,7 +139,7 @@ export function moveOut(storage: Storage, meta: SyncMeta, now: number): string[]
         const value = get(key);
         const rest = structuredClone(left);
         const older = own(kept.values, key);
-        // Trình duyệt sập giữa lúc trả lại: đúng giá trị này đang được cất rồi, và dấu ở đó mới đủ.
+        // Trình duyệt sập giữa lúc trả lại: giá trị này đã được cất rồi, và dấu ở đó mới đủ.
         const same = older !== undefined && digest(older) === digest(value);
         moveMark(rest, same ? emptyMeta(userId) : kept.meta, key);
         delete kept.values[key];
@@ -157,7 +157,7 @@ export function moveOut(storage: Storage, meta: SyncMeta, now: number): string[]
     else {
         forgetMissing(storage, left);
         const old = readMeta(get(SYNC_META_KEY));
-        // Không vừa thì dấu cũ, vẫn đúng chủ, bớt đi phần vừa xoá: nó chỉ có thể ngắn lại.
+        // Không vừa thì ghi dấu cũ đã bớt phần vừa xoá: nó chỉ ngắn lại, và vẫn đúng chủ.
         if (!mark(left) && old) {
             forgetMissing(storage, old);
             mark(old);
@@ -167,8 +167,8 @@ export function moveOut(storage: Storage, meta: SyncMeta, now: number): string[]
 }
 
 /**
- * Giá trị đã biến mất mà không phải do người dùng xoá thì phải tải lại. Không có bước này, lần sửa kế
- * tiếp trên khoá trống sẽ đè lên bản máy chủ như thể người dùng đã xoá hết phần cũ.
+ * Giá trị biến mất mà không phải do người dùng xoá thì phải tải lại; nếu không, lần sửa kế tiếp
+ * trên khoá trống sẽ đè lên bản máy chủ.
  */
 export function forgetMissing(storage: Storage, meta: SyncMeta): void {
     for (const [id, entry] of Object.entries(meta.docs)) {
@@ -183,8 +183,8 @@ export function forgetMissing(storage: Storage, meta: SyncMeta): void {
 }
 
 /**
- * Trả việc đang cất của chủ `meta` về các khoá đang dùng, kèm dấu cũ, để lượt kéo và đẩy sau đó xử
- * như mọi thay đổi chưa gửi. `meta` (dấu đầy đủ đang lưu, vừa qua `scan`) được sửa theo.
+ * Trả việc đang cất về các khoá đang dùng, kèm dấu cũ. `meta` (dấu đầy đủ, vừa qua `scan`) được sửa
+ * theo.
  *
  * Giá trị của trình duyệt đang ở chỗ đó thì sang bản sao. Việc mới hơn của chính người này thì ở
  * lại, và bản đang cất sang bản sao (`conflicts`). `stuck`: chưa trả lại được vì kho đầy.
@@ -198,7 +198,6 @@ export function bringBack(
     const stuck: string[] = [];
     const conflicts: string[] = [];
     const get = (key: string) => storage.getItem(key);
-    /** Phần còn phải cất. */
     const remaining = (left: Kept): [string, string | null] => [
         keptKeyOf(userId),
         keysIn(left).size || left.older.length ? JSON.stringify(left) : null,
@@ -231,8 +230,8 @@ export function bringBack(
             : theirs.flatMap((k): [string, string][] =>
                   browser.includes(k) && digest(get(k)) !== digest(value) ? [[k, get(k)!]] : [],
               );
-        // Thứ tự để trình duyệt sập ở giữa cũng không mất gì: bản sao trước khi đè, giá trị trước dấu
-        // riêng của nó (máy đã mang dấu của người này rồi), bản đang cất sau cùng.
+        // Thứ tự để sập ở giữa cũng không mất gì: bản sao trước khi đè, giá trị trước dấu của nó,
+        // bản đang cất sau cùng.
         const changes: [string, string | null][] = [];
         const backup = withBackup(get(LOCAL_BACKUP_KEY), copies, now, newer ? userId : undefined);
         if (copies.length) changes.push([LOCAL_BACKUP_KEY, backup]);

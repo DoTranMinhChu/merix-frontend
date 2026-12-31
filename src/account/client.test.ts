@@ -6,7 +6,6 @@ const respond = (make: () => Response) => {
     vi.stubGlobal('fetch', fetch);
     return fetch;
 };
-/** Trang dựng cho tài khoản này (`data-account` của `<html>`). */
 const page = (account?: string) =>
     vi.stubGlobal('document', { documentElement: { dataset: { account } } });
 beforeEach(() => page('7'));

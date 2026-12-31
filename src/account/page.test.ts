@@ -189,7 +189,6 @@ describe('/account', () => {
         button.dispatchEvent(new Event('blur'));
         expect(button.textContent).toBe('Xoá tất cả bản cũ');
         button.click();
-        // Một thẻ khác vừa thêm một bản mà người dùng chưa thấy.
         const unseen = entry('merix.workspace', '{}');
         store([LISTS, THEIRS, FPT, unseen]);
         button.click();
@@ -233,7 +232,6 @@ describe('/account', () => {
         ]);
         expect($('backup-download').hidden).toBe(true);
         expect($('backup-delete').hidden).toBe(true);
-        // Bản đọc được quay lại thì các nút cũng vậy.
         store([LISTS]);
         say();
         expect($('backup-delete').hidden).toBe(false);

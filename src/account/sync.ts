@@ -1,13 +1,11 @@
 /**
- * Bộ điều phối đồng bộ giữa `localStorage` và tài khoản: kéo về, đẩy lên, xung đột, đăng nhập lần
- * đầu và đăng xuất. Luật nằm ở `plan.ts`; file này gọi mạng, giữ khoá và ghi kho.
- *
- * Luôn nạp bằng `import()`: nó kéo theo engine biểu đồ.
+ * Luật nằm ở `plan.ts`; file này gọi mạng, giữ khoá và ghi kho. Luôn nạp bằng `import()`: nó kéo
+ * theo engine biểu đồ.
  *
  * Ba điều giữ dữ liệu không mất và không lẫn tài khoản:
- * - Mỗi lần đọc `merix.sync` rồi ghi lại đều chạy liền một mạch, không có `await` ở giữa. Sau mỗi
- *   lần chờ mạng thì đọc lại, và dừng khi nó không còn là của người này.
- * - Giá trị đổi mà không ai báo (chunk chưa nạp, phiên đã hết) vẫn được nhận ra nhờ `digest`.
+ * - Đọc `merix.sync` rồi ghi lại phải chạy liền một mạch, không có `await` ở giữa. Sau mỗi lần chờ
+ * mạng thì đọc lại, và dừng khi nó không còn là của người này.
+ * - Giá trị đổi mà không ai báo (chunk chưa nạp, phiên đã hết) được nhận ra nhờ `digest`.
  * - Giá trị biến mất mà không ai báo thì tải lại, không coi là lệnh xoá.
  *
  * Kho có thể đầy ở bất cứ lần ghi nào: dấu chủ được ghi trước dữ liệu, và bản máy chủ không vừa thì
@@ -76,11 +74,11 @@ export const SIGN_OUT_FLUSH_MS = 3000;
 const AUTH_RETRY_MS = 500;
 const PARALLEL_FETCHES = 4;
 /**
- * Backend cho 300 request mỗi phút cho mỗi địa chỉ, kể cả request của biểu đồ: một lượt kéo tải tối đa
- * chừng này tài liệu, phần còn lại để lượt sau một phút.
+ * Một lượt kéo tải tối đa chừng này tài liệu, phần còn lại để lượt sau một phút: giới hạn request
+ * của máy chủ tính cả request của biểu đồ.
  *
- * shortcut: đếm theo từng trang, nên mở liền vài trang lúc mới đăng nhập vẫn chạm trần và gặp 429 (khi
- * đó chờ `Retry-After`); cần mốc chung trong kho nếu tài khoản cỡ này thành thường gặp.
+ * shortcut: đếm theo từng trang, nên mở liền vài trang lúc mới đăng nhập vẫn có thể gặp 429 (khi đó
+ * chờ `Retry-After`); cần mốc chung trong kho nếu tài khoản cỡ này thành thường gặp.
  */
 const PULL_BATCH = 100;
 const PULL_PAUSE_MS = 60_000;
@@ -96,7 +94,7 @@ export interface SyncDeps {
     setTimer: typeof setTimeout;
     clearTimer: typeof clearTimeout;
     now: () => number;
-    /** Trang đã đọc kho rồi: bản mới của khoá không nghe `storage` chỉ áp được khi tải lại. */
+    /** Trang đã đọc kho: bản mới của khoá không nghe `storage` chỉ áp được khi tải lại. */
     pageConsumed: () => boolean;
 }
 
@@ -106,22 +104,22 @@ export type SyncEvent =
     | { type: 'late'; keys: string[] }
     /** Trang chưa tải lại vừa ghi lên các khoá đó: lần ghi ở lại máy, không được đẩy. */
     | { type: 'lateEdit'; keys: string[] }
-    /** Lần ghi vừa rồi bị bỏ vì trang còn hiện dữ liệu của tài khoản khác: phải tải lại trang. */
+    /** Lần ghi vừa rồi bị bỏ vì trang còn hiện dữ liệu của tài khoản khác: phải tải lại. */
     | { type: 'dropped'; keys: string[] }
-    /** Bản máy chủ đã thay một thay đổi của máy này. Nháp chỉ báo thì thường cả hai bản cùng ở lại. */
+    /** Bản máy chủ đã thay một thay đổi của máy này. Nháp thì thường cả hai bản cùng ở lại. */
     | { type: 'conflict'; keys: string[] }
-    /** Không đủ chỗ cho bản máy chủ của các khoá này; không khoá nào: chưa đồng bộ được gì. */
+    /** Không đủ chỗ cho bản máy chủ của các khoá này; rỗng: chưa đồng bộ được gì. */
     | { type: 'storageFull'; keys: string[] }
-    /** Bản máy chủ do phiên bản ứng dụng mới hơn ghi: cả hai bên giữ nguyên tới khi trang được cập nhật. */
+    /** Bản máy chủ do ứng dụng mới hơn ghi: cả hai bên giữ nguyên tới khi trang được cập nhật. */
     | { type: 'newerVersion'; keys: string[] }
     | { type: 'tooLarge'; key: string }
     | { type: 'rejected'; key: string; code: string }
-    /** Phiên đã hết; đồng bộ chạy lại khi người dùng đăng nhập lại rồi quay về trang này. */
+    /** Đồng bộ chạy lại khi người dùng đăng nhập lại rồi quay về trang này. */
     | { type: 'signedOut' }
     /** Người khác đã đăng nhập trên trình duyệt này: trang phải được tải lại. */
     | { type: 'accountChanged' }
     | { type: 'offline' }
-    /** Không sao lưu được các khoá này nên bản máy chủ chưa thay chúng: chúng ở lại máy, chưa đồng bộ. */
+    /** Không sao lưu được nên bản máy chủ chưa thay chúng. */
     | { type: 'backupFailed'; keys: string[] };
 
 export interface SyncStatus {
@@ -138,7 +136,6 @@ interface Job {
     id: string;
     list: boolean;
     remove: boolean;
-    /** Khoá để báo cho người dùng. */
     key: string;
     digest: string;
     ids?: string[];
@@ -151,7 +148,7 @@ interface Body {
     version: number;
 }
 
-/** Các hình của một tài liệu, theo `digest` của id: `merix.sync` không phải giữ id dài. */
+/** Theo `digest` của id: `merix.sync` không phải giữ id dài. */
 function drawingsIn(raw: string | null): Map<string, string> {
     const doc = parseJson(raw);
     const items = isRecord(doc) && Array.isArray(doc.drawings) ? doc.drawings : [];
@@ -163,11 +160,11 @@ const idsOf = (ref: DocRef | null, raw: string | null): string[] | undefined =>
     ref?.kind === 'drawings' ? [...drawingsIn(raw).keys()] : undefined;
 
 /**
- * Gộp với bản máy chủ làm mất một thay đổi về hình, ở máy này hay ở máy kia: hình cùng id mà hai bản
- * khác nhau, hay hình có trong `base` (các id của lần đồng bộ trước) đã xoá ở một bên mà quay lại.
+ * Gộp có làm mất một thay đổi về hình không: hình cùng id mà hai bản khác nhau, hay hình có trong
+ * `base` (các id của lần đồng bộ trước) đã xoá ở một bên mà quay lại.
  *
- * shortcut: không giữ bản gốc của từng hình nên không biết bên nào đã sửa, và hình chỉ sửa ở máy kia
- * (hay chỉ khác mốc giá) cũng tính; cần dấu riêng từng hình trong `merix.sync` nếu báo thừa gây phiền.
+ * shortcut: không giữ bản gốc của từng hình nên hình chỉ sửa ở máy kia (hay chỉ khác mốc giá) cũng
+ * tính; cần dấu riêng từng hình trong `merix.sync` nếu báo thừa gây phiền.
  */
 function losesDrawing(
     serverRaw: string | null,
@@ -181,15 +178,15 @@ function losesDrawing(
     );
 }
 
-/** Phần của nháp chỉ báo mà khác nhau thì không tách thành hai nháp (xem `splitConflict`). */
+/** Phần của nháp mà khác nhau thì không tách thành hai nháp (xem `splitConflict`). */
 function labelOf(raw: string | null): string {
     const { name, derivedFrom, published } = readDraft(raw) ?? {};
     return digest(JSON.stringify({ name, derivedFrom, published }));
 }
 
 /**
- * Nháp của máy chủ, kèm liên kết tới chỉ báo đã đăng khi chỉ bản trên máy có: máy kia chưa biết nó. Đó là
- * bản thứ ba nên mang giờ sau cả hai bản kia, để trình soạn đang mở một trong hai nhận ra (`changedDraft`).
+ * Nháp của máy chủ, kèm liên kết tới chỉ báo đã đăng khi chỉ bản trên máy có. Đó là bản thứ ba nên
+ * mang giờ sau cả hai bản kia, để trình soạn đang mở một trong hai nhận ra (`changedDraft`).
  */
 function withPublished(serverRaw: string, raw: string | null): string {
     const [theirs, mine] = [readDraft(serverRaw), readDraft(raw)];
@@ -202,9 +199,9 @@ function withPublished(serverRaw: string, raw: string | null): string {
 }
 
 /**
- * Bản trên máy của một nháp sắp bị bản máy chủ thay, dưới dạng nháp mới (`[khoá, giá trị]`). null khi
- * không có gì phải giữ: hai bản cùng nội dung, hay nội dung đó đã nằm ở một bản tách từ trước (lần
- * trước bị ngắt giữa chừng, tab khác hay máy khác vừa tách xong).
+ * Bản trên máy của một nháp sắp bị thay, dưới dạng nháp mới (`[khoá, giá trị]`). null khi hai bản
+ * cùng nội dung, hay nội dung đó đã nằm ở một bản tách từ trước (lần trước bị ngắt giữa chừng, tab
+ * hay máy khác vừa tách xong).
  */
 function draftCopy(storage: Storage, serverRaw: string, raw: string): [string, string] | null {
     const id = readDraft(raw)?.id;
@@ -226,8 +223,8 @@ function versionOf(raw: string | null): number {
     return isRecord(doc) && typeof doc.version === 'number' ? doc.version : 0;
 }
 /**
- * Bản máy chủ do ứng dụng mới hơn ghi: bản này đọc không được, và lần ghi kế tiếp sẽ phá nó. Mọi loại
- * trừ bố cục đang ở phiên bản 1; loại nào lên phiên bản mà quên sửa ở đây thì bản trên máy vẫn cho biết.
+ * Bản máy chủ do ứng dụng mới hơn ghi: bản này không đọc được, và lần ghi kế tiếp sẽ phá nó. Loại
+ * nào lên phiên bản mà quên sửa ở đây thì bản trên máy vẫn cho biết.
  */
 const isNewer = (ref: DocRef, serverRaw: string, deviceRaw: string | null): boolean =>
     versionOf(serverRaw) >
@@ -235,8 +232,7 @@ const isNewer = (ref: DocRef, serverRaw: string, deviceRaw: string | null): bool
 
 /**
  * Dấu hỏng mà còn đọc ra chủ thì vẫn là dữ liệu của người đó, chưa rõ đã đồng bộ tới đâu. Dấu ngắn
- * `{ userId, edited }` (ghi khi gần hết chỗ, xem `markEdit`) thì chỉ các khoá trong `edited` là của
- * người đó, còn lại là của trình duyệt.
+ * `{ userId, edited }` (xem `markEdit`) thì chỉ các khoá trong `edited` là của người đó.
  */
 function loadMeta(storage: Storage): SyncMeta | null {
     const raw = storage.getItem(SYNC_META_KEY);
@@ -270,15 +266,15 @@ function claim(storage: Storage, userId: number): SyncMeta {
     return { ...emptyMeta(userId), unsaved: Object.fromEntries(values) };
 }
 
-/** Danh mục đang lưu, hay null khi khoá vắng hoặc hỏng: không được hiểu là người dùng đã xoá hết. */
+/** null khi khoá vắng hoặc hỏng: không được hiểu là người dùng đã xoá hết. */
 function storedLists(storage: Storage) {
     const { state, source } = readWatchlists(storage.getItem(WATCHLISTS_STORAGE_KEY), null);
     return source === 'stored' ? state : null;
 }
 
 /**
- * Đánh dấu `dirty` nếu giá trị của khoá khác lần thấy trước. `announced`: chính ứng dụng báo ghi.
- * `true` khi trang còn dùng bản cũ (khoá trong `late`) vừa ghi đè bản máy chủ lần đầu.
+ * Đánh dấu `dirty` nếu giá trị khác lần thấy trước. `announced`: chính ứng dụng báo ghi. `true` khi
+ * trang còn dùng bản cũ (khoá trong `late`) vừa ghi đè bản máy chủ lần đầu.
  */
 function note(
     storage: Storage,
@@ -335,7 +331,6 @@ function scan(storage: Storage, meta: SyncMeta, late: ReadonlySet<string>): stri
     return lateEdits;
 }
 
-/** Mọi giá trị đồng bộ được đang có trên máy. */
 const valuesIn = (storage: Storage): Map<string, string> =>
     new Map(
         syncedKeys(storage).flatMap((key): [string, string][] => {
@@ -357,7 +352,7 @@ function createEngine(userId: number, deps: SyncDeps) {
     let joined = false;
     /** Chủ của `merix.sync` lúc lượt kéo đầu bắt đầu. */
     let owner: number | undefined;
-    /** Dữ liệu của tài khoản khác có trên máy lúc trang mở: có thể có việc họ chưa gửi. */
+    /** Dữ liệu của tài khoản khác lúc trang mở: có thể có việc họ chưa gửi. */
     let foreign = new Map<string, string>();
     /** Tài khoản đầy: tài liệu duy nhất được thử lại ở lần mở trang này; undefined khi chưa chọn. */
     let probe: string | null | undefined;
@@ -370,14 +365,15 @@ function createEngine(userId: number, deps: SyncDeps) {
     let asked = 0;
     let paused = false;
     /**
-     * Các bản đã tải mà phải để yên, và vì sao: các lượt bộ đồng bộ tự hẹn không tải lại chúng.
+     * Các bản đã tải mà phải để yên, và vì sao: các lượt tự hẹn không tải lại chúng.
      *
-     * shortcut: chỗ vừa trống giữa các lượt đó chỉ được dùng ở lần `pull()` sau (mở trang, quay về thẻ).
+     * shortcut: chỗ vừa trống giữa các lượt đó chỉ được dùng ở lần `pull()` sau (mở trang, quay về
+     * thẻ).
      */
     const leftOut = new Map<string, { v: number; why: 'full' | 'newer' | 'unbacked' }>();
     /** Các bản hình đã tải mà chưa gộp được: lượt sau gộp lại từ đây, không tải lại. */
     const unmerged = new Map<string, Body>();
-    /** Kho không còn chỗ cho dấu của lượt kéo vừa rồi: dấu cũ nói gì cũng không đáng để tự hẹn làm lại. */
+    /** Kho không còn chỗ cho dấu của lượt kéo vừa rồi: tự hẹn làm lại cũng vô ích. */
     let unmarked = false;
     let failures = 0;
     let timer: ReturnType<typeof setTimeout> | undefined;
@@ -403,7 +399,7 @@ function createEngine(userId: number, deps: SyncDeps) {
     const emit = (detail: SyncEvent) =>
         target.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail }));
     const reported = new Map<string, string>();
-    /** Báo một tình trạng kéo dài: chỉ khi nó khác lần báo trước. Mặc định thì không khoá nào là ổn. */
+    /** Báo một tình trạng kéo dài: chỉ khi nó khác lần báo trước. Không khoá nào là ổn. */
     function report(
         type: 'storageFull' | 'newerVersion' | 'backupFailed',
         found: string[],
@@ -439,7 +435,7 @@ function createEngine(userId: number, deps: SyncDeps) {
         if (!halted) timer = setTimer(() => void flush(), ms);
     }
 
-    /** Hẹn đẩy: chờ yên, nhưng không quá mức trần. Đang chờ thử lại hay kéo tiếp thì giữ hẹn đó. */
+    /** Chờ yên rồi đẩy, nhưng không quá mức trần. Đang chờ thử lại hay kéo tiếp thì giữ hẹn đó. */
     function schedule(): void {
         if (failures > 0 || paused) return;
         burstAt ??= now();
@@ -454,14 +450,13 @@ function createEngine(userId: number, deps: SyncDeps) {
         if (failures === 1) emit({ type: 'offline' });
     }
 
-    /** Lượt kéo còn dở: hẹn lượt tiếp. Dừng để nhường chỗ thì không phải là lỗi, không báo gì. */
+    /** Lượt kéo còn dở: hẹn lượt tiếp. Dừng để nhường chỗ không phải là lỗi, không báo. */
     function pullOn(): void {
         if (!paused) return retryLater(pullAfter);
         failures = 0;
         arm(PULL_PAUSE_MS);
     }
 
-    /** Sau một 401 không cứu được. Dữ liệu và dấu trong kho giữ nguyên. */
     function refused(r: Failure): void {
         if (halted) return;
         if (r.code === client.ACCOUNT_MISMATCH) {
@@ -545,8 +540,8 @@ function createEngine(userId: number, deps: SyncDeps) {
     }
 
     /**
-     * Nhận ra trên máy chủ bản của chính máy này: giống bản đang có, hay là bản đã gửi mà không nhận
-     * được câu trả lời (trang đóng giữa chừng). Đó không phải xung đột.
+     * Nhận ra trên máy chủ bản của chính máy này: giống bản đang có, hay là bản đã gửi mà không
+     * nhận được câu trả lời. Đó không phải xung đột.
      */
     function adopt(meta: SyncMeta, snap: SyncSnapshot, bodies: Map<string, Body | null>): void {
         for (const [id, body] of bodies) {
@@ -573,7 +568,7 @@ function createEngine(userId: number, deps: SyncDeps) {
     }
 
     /**
-     * Kho vừa đổi ngoài kế hoạch kéo về: báo cho trang này. `theirs`: các giá trị bị bỏ không phải của
+     * Kho vừa đổi ngoài kế hoạch kéo về: báo cho trang. `theirs`: các giá trị bị bỏ không phải của
      * người này, nên trang không được ghi lại chúng.
      */
     function tell(had: Map<string, string>, theirs: boolean): void {
@@ -605,8 +600,8 @@ function createEngine(userId: number, deps: SyncDeps) {
     }
 
     /**
-     * Dấu hỏng không rõ chủ: không biết là việc của ai, nên các giá trị (trừ `except`) sang bản sao
-     * thay vì đi lên tài khoản của người đang đăng nhập. `false`: không sao lưu được, để yên tất cả.
+     * Dấu hỏng không rõ chủ: các giá trị (trừ `except`) sang bản sao thay vì đi lên tài khoản đang
+     * đăng nhập. `false`: không sao lưu được, để yên tất cả.
      */
     function disown(except?: string): boolean {
         const had = valuesIn(storage);
@@ -621,9 +616,9 @@ function createEngine(userId: number, deps: SyncDeps) {
     }
 
     /**
-     * Đưa trình duyệt về tay người này, liền một mạch: dọn phần của tài khoản trước (việc chưa gửi của
-     * họ được cất dưới tên họ), ghi dấu chủ đầy đủ, rồi trả lại việc đang cất của chính người này.
-     * `false` khi không làm được: không gì của người này được ghi vào kho.
+     * Đưa trình duyệt về tay người này, liền một mạch: dọn phần của tài khoản trước (việc chưa gửi
+     * được cất dưới tên họ), ghi dấu chủ đầy đủ, rồi trả lại việc đang cất. `false` khi không làm
+     * được: không gì của người này được ghi vào kho.
      */
     function enter(): boolean {
         const refuse = () => {
@@ -638,8 +633,8 @@ function createEngine(userId: number, deps: SyncDeps) {
             const moving = [...unsentKeys(storage, meta)].filter((key) => had.has(key));
             const stuck = moveOut(storage, meta, now());
             tell(had, true);
-            // Có thể một khách đã làm việc trên đó sau khi phiên của người kia hết: không phân biệt được
-            // ai viết, nên cất cho người kia và nói rằng các khoá này không còn ở đây.
+            // Có thể một khách đã làm việc sau khi phiên của người kia hết: không phân biệt được ai
+            // viết, nên cất cho người kia và báo.
             const moved = moving.filter((key) => !stuck.includes(key));
             if (moved.length) emit({ type: 'dropped', keys: moved });
             if (stuck.length) return refuse();
@@ -676,8 +671,8 @@ function createEngine(userId: number, deps: SyncDeps) {
     async function doPull(): Promise<boolean> {
         if (!joined) owner = loadMeta(storage)?.userId;
         if (!ours()) return (halt(), false);
-        // Việc đang cất về trước khi trang đọc kho, không chờ mạng. Máy đang thuộc người khác, hay chưa
-        // rõ của ai, thì chờ máy chủ xác nhận người đăng nhập đã.
+        // Trả việc đang cất trước khi trang đọc kho, không chờ mạng. Máy đang thuộc người khác, hay
+        // chưa rõ của ai, thì chờ máy chủ xác nhận người đăng nhập.
         const known = storage.getItem(SYNC_META_KEY) === null || owner === userId || joined;
         if (known && storage.getItem(keptKeyOf(userId)) !== null) enter();
         needPull = paused = false;
@@ -713,8 +708,8 @@ function createEngine(userId: number, deps: SyncDeps) {
             };
             const plan = planPull(view, before, snap, userId);
             const removed = new Set(plan.removeKeys);
-            // Bản máy này đã sửa trước: chưa tải được chúng thì lượt nào cũng phải kéo lại. Rồi tới bố cục
-            // và cài đặt; nháp sau cùng, như khi ghi (`apply`).
+            // Bản máy này đã sửa đi trước: chưa tải được chúng thì lượt nào cũng phải kéo lại. Nháp
+            // sau cùng, như khi ghi (`apply`).
             const rank = ({ kind }: DocRef) =>
                 kind === 'customIndicators' ? 2 : kind === 'drawings' ? 1 : 0;
             const fetching = [...plan.fetchDocs].sort((a, b) => rank(a) - rank(b));
@@ -730,7 +725,7 @@ function createEngine(userId: number, deps: SyncDeps) {
                 const body = bodies.get(unitId(ref));
                 if (body) needed += growth(ref, Math.max(body.raw.length, unfitOf(ref)?.size ?? 0));
             }
-            /** Bản này đã biết là phải để yên, hay không vừa mà vẫn chưa có chỗ cho nó cùng các bản trên. */
+            /** Bản đã biết là phải để yên, hay vẫn chưa có chỗ cho nó cùng các bản trước. */
             const skipped = (ref: DocRef) => {
                 const unfit = unfitOf(ref);
                 const same = snap.documents.find((d) => d.kind === ref.kind && d.key === ref.key);
@@ -826,7 +821,7 @@ function createEngine(userId: number, deps: SyncDeps) {
             }
             put(key, null);
         }
-        // Máy khác đã xoá cả tài liệu hình hay nháp mà máy này còn sửa: nó quay lại máy chủ.
+        // Máy khác đã xoá cả tài liệu mà máy này còn sửa: nó quay lại máy chủ.
         for (const ref of plan.pushDocs) {
             const last = isMany(ref.kind) && own(before.docs, unitId(ref));
             if (!last || !last.v || meta.docs[unitId(ref)]!.v) continue;
@@ -856,8 +851,8 @@ function createEngine(userId: number, deps: SyncDeps) {
         const conflicted = new Set(plan.conflictDocs);
         /** Bản vừa kéo về mà máy chủ còn giữ y nguyên: bỏ ra được khi kho không còn chỗ. */
         const droppable: { ref: DocRef; key: string; size: number }[] = [];
-        // Nháp chỉ báo sau cùng: 100 nháp có thể lớn hơn cả kho, không được chiếm chỗ của bố cục hay hình.
-        // Trong đó bản kéo về trước bản xung đột, để lần tách thấy các bản tách mà máy khác đã đẩy lên.
+        // Nháp sau cùng: chúng có thể lớn hơn cả kho, không được chiếm chỗ của bố cục hay hình. Bản
+        // kéo về trước bản xung đột, để lần tách thấy các bản tách mà máy khác đã đẩy lên.
         const draftsLast = (a: DocRef, b: DocRef) =>
             +(a.kind === 'customIndicators') - +(b.kind === 'customIndicators');
         const incoming = [...plan.fetchDocs, ...plan.conflictDocs].sort(draftsLast);
@@ -917,7 +912,8 @@ function createEngine(userId: number, deps: SyncDeps) {
                 hold('unbacked');
                 continue;
             }
-            // Bản tách được ghi trước khi bản máy chủ đè lên: ngắt giữa chừng thì lần sau gặp lại đúng nó.
+            // Bản tách được ghi trước khi bản máy chủ đè lên: ngắt giữa chừng thì lần sau gặp lại
+            // đúng nó.
             const copy =
                 splitting && !same && !whole && old !== null
                     ? draftCopy(storage, body.raw, old)
@@ -955,8 +951,8 @@ function createEngine(userId: number, deps: SyncDeps) {
 
         const listKeys = [WATCHLISTS_STORAGE_KEY, LEGACY_WATCHLIST_KEY];
         const listsUnbacked = listKeys.some((key) => failed.has(key));
-        // Trang đang mở còn danh mục của người trước trong bộ nhớ và bỏ qua khoá bị xoá: phải đưa cho
-        // nó một bản rỗng.
+        // Trang còn danh mục của người trước trong bộ nhớ và bỏ qua khoá bị xoá: phải đưa cho nó
+        // một bản rỗng.
         if (strange.has(WATCHLISTS_STORAGE_KEY))
             plan.watchlists ??= readWatchlists(null, null).state;
         if (
@@ -996,7 +992,7 @@ function createEngine(userId: number, deps: SyncDeps) {
             if (last.error && last.digest === entry.digest) entry.error = last.error;
         }
         if (Object.keys(unsaved).length) meta.unsaved = unsaved;
-        // Không còn chỗ cho dấu sau cùng: bỏ bớt bản vừa kéo về, nháp chỉ báo trước, rồi lớn trước.
+        // Không còn chỗ cho dấu sau cùng: bỏ bớt bản vừa kéo về, nháp trước, rồi lớn trước.
         droppable.sort((a, b) => draftsLast(a.ref, b.ref) || a.size - b.size);
         let marked = saveMeta(storage, meta);
         // Hết thứ để bỏ thì dấu trước đó vẫn đúng chủ, và `digest` nhận ra phần còn lại.
@@ -1154,7 +1150,7 @@ function createEngine(userId: number, deps: SyncDeps) {
             probe = null;
             noRoom.add(job.id);
             for (const { id, list } of pending(meta)) {
-                // Lệnh xoá vẫn đi; bản vừa đổi trong lúc gửi thì được thử một lần nữa.
+                // Lệnh xoá vẫn đi; bản vừa đổi trong lúc gửi thì được thử thêm một lần.
                 if (list || !meta.docs[id]!.digest || (id === job.id && !unchanged)) continue;
                 meta.docs[id]!.error = 'full';
                 noRoom.add(id);
@@ -1209,7 +1205,7 @@ function createEngine(userId: number, deps: SyncDeps) {
         return outcome;
     }
 
-    /** Một lượt trong khoá: kéo nếu cần, đẩy, và khi gặp 409 thì kéo rồi đẩy lại đúng một lần. */
+    /** Kéo nếu cần, đẩy, và khi gặp 409 thì kéo rồi đẩy lại đúng một lần. */
     async function round(wantPull: boolean): Promise<void> {
         if (halted || (expired && !wantPull)) return;
         if (joined && !ours()) return halt();
@@ -1251,8 +1247,8 @@ function createEngine(userId: number, deps: SyncDeps) {
     };
 
     /**
-     * Trang đang đóng: gửi ngay trong bộ nghe, không chờ khoá (hàm chờ khoá không kịp chạy). Máy chủ
-     * tự chặn phiên bản cũ. Đơn vị không vừa và lệnh xoá ở lại `dirty` cho lần mở sau.
+     * Trang đang đóng: gửi ngay trong bộ nghe, vì hàm chờ khoá không kịp chạy. Máy chủ tự chặn
+     * phiên bản cũ. Đơn vị không vừa và lệnh xoá ở lại `dirty` cho lần mở sau.
      */
     async function sendNow(): Promise<void> {
         const start = joined && !halted && !expired ? mine() : null;
@@ -1303,11 +1299,11 @@ function createEngine(userId: number, deps: SyncDeps) {
         return clean;
     }
 
-    /** Dọn dữ liệu của người này khỏi máy. `false` khi còn việc chưa gửi của họ. */
+    /** `false` khi còn việc chưa gửi của người này. */
     function wipe(): boolean {
         const meta = loadMeta(storage);
         const nothingKept = () => storage.getItem(keptKeyOf(userId)) === null;
-        // Máy đang thuộc người khác: không đụng tới, và trên đó không có gì của người này ngoài phần cất.
+        // Máy đang thuộc người khác: trên đó không có gì của người này ngoài phần cất.
         if (meta && meta.userId !== userId) return nothingKept();
         const had = valuesIn(storage);
         let stuck: string[] = [];
@@ -1317,13 +1313,13 @@ function createEngine(userId: number, deps: SyncDeps) {
             reportLateEdits(lateEdits);
             if (stuck.length) emit({ type: 'storageFull', keys: stuck });
         } else if (storage.getItem(SYNC_META_KEY) !== null) disown();
-        // Không có dấu là chưa kéo về được lần nào: dữ liệu trên máy là của trình duyệt.
+        // Không có dấu là chưa kéo về lần nào: dữ liệu trên máy là của trình duyệt.
         const clean = storage.getItem(SYNC_META_KEY) === null;
         if (clean) signedOut = { had, left: valuesIn(storage) };
         return clean && nothingKept();
     }
 
-    /** Lần ghi của trang sau khi đã đăng xuất: không giá trị nào của tài khoản được quay lại máy. */
+    /** Lần ghi sau khi đã đăng xuất: không giá trị nào của tài khoản được quay lại máy. */
     function writeSignedOut(key: string, { had, left }: NonNullable<typeof signedOut>): void {
         if (left.has(key)) return;
         const value = storage.getItem(key);
@@ -1333,9 +1329,9 @@ function createEngine(userId: number, deps: SyncDeps) {
     }
 
     /**
-     * Lần ghi khi máy chưa có dấu chủ đầy đủ: chưa kéo được lần nào, hay đã đăng xuất ở tab khác. Gần
-     * hết chỗ thì chỉ ghi chủ và các khoá họ đã sửa; đến thế cũng không được thì không giữ lần ghi:
-     * giá trị không rõ chủ sẽ thuộc về người đăng nhập kế tiếp.
+     * Lần ghi khi máy chưa có dấu chủ đầy đủ: chưa kéo lần nào, hay đã đăng xuất ở tab khác. Gần
+     * hết chỗ thì chỉ ghi chủ và các khoá đã sửa; thế cũng không vừa thì bỏ lần ghi, vì giá trị
+     * không rõ chủ sẽ thuộc về người đăng nhập kế tiếp.
      */
     function markEdit(key: string): void {
         const value = storage.getItem(key);
@@ -1369,7 +1365,7 @@ function createEngine(userId: number, deps: SyncDeps) {
             if (meta) saveMeta(storage, meta);
             emitDropped();
         };
-        // Lần ghi này gồm cả dữ liệu của tài khoản trước: phải tải lại trang rồi mới sửa được.
+        // Lần ghi này gồm cả dữ liệu của tài khoản trước: phải tải lại trang mới sửa được.
         if (!meta && signedOut) writeSignedOut(key, signedOut);
         else if (strange.has(key)) discard();
         else if (!meta || (meta.userId === userId && !readMeta(storage.getItem(SYNC_META_KEY))))
@@ -1383,7 +1379,7 @@ function createEngine(userId: number, deps: SyncDeps) {
             const lateEdit = note(storage, meta, key, late, true);
             saveMeta(storage, meta);
             if (lateEdit) reportLateEdits([key]);
-            // Trang đang đóng thì không còn lúc nào khác: hẹn giờ không kịp chạy.
+            // Trang đang đóng: hẹn giờ không kịp chạy.
             if (leaving !== null) void sendNow();
             else if (pending(meta).length || isStuck(meta)) schedule();
         } else {
@@ -1414,7 +1410,7 @@ function createEngine(userId: number, deps: SyncDeps) {
             void pull();
         }
     }
-    /** Bộ nghe khác của `pagehide` (hình vẽ) có thể ghi sau bộ nghe này: `onWrite` gửi luôn bản đó. */
+    /** Bộ nghe khác của `pagehide` có thể ghi sau bộ nghe này: `onWrite` gửi luôn bản đó. */
     function onPageHide(): void {
         leaving = KEEPALIVE_MAX_BYTES;
         void flush({ keepalive: true });
@@ -1467,7 +1463,7 @@ function createEngine(userId: number, deps: SyncDeps) {
 
 let engine: ReturnType<typeof createEngine> | null = null;
 
-/** Bắt đầu đồng bộ cho người đang đăng nhập; xong lượt kéo đầu (không chờ đẩy). Không ném lỗi. */
+/** Xong khi lượt kéo đầu xong (không chờ đẩy). Không ném lỗi. */
 export async function start(userId: number, deps: Partial<SyncDeps> = {}): Promise<void> {
     stop();
     const storage = deps.storage ?? browserStorage();
@@ -1488,7 +1484,7 @@ export async function start(userId: number, deps: Partial<SyncDeps> = {}): Promi
 
 export const pull = async (): Promise<void> => engine?.pull();
 
-/** Đẩy ngay; `true` khi không còn thay đổi nào chờ gửi. */
+/** `true` khi không còn thay đổi nào chờ gửi. */
 export const flush = async (opts?: { keepalive?: boolean; timeoutMs?: number }): Promise<boolean> =>
     (await engine?.flush(opts)) ?? false;
 
@@ -1498,7 +1494,7 @@ export const flush = async (opts?: { keepalive?: boolean; timeoutMs?: number }):
  */
 export const signOut = async (): Promise<boolean> => (await engine?.signOut()) ?? false;
 
-/** Trang mở khi chưa đăng nhập mà còn dữ liệu của tài khoản: xoá, trừ khi còn thay đổi chưa gửi. */
+/** Trang mở khi chưa đăng nhập mà còn dữ liệu của tài khoản: xoá, trừ thay đổi chưa gửi. */
 export function cleanupSignedOut(deps: Partial<SyncDeps> = {}): void {
     const storage = deps.storage ?? browserStorage();
     if (!storage) return;
@@ -1514,7 +1510,6 @@ export function cleanupSignedOut(deps: Partial<SyncDeps> = {}): void {
 export const status = (): SyncStatus =>
     engine?.status() ?? { state: 'idle', dirty: 0, lastSyncAt: null };
 
-/** Gỡ mọi bộ nghe và hẹn giờ. */
 export function stop(): void {
     engine?.stop();
     engine = null;

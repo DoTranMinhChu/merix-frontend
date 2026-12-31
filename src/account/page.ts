@@ -1,4 +1,3 @@
-/** Script của `/account`: trạng thái đồng bộ và các bản cũ giữ trong `merix.localBackup`. */
 import { clientTranslations, type Locale } from '@core/i18n';
 import { formatDateTime, intlTag } from '@core/i18n/format';
 import { usePageTranslations, type PageTranslate } from '@core/i18n/page';
@@ -22,7 +21,7 @@ function read(key: string): string | null {
     }
 }
 
-/** Số thay đổi (nằm trong `dirty`) mà tài khoản không nhận. `held` thì khác: nó chờ lượt kéo sau. */
+/** `held` không tính: nó chờ lượt kéo sau, không phải bị từ chối. */
 function refusedCount(): number {
     const meta = readMeta(read(SYNC_META_KEY));
     if (!meta) return 0;
@@ -67,7 +66,7 @@ function readEntries(raw: string | null): unknown[] | null {
         : null;
 }
 
-/** Phiên bản MERIX mới hơn đã ghi: đọc không được nhưng không hỏng, nên không được xoá. */
+/** Phiên bản mới hơn đã ghi: không đọc được nhưng không hỏng, nên không được xoá. */
 function isNewer(raw: string | null): boolean {
     const data = parseJson(raw);
     return isRecord(data) && typeof data.version === 'number' && data.version > 1;

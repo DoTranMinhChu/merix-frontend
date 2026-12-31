@@ -1,6 +1,6 @@
 /**
- * Chữ của `prompts.ts` và `names.ts`. Cả hai thứ tiếng nằm cùng các phần nạp chậm đó, nên trang của
- * khách không tải chúng; không import file này từ `boot.ts` hay `announce.ts`.
+ * Chỉ các phần nạp chậm (`prompts.ts`, `names.ts`) được import: `boot.ts` hay `announce.ts` import
+ * thì mọi trang tải cả hai thứ tiếng.
  */
 import { translator, type Locale } from '@core/i18n';
 

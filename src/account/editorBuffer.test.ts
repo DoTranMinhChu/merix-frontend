@@ -13,7 +13,6 @@ import {
 const [ME, OTHER] = [7, 8];
 const type = (text: string) => sessionStorage.setItem(EDITOR_BUFFER_KEY, text);
 const shown = () => sessionStorage.getItem(EDITOR_BUFFER_KEY);
-/** Mở một trang trong thẻ này; trả chữ mà trình soạn sẽ đọc được. */
 const open = (userId: number | null) => (claimEditorBuffer(userId), shown());
 
 beforeEach(() => sessionStorage.clear());
@@ -28,7 +27,6 @@ it('belongs to the person whose page it was typed on', () => {
     expect(open(OTHER)).toBeNull();
     expect(open(null)).toBeNull();
     expect(open(ME)).toBe('mine');
-    // Đã trả lại: không còn bản thứ hai.
     expect(takeSetAsideText(ME)).toBeNull();
 });
 
@@ -71,7 +69,6 @@ it('text set aside is not lost when something else is typed in the meantime', ()
         open(null);
         type('visitor');
     }
-    // Chữ vừa gõ ở lại trình soạn; phần cất lấy ra được từng cái, mới nhất trước.
     expect(open(ME)).toBe('visitor');
     const rest = [1, 2, 3, 4].map(() => takeSetAsideText(ME));
     expect(rest).toEqual(['third', 'second', 'first', null]);
@@ -137,11 +134,9 @@ it('text stored by a page belongs to the account of that page', () => {
     // Trang cũ của ME, về lại từ bộ nhớ của trình duyệt, ghi chữ của nó khi thẻ đã là của khách.
     expect(storeEditorBuffer(ME, 'two')).toBe(true);
     expect(open(null)).toBeNull();
-    // Trang của khách thì ngược lại.
     open(ME);
     expect(storeEditorBuffer(null, 'visitor')).toBe(true);
     expect(open(null)).toBe('visitor');
-    // Đang gõ thì phần cất không chen vào, và cũng không mất.
     expect([1, 2, 3].map(() => takeSetAsideText(ME))).toEqual(['two', 'one', null]);
 });
 
@@ -152,7 +147,7 @@ it('an old page never overwrites the unsaved text of a visitor', () => {
     expect(storeEditorBuffer(ME, 'mine, longer')).toBe(true);
     expect(open(null)).toBe('visitor');
     expect(storeEditorBuffer(ME, 'mine, later')).toBe(true);
-    // Như mọi chữ của khách: thuộc về người đăng nhập kế tiếp, khi trình soạn của họ trống.
+    // Chữ của khách thuộc về người đăng nhập kế tiếp, khi trình soạn của họ trống.
     expect(open(OTHER)).toBe('visitor');
     expect(open(null)).toBeNull();
     expect(open(ME)).toBe('mine, later');

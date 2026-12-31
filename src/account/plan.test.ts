@@ -156,7 +156,6 @@ describe('planPull: documents', () => {
         expect(p.removeKeys).toEqual([]);
         expect(p.conflictDocs).toEqual([]);
         expect(p.meta.docs).toEqual({ [id]: { v: 0, dirty: true } });
-        // Không sửa gì thì xoá theo.
         const clean = planPull(l, meta({ [id]: { v: 4 } }), snap(), 7);
         expect(clean.removeKeys).toEqual([`merix.customIndicators.${DRAFT}`]);
     });
@@ -325,7 +324,6 @@ describe('planPull: first sign-in', () => {
 describe('planPull: watchlists', () => {
     const def = llist('default');
 
-    /** Danh mục `a` đổi ở cả hai bên; `base` là các mã của lần đồng bộ trước. */
     const bothEdited = (mine: string[], theirs: string[], base?: string[]) => {
         const l = llist('a', mine);
         const raw = stored([def, l]);
@@ -449,7 +447,7 @@ describe('planPull: more lists than the cap', () => {
     it('cuts only server lists, without deleting them', () => {
         const mine = [llist('default'), ...Array.from({ length: 14 }, (_, i) => llist(`m${i}`))];
         const remote = Array.from({ length: 15 }, (_, i) => slist(`a${i}`, i));
-        // Một danh mục đã đồng bộ trước đó nhưng không còn trên máy cũng không được thành lệnh xoá.
+        // Đã đồng bộ mà không còn trên máy cũng không được thành lệnh xoá.
         const m = meta({}, { a14: synced(llist('a14'), 14) });
         const p = planPull(view({ 'merix.watchlists': stored(mine) }), m, snap([], remote), 7);
         const ids = p.watchlists!.lists.map((l) => l.id);
@@ -514,7 +512,6 @@ describe('diffLists', () => {
 });
 
 describe('listPositions', () => {
-    /** Vị trí mới của các danh mục theo thứ tự `order`, khi `meta` nhớ các vị trí `known`. */
     const positions = (order: string[], known: Record<string, number>) => {
         const state = readWatchlists(stored(order.map((id) => llist(id))), null).state;
         const lists = Object.fromEntries(

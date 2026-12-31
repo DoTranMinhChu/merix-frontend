@@ -10,11 +10,11 @@ export function parseJson(raw: string | null): unknown {
 }
 
 /**
- * Ghi mọi khoá (null: xoá), hoặc không đổi gì và trả `false` khi kho không đủ chỗ. Khoá đầu được ghi
- * trước. Thiếu chỗ thì bỏ các khoá còn lại ra rồi ghi lại, vì chính chúng có thể đang chiếm chỗ.
+ * Ghi mọi khoá (null: xoá) theo thứ tự, hoặc không đổi gì và trả `false` khi kho không đủ chỗ.
+ * Thiếu chỗ thì bỏ các khoá còn lại ra rồi ghi lại, vì chính chúng có thể đang chiếm chỗ.
  *
- * shortcut: trình duyệt sập đúng giữa lần ghi lại đó thì mất các khoá đang bỏ ra; `localStorage`
- * không có giao dịch, cần IndexedDB nếu phải chặn cả ca này.
+ * shortcut: trình duyệt sập đúng giữa lần ghi lại đó thì mất các khoá đang bỏ ra; cần IndexedDB nếu
+ * phải chặn cả ca này.
  */
 export function writeAll(storage: Storage, changes: [string, string | null][]): boolean {
     const olds = changes.map(([key]): [string, string | null] => [key, storage.getItem(key)]);

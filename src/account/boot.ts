@@ -1,7 +1,3 @@
-/**
- * Phần tài khoản nạp ngay trên mọi trang: khởi động đồng bộ, cho terminal chờ lượt kéo đầu, và nhận ra
- * khi thẻ khác đổi người đăng nhập. Mọi thứ còn lại nạp bằng `import()`.
- */
 import { browserStorage } from '../terminal/workspace/watchlists';
 import { SYNC_EVENT, SYNC_META_KEY } from './announce';
 import { claimEditorBuffer, hideOthersText } from './editorBuffer';
@@ -27,8 +23,8 @@ function readMark(): string | null {
 const hasTerminal = () => document.getElementById('terminal-root') !== null;
 
 /**
- * Luôn là một GET: trang có thể là câu trả lời của một form, và `location.reload()` gửi lại form đó,
- * có khi bằng phiên của người khác. Phần sau `#` bị bỏ, vì giữ nó thì trình duyệt không tải lại.
+ * Không dùng `location.reload()`: trang có thể là câu trả lời của một form, và nó gửi lại form đó.
+ * Bỏ phần sau `#`, vì giữ nó thì trình duyệt không tải lại.
  */
 export const reloadPage = (): void => location.replace(location.pathname + location.search);
 
@@ -43,17 +39,16 @@ function blockWrites(): void {
     };
 }
 
-/** Tải lại mà không để trang cũ ghi thêm gì, kể cả lúc nó đóng. */
+/** Tải lại mà trang cũ không ghi được gì nữa, kể cả lúc nó đóng. */
 function leave(): void {
     blockWrites();
     reloadPage();
 }
 
 let waiting = false;
-/** `false` khi trang chưa đọc kho: bản kéo về lúc đó hiện được ngay. */
 export const pageConsumed = (): boolean => !waiting;
 
-/** Máy chủ không hỏi được phiên của lượt mở trang này: chưa biết là ai, không phải là đã đăng xuất. */
+/** Máy chủ không hỏi được phiên: chưa biết là ai, khác với đã đăng xuất. */
 const unknownSession = document.documentElement.dataset.session === 'unknown';
 
 async function begin(): Promise<void> {
@@ -72,13 +67,13 @@ async function begin(): Promise<void> {
     // Nút Quay lại dùng HTML đã lưu từ trước khi đăng nhập: hỏi lại máy chủ trước khi coi là khách.
     const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
     if (id === null && visit?.type === 'back_forward') return leave();
-    // Người ở đây sắp đăng nhập. Nếu là chính chủ cũ thì dọn làm thẻ kia của họ dừng đồng bộ; nếu là
-    // người khác thì lúc họ vào dữ liệu cũ mới được dời; không ai đăng nhập thì trang sau dọn.
+    // Người ở đây sắp đăng nhập: dọn lúc này làm thẻ kia của chính họ dừng đồng bộ, còn người khác
+    // vào thì dữ liệu cũ được dời lúc đó.
     if (id === null && /^(\/en)?\/account(\/|$)/.test(location.pathname)) return;
     const sync = await import('./sync');
     const { owner } = markOf(readMark());
-    // Biểu đồ của người vừa đăng nhập không được hiện bố cục người trước để lại, dù máy chủ chưa trả lời.
-    // Trang khác thì để bộ đồng bộ dọn: nó báo cho trang từng khoá bị dời.
+    // Biểu đồ không được hiện bố cục của người trước, dù máy chủ chưa trả lời. Trang khác thì để bộ
+    // đồng bộ dọn, vì nó báo từng khoá bị dời.
     if (id === null || (hasTerminal() && owner !== null && owner !== id)) {
         sync.cleanupSignedOut();
         // Dọn muộn: terminal đã đọc bố cục của người trước và sẽ ghi nó trở lại ở lần sửa đầu.
@@ -88,7 +83,7 @@ async function begin(): Promise<void> {
 }
 
 let ready: Promise<void> | undefined;
-/** Chạy một lần mỗi trang; xong khi lượt kéo đầu xong. Không bao giờ reject. */
+/** Chạy một lần mỗi trang; xong khi lượt kéo đầu xong. Không reject. */
 export const accountReady = (): Promise<void> =>
     (ready ??= begin().catch((error: unknown) => console.warn('account sync not started', error)));
 
@@ -96,7 +91,7 @@ export const accountReady = (): Promise<void> =>
 const early: SyncEvent[] = [];
 const keepEarly = (event: Event) => void early.push((event as CustomEvent<SyncEvent>).detail);
 
-/** Gọi trước khi terminal đọc kho. Chờ dữ liệu của tài khoản, nhưng không quá `ms`. */
+/** Gọi trước khi terminal đọc kho. Chờ tối đa `ms`. */
 export async function waitForAccount(ms: number): Promise<void> {
     waiting = true;
     window.addEventListener(SYNC_EVENT, keepEarly);
@@ -107,7 +102,7 @@ export async function waitForAccount(ms: number): Promise<void> {
 export function takeEarlyEvents(): SyncEvent[] {
     waiting = false;
     window.removeEventListener(SYNC_EVENT, keepEarly);
-    // Chưa rõ là ai thì lời báo chờ tới trang biết: xoá ở đây là người đó không bao giờ thấy.
+    // Chưa rõ là ai thì chưa xoá: người đó sẽ không thấy lời báo.
     if (unknownSession) return early.splice(0);
     const news = readNews();
     try {
@@ -118,7 +113,7 @@ export function takeEarlyEvents(): SyncEvent[] {
     return [...news, ...early.splice(0)];
 }
 
-/** Việc chỉ biểu đồ có chỗ để báo, gặp ở trang khác: để dành tới trang biểu đồ kế tiếp của thẻ này. */
+/** Việc chỉ biểu đồ báo được, để dành tới trang biểu đồ kế tiếp của thẻ này. */
 const NEWS_KEY = 'merix.syncNews';
 const NEWS_TYPES = ['conflict', 'tooLarge', 'rejected', 'dropped'];
 const NEWS_MAX = 10;
@@ -146,7 +141,6 @@ export function keepNews(event: SyncEvent): void {
 }
 
 let behind = false;
-/** Trang này dựng cho một người mà thẻ khác đã thay. */
 export const leftBehind = (): boolean => behind;
 
 function markOf(raw: string | null): { owner: unknown; at: unknown } {
@@ -162,7 +156,7 @@ function markOf(raw: string | null): { owner: unknown; at: unknown } {
 const ownerAtLoad = unknownSession ? markOf(readMark()).owner : null;
 const pageOwner = () => (unknownSession ? ownerAtLoad : signedInUserId());
 
-/** Chính người của trang này đăng nhập lại ở thẻ khác: đồng bộ tiếp tại chỗ, lời báo tự mất. */
+/** Chính người của trang này đăng nhập lại ở thẻ khác: đồng bộ tiếp tại chỗ. */
 function resume(id: number): void {
     behind = false;
     document.removeEventListener('visibilitychange', reloadUnseen);
@@ -173,21 +167,20 @@ function resume(id: number): void {
 }
 
 /**
- * Thẻ khác vừa đăng nhập, đăng xuất hay đổi người, mà trang này còn dựng cho người trước: đồng bộ ở đây
- * chưa chạy hay đã dừng. Phải có thay đổi về chủ hay lần đồng bộ: thẻ chưa đăng nhập cũng ghi dấu, khi
- * giữ việc chưa gửi.
+ * Thẻ khác vừa đổi người, mà trang này còn dựng cho người trước. Phải xét cả chủ lẫn lần đồng bộ:
+ * thẻ chưa đăng nhập cũng ghi dấu, khi giữ việc chưa gửi.
  */
 function checkOwner(oldMark: string | null, newMark: string | null): void {
     const [last, next] = [markOf(oldMark), markOf(newMark)];
     if (next.owner === pageOwner()) {
         const id = signedInUserId();
-        // Biểu đồ thì vẫn phải tải lại: bố cục trong bộ nhớ của nó có thể cũ hơn bản của tài khoản.
-        // Dấu chưa đồng bộ lần nào có thể do một thẻ cũ ghi khi không còn ai đăng nhập: chờ lần đồng bộ.
+        // Biểu đồ vẫn phải tải lại: bố cục trong bộ nhớ có thể cũ hơn bản của tài khoản. Dấu chưa
+        // đồng bộ lần nào có thể do một thẻ cũ ghi: chờ lần đồng bộ.
         if (behind && id !== null && next.at !== null && !hasTerminal()) resume(id);
         return;
     }
     if (next.owner === last.owner && next.at === last.at) return;
-    // Kể cả khi thẻ kia chỉ đăng xuất: ghi tiếp thì bố cục của người đó trở lại máy cho khách sau thấy.
+    // Kể cả khi thẻ kia chỉ đăng xuất: ghi tiếp thì bố cục của người đó trở lại máy.
     if (hasTerminal()) blockWrites();
     const detail: SyncEvent = { type: 'accountChanged' };
     window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail }));
@@ -216,7 +209,7 @@ const hasTypedText = (): boolean =>
             : el.textContent?.trim(),
     );
 
-/** Tự tải lại khi không ai nhìn, trừ khi trang có thể đang giữ thứ gõ dở. */
+/** Tự tải lại khi trang đang ẩn, trừ khi có chữ gõ dở. */
 function reloadUnseen(): boolean {
     const form = /^(\/en)?\/(account|admin)(\/|$)/.test(location.pathname);
     if (form || !document.hidden || hasTypedText()) return false;
