@@ -1,9 +1,5 @@
 ---
-/**
- * Trang Lọc mã: điều kiện có sẵn, các mã thoả, và biểu đồ thật của mã đang chọn. Máy chủ dựng sẵn bảng
- * của mọi điều kiện, trình duyệt chỉ đổi bảng nào hiện (`modules/scan/scanPage.ts`). Bản mẫu:
- * `deep-analys/audits/ban-mau-giao-dien-2026-12-30/vong-2/loc-ma.html`.
- */
+/** Máy chủ dựng sẵn bảng của mọi điều kiện, trình duyệt chỉ đổi bảng nào hiện (`modules/scan/scanPage.ts`). */
 import PublicLayout from '@layouts/PublicLayout.astro';
 import { errorMessage, localePath } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
@@ -63,7 +59,6 @@ const burstOf = (item: BoardItem) => ((item.volumeRatio ?? 0) >= BURST_RATIO ? b
 const volumeOf = (item: BoardItem) =>
     item.volume === null ? NO_VALUE : item.volume.toLocaleString('en-US');
 
-/** Tiêu đề và chữ của con số quyết định; khối ngoại còn của phiên trước thì tiêu đề ghi ngày. */
 const headOf = ({ figure }: Condition) =>
     figure.head === 'screen.head.net' && late
         ? t('screen.head.netOn', formatBoardDate(locale, late))

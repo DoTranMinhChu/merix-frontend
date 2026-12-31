@@ -1,9 +1,5 @@
 ---
-/**
- * `/indicator/[slug]` — trang của một chỉ báo trong thư viện; `?version=x.y.z` chọn phiên bản.
- * Đọc cả trang không cần JS; thích và bình luận thì cần. Mã nguồn chỉ in khi chính phiên bản đang
- * xem là `OPEN`; mức trên thẻ là của bản mới nhất, không dùng ở đây.
- */
+/** Mã nguồn chỉ in khi chính phiên bản đang xem là `OPEN`; mức trên thẻ là của bản mới nhất, không dùng ở đây. */
 import PublicLayout from '@layouts/PublicLayout.astro';
 import { errorMessage, localePath } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
@@ -86,7 +82,6 @@ const kindName = (kind: string | undefined) => {
     return known ? t(`indicatorPage.kind.${known}`) : NO_VALUE;
 };
 const SOURCES = ['open', 'high', 'low', 'close', 'volume'] as const;
-/** Giá trị của một tham số bằng chữ thường ngày; chữ của tác giả thì giữ nguyên. */
 const valueText = (value: unknown, kind?: string) => {
     if (value === null || value === undefined) return NO_VALUE;
     if (typeof value === 'boolean') return t(`indicatorPage.value.${value}`);
@@ -98,7 +93,6 @@ const valueText = (value: unknown, kind?: string) => {
 const signals = data?.selected.signals ?? [];
 const purposes = labelNames(locale, signals);
 const chart = data ? localePath(locale, '/asset/VNINDEX') : '';
-// Công thức dài và các bản cũ gập lại, để phần bình luận không bị đẩy xuống quá xa.
 const lines = data?.selected.source?.trimEnd().split('\n').length ?? 0;
 const RECENT = 5;
 const versions = data?.versions ?? [];

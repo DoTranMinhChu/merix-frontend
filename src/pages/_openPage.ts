@@ -1,4 +1,3 @@
-/** Dùng trong test: dựng cả một trang với backend giả. */
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { vi } from 'vitest';
 

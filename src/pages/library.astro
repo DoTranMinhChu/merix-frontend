@@ -1,8 +1,4 @@
 ---
-/**
- * `/library` — thư viện chỉ báo: chín cái có sẵn kèm hình, rồi các bài người dùng chia sẻ. Form GET,
- * không cần JS. Trang không cuộn, khung danh sách thì cuộn; điện thoại cuộn cả đầu trang theo.
- */
 import PublicLayout from '@layouts/PublicLayout.astro';
 import { errorMessage, localePath } from '@core/i18n';
 import { communityT } from '@core/i18n/community';
@@ -39,7 +35,7 @@ for (const [name, value] of Object.entries({ q, category, signal, sort, after })
 
 const narrowed = !!(q || category || signal || after);
 
-// Tìm và lọc nhóm áp cả cho phần có sẵn. Phần này không có nhãn "Dùng để", và chỉ đứng ở trang đầu.
+// Phần có sẵn không có nhãn "Dùng để", và chỉ đứng ở trang đầu.
 const tiles =
     signal || after
         ? []
@@ -52,7 +48,7 @@ const tiles =
               return (!category || group === category) && asked.every((w) => words.includes(w));
           });
 
-// Mã của các hình: người xem gõ (nhớ ở cookie), không thì mã có khối lượng lớn nhất phiên gần nhất.
+// Người xem gõ (nhớ ở cookie), không thì mã có khối lượng lớn nhất phiên gần nhất.
 const clientIp = Astro.clientAddress;
 const SYMBOL_COOKIE = 'merix_library';
 const typed = Astro.url.searchParams.has('symbol');

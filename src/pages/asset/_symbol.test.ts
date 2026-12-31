@@ -1,4 +1,3 @@
-/** Trang mã máy chủ dựng: đọc được khi không có JavaScript, và nói thật khi thiếu giá hay dự báo. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearApiCache } from '@core/api/cache';
 import { ABSTAIN, forecasts } from '@modules/forecast/fixture';
@@ -69,7 +68,6 @@ describe('trang mã', () => {
         expect(html).toContain('Chưa có dự báo cho mã này');
         expect(html).not.toContain('không còn giao dịch');
         expect(html).not.toMatch(NOINDEX);
-        // Kết quả tìm kiếm không hứa xác suất mà trang không có.
         expect(html).toContain('lịch sử giá của FPT; hiện không có dự báo.');
         clearApiCache();
         backend(routes(STOCK, [200, forecasts(ABSTAIN)]));

@@ -1,8 +1,7 @@
 ---
 /**
- * `/notifications` — 100 thông báo mới nhất. Middleware đã chặn người chưa đăng nhập. Đọc không cần
- * JS; đánh dấu đã đọc do `community/social.ts` gửi khi trang thật sự được nhìn thấy, kèm tài khoản mà
- * trang được dựng cho, nên đổi tài khoản ở thẻ khác thì không đánh dấu nhầm cho người sau.
+ * `community/social.ts` gửi đánh dấu đã đọc khi trang thật sự được nhìn thấy, kèm tài khoản mà trang được dựng cho,
+ * nên đổi tài khoản ở thẻ khác thì không đánh dấu nhầm.
  */
 import PublicLayout from '@layouts/PublicLayout.astro';
 import { getNotifications } from '@core/api/community';

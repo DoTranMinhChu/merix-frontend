@@ -1,4 +1,3 @@
-/** Trang Lọc mã dựng ở máy chủ: danh sách điều kiện, bảng của điều kiện trong địa chỉ, trống và lỗi. */
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
 import { clearApiCache } from '@core/api/cache';
 import { boardItem, marketBoard } from '@modules/workspace/board/fixture';
@@ -15,7 +14,6 @@ const open = (answer: [number, unknown] | null, path = '/scan', locale: 'vi' | '
     backend({ '/api/v1/market-board': answer });
     return openPage(ScanPage, path, {}, locale);
 };
-/** Các bảng đang hiện, theo mã của điều kiện. */
 const shown = (html: string) =>
     [...html.matchAll(/<div[^>]*data-set="(\w+)"[^>]*>/g)]
         .filter(([tag]) => !/\shidden/.test(tag))
@@ -74,7 +72,6 @@ it('no session yet, and a backend that is away', async () => {
     const { html, status } = await open(null, '/scan?c=rsi30');
     expect(status).toBe(200);
     expect(html).toContain('role="alert"');
-    // Tải lại vẫn ở điều kiện ấy; điều kiện của tôi vẫn mở được.
     expect(html).toMatch(/class="btn btn-secondary" href="\/scan\?c=rsi30"/);
     expect(html).toContain('href="?c=mine"');
 });

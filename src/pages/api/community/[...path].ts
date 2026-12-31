@@ -1,10 +1,7 @@
 /**
- * Proxy `/api/community/*` → `/api/v1/me/community/*` và `/api/v1/me/notifications/*`, mang token từ
- * cookie `HttpOnly`.
- *
- * Chỉ đúng các cặp phương thức và đường dẫn dưới đây. Kiểm duyệt và quản trị không đi qua đây: trang
- * của họ là form do máy chủ xử lý. Trả lời chỉ gồm trường hợp đồng nêu tên, lỗi chỉ gồm mã: backend có
- * trả sai thì thứ thừa cũng không tới trình duyệt.
+ * Proxy `/api/community/*` → `/api/v1/me/community/*` và `/api/v1/me/notifications/*`, mang token từ cookie `HttpOnly`.
+ * Chỉ chuyển tiếp các cặp phương thức và đường dẫn dưới đây. Trả lời chỉ gồm trường của hợp đồng, lỗi chỉ gồm mã:
+ * backend có trả sai thì thứ thừa cũng không tới trình duyệt.
  */
 import type { APIRoute } from 'astro';
 import { tokenClaims } from '@core/api/account-types';
@@ -22,7 +19,6 @@ interface Route {
     methods: string[];
     /** Đường của backend dưới `/api/v1/me/`; `id` là phần trong ngoặc của mẫu. */
     path: (id: string) => string;
-    /** Các phương thức có thân. */
     body?: string[];
     /** Trường duy nhất được trả về; thiếu thì trả 204. */
     field?: 'likeCount' | 'followerCount' | 'commentId' | 'count';
@@ -83,7 +79,7 @@ const NO_STORE = { 'Cache-Control': 'no-store' };
 const fail = (status: number, code: string, more?: Record<string, string>) =>
     Response.json({ code }, { status, headers: { ...NO_STORE, ...more } });
 
-/** Giá trị đúng kiểu của `field`, hay `null`. Chặt hơn `pick` chung: `pick` không xem kiểu của giá trị. */
+/** Đúng kiểu của `field`, không thì `null`. Chặt hơn `pick`, vốn không xem kiểu của giá trị. */
 function fieldValue(data: unknown, field: NonNullable<Route['field']>): string | number | null {
     const value = (data as Record<string, unknown> | null)?.[field];
     if (field === 'commentId')
@@ -105,7 +101,6 @@ export const ALL: APIRoute = async ({ url, request, cookies, locals, clientAddre
         const type = request.headers.get('content-type')?.toLowerCase() ?? '';
         if (!type.startsWith('application/json')) return fail(415, 'UNSUPPORTED_MEDIA_TYPE');
     }
-    // Middleware đã thử làm mới phiên trước khi tới đây.
     const { token } = readSession(cookies);
     const claims = token && tokenClaims(token);
     if (!token || !claims)
@@ -118,7 +113,7 @@ export const ALL: APIRoute = async ({ url, request, cookies, locals, clientAddre
     let rawBody: string | undefined;
     if (route.body?.includes(method)) {
         const text = await readTextLimited(request, MAX_BODY_BYTES);
-        // Phần thân còn lại không được đọc: kết nối này không dùng lại được.
+        // Thân còn lại không được đọc: kết nối này không dùng lại được.
         if (text === null) return fail(413, 'REQUEST_TOO_LARGE', { Connection: 'close' });
         rawBody = text;
     }

@@ -1,9 +1,4 @@
-/**
- * `POST /account/sign-out` — thu hồi phiên ở backend rồi xoá cookie.
- *
- * Chỉ nhận POST: đăng xuất bằng GET thì một thẻ `<img>` ở trang bất kỳ cũng đăng xuất được người
- * dùng.
- */
+/** Chỉ nhận POST: bằng GET thì một thẻ `<img>` ở trang bất kỳ cũng đăng xuất được người dùng. */
 import type { APIRoute } from 'astro';
 import { localePath } from '@core/i18n';
 import { signOutBackend } from '@core/api/account';

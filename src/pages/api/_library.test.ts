@@ -1,6 +1,4 @@
-/**
- * Proxy `/api/library`. Tên file bắt đầu bằng `_` để Astro không biến nó thành một route.
- */
+/** Tên file bắt đầu bằng `_` để Astro không biến nó thành một route. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
@@ -32,9 +30,7 @@ interface Call {
     origin?: string;
     type?: string;
     token?: string | null;
-    /** Tài khoản trang nói nó thuộc về; null là không gửi. */
     account?: string | null;
-    /** Middleware không hỏi được backend về phiên này. */
     unknown?: boolean;
     signal?: AbortSignal;
 }
@@ -113,7 +109,6 @@ describe('/api/library', () => {
             expect(await res.json()).toEqual({ code: 'SESSION_UNKNOWN' });
         }
         expect(calls).toEqual([]);
-        // Phần công khai không cần phiên.
         const open = await call('indicators', { token: null, account: null, unknown: true });
         expect(open.status).toBe(200);
     });
@@ -169,13 +164,11 @@ describe('/api/library', () => {
         const run = (options: Call) => call('run/12?x=1', { method: 'POST', ...options });
         expect((await run({ token: null, account: null })).status).toBe(200);
         expect((await run({})).status).toBe(200);
-        // Cookie hỏng không phải là một phiên: chạy như khách.
         expect((await run({ token: 'rac', account: null })).status).toBe(200);
         expect(sent()).toEqual(Array(3).fill('POST /api/v1/indicator-versions/12/run'));
         expect([0, 1, 2].map(auth)).toEqual([undefined, `Bearer ${TOKEN}`, undefined]);
         for (const { init } of calls) {
             expect(init.body).toBe('{"a":1}');
-            // Khách bị đếm theo địa chỉ này.
             expect((init.headers as Record<string, string>)['X-Forwarded-For']).toBe('203.0.113.7');
         }
     });
@@ -210,7 +203,6 @@ describe('/api/library', () => {
         expect(auth()).toBe(`Bearer ${TOKEN}`);
     });
 
-    // Trang dựng cho một tài khoản, cookie có thể đã sang tài khoản khác ở tab khác.
     it.each([
         ['GET', 'mine'],
         ['POST', 'mine'],
@@ -326,7 +318,6 @@ describe('/api/library', () => {
                 truncated: false,
             },
         };
-        /** Thêm một trường lạ vào mọi đối tượng, ở mọi tầng. */
         const pollute = (value: unknown): unknown =>
             Array.isArray(value)
                 ? value.map(pollute)
@@ -437,7 +428,6 @@ describe('/api/library', () => {
                     });
                 const res = await call(path, { method: 'POST' });
                 expect(await res.json()).toEqual(result);
-                // Đối tượng nằm ở chỗ của một giá trị đơn, hay chữ ở chỗ của một đối tượng.
                 reply = () =>
                     Response.json({ times: [{ source: SECRET }], causal: true, output: SECRET });
                 expect(await (await call(path, { method: 'POST' })).json()).toEqual({
@@ -707,7 +697,6 @@ describe('/api/library', () => {
         ['draft-run', 'SOURCE_TOO_LARGE'],
         ['run/1', 'REQUEST_TOO_LARGE'],
     ])('rejects a body over 200,000 bytes on %s as %s', async (path, code) => {
-        // 'đ' dài 2 byte: ngưỡng đếm byte UTF-8.
         const res = await call(path, { method: 'POST', body: 'đ'.repeat(100_001) });
         expect(res.status).toBe(413);
         expect(res.headers.get('connection')).toBe('close');

@@ -1,8 +1,4 @@
-# ⚠ CHƯA KIỂM CHỨNG BẰNG CÁCH CHẠY: máy dev không có Docker (docs/DECISIONS.md ADR-018).
-# Các thứ KIỂM ĐƯỢC bằng mắt đã đối chiếu với repo:
-#   - `dist/server/entry.mjs` là đường dẫn thật sau `npm run build` (adapter node mode standalone)
-#   - `package.json` có `"type": "module"`, nên `node ./server.mjs` (nạp `./dist/server/entry.mjs`) chạy đúng
-#   - adapter node đọc HOST/PORT, và docker-compose.yml đặt cả hai
+# Chưa chạy thử lần nào: máy dev không có Docker.
 
 # syntax=docker/dockerfile:1.7
 FROM node:22-slim AS builder
@@ -16,11 +12,7 @@ ARG PUBLIC_SITE_URL=
 ENV PUBLIC_SITE_URL=$PUBLIC_SITE_URL
 RUN npm run build && npm run build:runner
 
-# Tang rieng chi de lay node_modules khong co devDependencies.
-#
-# Vi sao can: SSR cua Astro doc `node_modules` luc chay (astro, @astrojs/node, solid-js nam trong
-# `dependencies`), nen KHONG the bo han node_modules. Nhung `@types/node`, `oxlint` va `vitest`
-# thi khong co viec gi trong mot container production — chung chi lam image to ra.
+# `node_modules` không có devDependencies: SSR đọc nó lúc chạy.
 FROM node:22-slim AS deps
 WORKDIR /deps
 COPY package.json package-lock.json ./
