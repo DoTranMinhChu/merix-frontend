@@ -9,7 +9,6 @@ import {
     formatDateTime,
     formatProbabilityInt,
     formatSessionDate,
-    NO_VALUE,
 } from '@core/i18n/format';
 import { m0T } from '@core/i18n/m0';
 
