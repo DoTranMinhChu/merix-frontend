@@ -1,7 +1,8 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { usePageTranslations } from '@core/i18n/page';
-import { LOCAL_BACKUP_KEY, SYNC_EVENT, SYNC_META_KEY } from './announce';
+import { LOCAL_BACKUP_KEY } from '@core/localBackup';
+import { SYNC_EVENT, SYNC_META_KEY } from './announce';
 import { keptKeyOf } from './keptAge';
 import { backupFileName, syncStatusText } from './page';
 import type { SyncStatus } from './sync';

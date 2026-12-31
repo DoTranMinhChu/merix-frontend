@@ -5,6 +5,7 @@
  *
  * Không import Solid hay `chartCell.ts`: task 6 nối file này vào ô.
  */
+import { isRecord } from '@core/storage';
 import { readDrawings, type Drawing } from '@merix/chart';
 import { announceWrite } from '../../account/announce';
 import type { fetchAdjustments as FetchAdjustments } from '../data/merixBars';
@@ -106,10 +107,6 @@ interface Entry {
     readonly sinks: Map<DocSink, string | null>;
     /** Lượt tính lại đang chạy; kết quả của lượt không còn là lượt này thì bị bỏ. */
     pass: AbortController | null;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** Đọc chuỗi của khoá; mọi kiểu hỏng cho tài liệu rỗng kèm chuỗi gốc để sao lưu. */

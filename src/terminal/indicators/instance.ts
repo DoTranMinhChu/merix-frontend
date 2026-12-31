@@ -5,6 +5,7 @@
 // Khối lượng, một VPVR mỗi ô.
 // Đọc kho không biên dịch công thức: tham số chỉ được kiểm kiểu thô ở đây, còn có hợp khai báo
 // `input` hay không thì `effectiveParams` (resolve.ts) quyết khi tính.
+import { isRecord } from '@core/storage';
 import { uuid } from '../ids';
 import type { BuiltinId } from './registry';
 import { isDefId, isUserDefId, type DefId } from './user';
@@ -94,10 +95,6 @@ const STYLE_INDEX = /^(?:\d|1[0-5])$/;
 const STYLE_TITLE = /^(?:[1-9]|1[0-6]):.{0,60}$/su;
 /** Trần của một tham số chữ, tính như `maxLength` của ô nhập. */
 export const MAX_PARAM_TEXT = 200;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
-}
 
 /** Bỏ mọi trường `undefined`; còn rỗng thì `undefined`. */
 function defined<T extends object>(value: { [K in keyof T]?: T[K] | undefined }): T | undefined {

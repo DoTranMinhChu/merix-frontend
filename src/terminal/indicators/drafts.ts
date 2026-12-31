@@ -5,8 +5,8 @@
  * Không import Solid hay engine biểu đồ: `account/units.ts`, dùng cả ở proxy phía máy chủ, import file
  * này.
  */
+import { isRecord, parseJson } from '@core/storage';
 import { announceWrite, LOCAL_WRITE_EVENT } from '../../account/announce';
-import { isRecord, parseJson } from '../../account/meta';
 import { uuid } from '../ids';
 
 export const DRAFT_PREFIX = 'merix.customIndicators.';

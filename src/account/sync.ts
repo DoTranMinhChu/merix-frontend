@@ -13,6 +13,8 @@
  * Kho có thể đầy ở bất cứ lần ghi nào: dấu chủ được ghi trước dữ liệu, và bản máy chủ không vừa thì
  * bản trên máy ở lại, kèm sự kiện.
  */
+import { dropForeignBackups, keepLocal } from '@core/localBackup';
+import { isRecord, parseJson, writeAll } from '@core/storage';
 import { fetchAdjustments } from '../terminal/data/merixBars';
 import { DRAFT_PREFIX, loadDrafts, readDraft, splitConflict } from '../terminal/indicators/drafts';
 import { keepChosenPage, WORKSPACE_VERSION } from '../terminal/workspace/storage';
@@ -22,7 +24,6 @@ import {
     readWatchlists,
 } from '../terminal/workspace/watchlists';
 import { LOCAL_WRITE_EVENT, quietly, SYNC_EVENT, SYNC_META_KEY } from './announce';
-import { dropForeignBackups, keepLocal } from './backup';
 import * as client from './client';
 import type { Result } from './client';
 import { clearEditorBuffer } from './editorBuffer';
@@ -35,11 +36,8 @@ import {
     emptyMeta,
     hasDirty,
     hasRoom,
-    isRecord,
     own,
-    parseJson,
     readMeta,
-    writeAll,
     type DocEntry,
     type ListEntry,
     type SyncMeta,

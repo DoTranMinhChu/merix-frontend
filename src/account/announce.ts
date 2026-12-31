@@ -5,8 +5,6 @@
 
 /** Siêu dữ liệu đồng bộ; chỉ có khi đã đăng nhập. */
 export const SYNC_META_KEY = 'merix.sync';
-/** Bản sao dữ liệu của máy bị tài khoản thay ở lần đăng nhập đầu. */
-export const LOCAL_BACKUP_KEY = 'merix.localBackup';
 /** Các mã vừa xem ở ô tìm. Không đồng bộ, nhưng đăng xuất hay đổi người thì xoá. */
 export const RECENT_KEY = 'merix.recent';
 

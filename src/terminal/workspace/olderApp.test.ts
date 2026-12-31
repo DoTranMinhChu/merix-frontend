@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { LOCAL_BACKUP_KEY } from '../../account/announce';
-import { backupEntries } from '../../account/backup';
+import { backupEntries, LOCAL_BACKUP_KEY } from '@core/localBackup';
 import { FAVOURITES_KEY, toggleFavourite } from '../drawings/favourites';
 import { saveTemplate, TEMPLATES_KEY } from '../drawings/templates';
 import { DRAFT_PREFIX, saveDraft } from '../indicators/drafts';

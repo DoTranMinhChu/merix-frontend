@@ -1,6 +1,6 @@
+import { keepLocal } from '@core/localBackup';
+import { isRecord, parseJson } from '@core/storage';
 import { announceWrite, SYNC_META_KEY } from '../../account/announce';
-import { keepLocal } from '../../account/backup';
-import { isRecord, parseJson } from '../../account/meta';
 
 /** `newer`: kho đang giữ tài liệu của phiên bản ứng dụng mới hơn, nên không ghi đè. */
 export type SaveOutcome = 'saved' | 'newer' | 'failed';

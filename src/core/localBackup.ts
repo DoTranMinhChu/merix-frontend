@@ -2,8 +2,9 @@
  * Bản sao trên máy (`merix.localBackup`): những giá trị bị bản của tài khoản thay. Mục có `owner` là
  * việc của một tài khoản, chỉ người đó được thấy; mục không có `owner` là của trình duyệt.
  */
-import { LOCAL_BACKUP_KEY } from './announce';
-import { isRecord, parseJson, writeAll } from './meta';
+import { isRecord, parseJson, writeAll } from './storage';
+
+export const LOCAL_BACKUP_KEY = 'merix.localBackup';
 
 export interface BackupEntry {
     key: string;

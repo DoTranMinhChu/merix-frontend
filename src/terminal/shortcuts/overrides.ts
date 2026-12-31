@@ -3,7 +3,7 @@
  * `Chord.key` là ký tự gõ ra (theo bố cục bàn phím), tổ hợp đặt sau thắng tổ hợp đặt trước, thêm lưu/đọc
  * `merix.shortcuts` và `conflictsOf`.
  */
-import { isRecord } from '../../account/meta';
+import { isRecord } from '@core/storage';
 import { saveDoc, type SaveOutcome } from '../workspace/saveDoc';
 import { SHORTCUTS, shortcutLabel, type Shortcut, type ShortcutId } from './registry';
 

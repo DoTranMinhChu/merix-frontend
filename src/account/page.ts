@@ -2,13 +2,14 @@
 import { clientTranslations, type Locale } from '@core/i18n';
 import { formatDateTime, intlTag } from '@core/i18n/format';
 import { usePageTranslations, type PageTranslate } from '@core/i18n/page';
+import { backupEntries, LOCAL_BACKUP_KEY, type BackupEntry } from '@core/localBackup';
+import { isRecord, parseJson } from '@core/storage';
 import { download } from '../terminal/watchlist/io';
 import { browserStorage } from '../terminal/workspace/watchlists';
-import { LOCAL_BACKUP_KEY, SYNC_EVENT, SYNC_META_KEY } from './announce';
-import { backupEntries, type BackupEntry } from './backup';
+import { SYNC_EVENT, SYNC_META_KEY } from './announce';
 import { accountReady, signedInUserId } from './boot';
 import { accountTranslations } from './i18n';
-import { isRecord, parseJson, readMeta } from './meta';
+import { readMeta } from './meta';
 import { dataName } from './names';
 import type { SyncStatus } from './sync';
 

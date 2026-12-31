@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { LOCAL_BACKUP_KEY, LOCAL_WRITE_EVENT, SYNC_META_KEY } from '../../account/announce';
-import { backupEntries } from '../../account/backup';
+import { backupEntries, LOCAL_BACKUP_KEY } from '@core/localBackup';
+import { LOCAL_WRITE_EVENT, SYNC_META_KEY } from '../../account/announce';
 import { saveDoc } from './saveDoc';
 
 const KEY = 'merix.workspace';

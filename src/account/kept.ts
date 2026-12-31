@@ -2,21 +2,12 @@
  * Việc chưa gửi của một tài khoản khi trình duyệt không còn là của tài khoản đó: được dời khỏi các
  * khoá đang dùng vào một khoá mang tên chủ, và trở lại ở lần chủ của nó mở trang kế tiếp.
  */
+import { LOCAL_BACKUP_KEY, withBackup } from '@core/localBackup';
+import { isRecord, parseJson, writeAll } from '@core/storage';
 import { LEGACY_WATCHLIST_KEY } from '../terminal/workspace/watchlists';
-import { LOCAL_BACKUP_KEY, RECENT_KEY, SYNC_META_KEY } from './announce';
-import { withBackup } from './backup';
+import { RECENT_KEY, SYNC_META_KEY } from './announce';
 import { keptKeyOf } from './keptAge';
-import {
-    browserKeys,
-    digest,
-    emptyMeta,
-    isRecord,
-    own,
-    parseJson,
-    readMeta,
-    writeAll,
-    type SyncMeta,
-} from './meta';
+import { browserKeys, digest, emptyMeta, own, readMeta, type SyncMeta } from './meta';
 import {
     docRefOf,
     storageKeyOf,

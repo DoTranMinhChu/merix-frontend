@@ -9,6 +9,7 @@
  * Stored in the browser beside the workspace, since it is a preference
  * rather than a record.
  */
+import { isRecord } from '@core/storage';
 import type { DrawingStyle } from '@merix/chart';
 import { saveDoc } from '../workspace/saveDoc';
 
@@ -18,10 +19,6 @@ export interface DrawingTemplate {
     readonly id: string;
     readonly name: string;
     readonly style: Partial<DrawingStyle>;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-    return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 /** A number from storage, kept inside what a drawing can take (review M-6). */

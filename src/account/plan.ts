@@ -2,6 +2,7 @@
  * Kế hoạch kéo về, thuần: so bản chụp của máy chủ với `meta` và dữ liệu trên máy. Không ghi gì;
  * bộ điều phối áp kế hoạch.
  */
+import { parseJson } from '@core/storage';
 import { readDrawings } from '@merix/chart';
 import type { fetchAdjustments as FetchAdjustments } from '../terminal/data/merixBars';
 import { keepBackup } from '../terminal/drawings/docs';
@@ -16,15 +17,7 @@ import {
     type NamedWatchlist,
     type WatchlistState,
 } from '../terminal/workspace/watchlists';
-import {
-    browserKeys,
-    emptyMeta,
-    own,
-    parseJson,
-    type DocEntry,
-    type ListEntry,
-    type SyncMeta,
-} from './meta';
+import { browserKeys, emptyMeta, own, type DocEntry, type ListEntry, type SyncMeta } from './meta';
 import {
     WATCHLISTS_STORAGE_KEY,
     docRefOf,
