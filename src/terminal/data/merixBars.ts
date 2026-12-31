@@ -281,8 +281,7 @@ export function clearDailyHistory(): void {
  * Nguồn lịch sử cho engine ở một khung, đọc từ lịch sử ngày dùng chung rồi gộp theo khung.
  *
  * Khi chưa hết lịch sử, nhóm cũ nhất có thể còn thiếu phiên ở trang chưa tải nên không trả; lần
- * xin sau (`to` là nến cũ nhất đã trả) sẽ trả nó đủ phiên. Một nhóm không bao giờ ra hai nến (nhóm
- * `nD` đếm lùi từ `to`, là đầu của một nhóm đã trả).
+ * xin sau (`to` là nến cũ nhất đã trả) sẽ trả nó đủ phiên.
  */
 export function createMerixDataSource(
     history: DailyHistory,

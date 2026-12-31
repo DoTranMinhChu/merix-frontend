@@ -278,7 +278,7 @@ describe('mountChartCell', () => {
         ];
         const cell = mount({ timeframe: '3D' });
         await cell.setState({});
-        // Đếm lùi từ 18/12 theo ba phiên: 16–18, 11–15, 08–10. Sự kiện 10/12 nằm trên nến 08/12.
+        // Các nhóm 3D: 16–18, 11–15, 08–10. Sự kiện 10/12 nằm trên nến 08/12.
         const at = sessionTime('2026-12-08');
         await vi.waitFor(() =>
             expect(lastEvents(cell.chart).map((e) => e.time)).toEqual([
@@ -1925,7 +1925,7 @@ describe('replay', () => {
     });
 
     it('a custom-day comparison never reads a session after the main bar it sits on', async () => {
-        // HPG có phiên mà FPT nghỉ: nhóm 3D của hai mã lệch nhau nếu mỗi mã tự đếm nhóm.
+        // HPG có phiên mà FPT nghỉ.
         const all = sessions('2026-09-01', '2026-12-18', 100_500);
         data.FPT = all.filter((_, i) => i !== all.length - 4);
         data.HPG = all.map((b, i) => ({ ...b, close: 20_000 + i * 10 }));
@@ -1944,6 +1944,21 @@ describe('replay', () => {
             );
             cell.stopReplay();
         }
+        cell.destroy();
+    });
+
+    it('a comparison halted on the first session of a group reads that group, not the one before', async () => {
+        const all = sessions('2026-11-03', '2026-12-18', 100_500);
+        data.FPT = all;
+        // Nhóm 3D cuối là 16–18/12.
+        data.HPG = all
+            .map((b, i) => ({ ...b, close: 20_000 + i * 10 }))
+            .filter((b) => b.date !== '2026-12-16');
+        const cell = mount({ timeframe: '3D', compare: [{ symbol: 'HPG' }] });
+        await cell.setState({});
+        await vi.waitFor(() =>
+            expect(cell.readout(null).compare[0]?.close).toBe(data.HPG!.at(-1)!.close / 1000),
+        );
         cell.destroy();
     });
 

@@ -457,14 +457,10 @@ export function mountChartCell(
         opts.compare().then(
             (mod) => {
                 if (dead) return;
-                compare = mod.createCompareLayer(
-                    chart,
-                    (s) => {
-                        compareStatus = s;
-                        for (const cb of compareListeners) cb(s);
-                    },
-                    () => history.bars(),
-                );
+                compare = mod.createCompareLayer(chart, (s) => {
+                    compareStatus = s;
+                    for (const cb of compareListeners) cb(s);
+                });
                 // Thêm mã so sánh giữa lúc phát lại: cắt ngay theo con trỏ.
                 if (captured) hideCompareAfterCursor(chart.barCount() - 1);
                 syncCompare();
