@@ -1,7 +1,6 @@
 import type { Bar } from '@merix/chart';
 import { stepMsFor } from './timeframes.js';
 
-/** Các khung thời gian MERIX có: chỉ có giá ngày, nên chỉ ngày/tuần/tháng. */
 export const DAILY_TIMEFRAMES = ['1D', '1W', '1M'] as const;
 export type DailyTimeframe = (typeof DAILY_TIMEFRAMES)[number];
 
@@ -9,15 +8,14 @@ export function isDailyTimeframe(tf: string): tf is DailyTimeframe {
     return (DAILY_TIMEFRAMES as readonly string[]).includes(tf);
 }
 
-/** Khung của một biểu đồ: `1D`/`1W`/`1M` hoặc khung tuỳ chỉnh `3D`, `2W`, `6M` (dạng chuẩn). */
+/** `1D`/`1W`/`1M` hoặc khung tuỳ chỉnh dạng chuẩn: `3D`, `2W`, `6M`. */
 export type ChartTimeframe = string;
-/** Số lớn nhất mỗi đơn vị nhận được. */
 export const TIMEFRAME_LIMITS = { D: 60, W: 52, M: 24 } as const;
 type TimeframeUnitLetter = keyof typeof TIMEFRAME_LIMITS;
 
 /**
- * Khung người dùng gõ, ra dạng chuẩn (`"3"` → `3D`, `" 2 w "` → `2W`, `"6m"` → `6M`), hoặc `null`.
- * Số trần là ngày; chữ `m` là tháng vì MERIX không có nến phút.
+ * `"3"` → `3D`, `" 2 w "` → `2W`, `"6m"` → `6M`; không đọc được hay quá giới hạn thì `null`. Số
+ * trần là ngày; `m` là tháng.
  */
 export function parseChartTimeframe(text: string): ChartTimeframe | null {
     const match = /^(\d+)\s*([dwm]?)$/iu.exec(text.trim());
@@ -35,12 +33,12 @@ export function timeframeCount(tf: ChartTimeframe): number {
     return Number.parseInt(tf, 10);
 }
 
-/** Khung ngày/tuần/tháng mà khung tuỳ chỉnh gộp từ đó: `3D` → `1D`. */
+/** `3D` → `1D`. */
 export function baseTimeframe(tf: ChartTimeframe): DailyTimeframe {
     return `1${timeframeUnit(tf)}` as DailyTimeframe;
 }
 
-/** Số phút danh nghĩa của một nến, tính cả giờ nghỉ: `1D` là 1440, một tháng coi là 30 ngày. */
+/** Tính cả giờ nghỉ: `1D` là 1440, một tháng coi là 30 ngày. */
 export function timeframeMinutes(tf: ChartTimeframe): number {
     return (stepMsFor(baseTimeframe(tf)) / 60_000) * timeframeCount(tf);
 }
@@ -48,12 +46,12 @@ export function timeframeMinutes(tf: ChartTimeframe): number {
 const VN_OFFSET_MS = 7 * 3600 * 1000;
 const DAY_MS = 86_400_000;
 
-/** Mọi mã chung ngày giao dịch, mà đọc chữ của ngày là phần chậm nhất của việc dựng nến. */
+/** Đọc chữ của ngày là phần chậm nhất của việc dựng nến, mà mọi mã chung ngày giao dịch. */
 const sessionTimes = new Map<string, number>();
-/** Hơn số phiên của mọi mã; trần để chữ lạ gửi tới không làm máy chủ nhớ mãi. */
+/** Trần để chữ lạ gửi tới không làm bộ nhớ phình mãi. */
 const MAX_SESSION_TIMES = 20_000;
 
-/** Nửa đêm giờ Việt Nam (UTC+7) của ngày giao dịch `YYYY-MM-DD`. */
+/** Nửa đêm giờ Việt Nam (UTC+7) của ngày `YYYY-MM-DD`. */
 export function sessionTime(date: string): number {
     const known = sessionTimes.get(date);
     if (known !== undefined) return known;
@@ -64,12 +62,11 @@ export function sessionTime(date: string): number {
     return time;
 }
 
-/** Cổ phiếu API trả theo đồng, hiển thị theo nghìn đồng; chỉ số giữ nguyên điểm. */
+/** Đồng đổi sang nghìn đồng; điểm chỉ số giữ nguyên. */
 export function toDisplayUnit(value: number, unit: 'VND' | 'POINT'): number {
     return unit === 'VND' ? value / 1000 : value;
 }
 
-/** Trang nến ngày mà API MERIX trả, chỉ những trường việc đổi nến cần. */
 export interface DailyBarsPayload {
     readonly unit: 'VND' | 'POINT';
     readonly bars: readonly {
@@ -100,20 +97,18 @@ export interface DailyBar extends Bar {
     };
 }
 
-/** Đổi nến API sang nến của engine; trình duyệt và runner ở máy chủ dùng chung để ra cùng số. */
 export function toDailyBars(payload: DailyBarsPayload): DailyBar[] {
     const unit = (v: number) => toDisplayUnit(v, payload.unit);
-    // null là phiên không có giá gốc: giữ null, không đổi thành 0.
+    // `null` là phiên không có giá gốc: giữ `null`, không đổi thành 0.
     const raw = (v: number | null | undefined) => (v == null ? null : unit(v));
     return payload.bars.map((b) => ({
         time: sessionTime(b.date),
         open: unit(b.open),
-        // Dữ liệu nguồn có phiên cao nhất dưới giá mở cửa (VNINDEX 23/08/2021); engine từ chối
-        // cả trang vì một nến như vậy, nên nới cao/thấp cho bao thân nến thay vì bỏ phiên.
+        // Nguồn có phiên cao nhất dưới giá mở cửa, và engine từ chối cả trang vì một nến như vậy:
+        // nới cao/thấp cho bao thân nến.
         high: unit(Math.max(b.high, b.open, b.close)),
         low: unit(Math.min(b.low, b.open, b.close)),
         close: unit(b.close),
-        // Khối lượng là số cổ phiếu, không đổi đơn vị.
         ...(b.volume != null ? { volume: b.volume } : {}),
         isClosed: true,
         ohlcFilled: b.ohlcFilled,
@@ -127,7 +122,7 @@ export function toDailyBars(payload: DailyBarsPayload): DailyBar[] {
     }));
 }
 
-/** Ngày giờ Việt Nam `YYYY-MM-DD` của một mốc epoch ms (`Bar.time`, `Date.now()`). */
+/** Ngày giờ Việt Nam `YYYY-MM-DD` của một mốc epoch ms. */
 export function sessionDate(time: number): string {
     return new Date(time + VN_OFFSET_MS).toISOString().slice(0, 10);
 }
@@ -149,7 +144,7 @@ function groupKey(time: number, tf: ChartTimeframe): number {
 
 /**
  * Nửa đêm giờ Việt Nam của ngày mở đầu nhóm tuần hay tháng chứa `time`. Khung ngày giữ nguyên
- * `time`: nhóm `nD` đếm theo phiên, nên chỉ `aggregateBars` biết nó bắt đầu ở đâu.
+ * `time`: nhóm `nD` đếm theo phiên, chỉ `aggregateBars` biết nó bắt đầu ở đâu.
  */
 export function periodStart(time: number, tf: ChartTimeframe): number {
     if (timeframeUnit(tf) === 'D') return time;
@@ -159,11 +154,7 @@ export function periodStart(time: number, tf: ChartTimeframe): number {
     return day - VN_OFFSET_MS;
 }
 
-/**
- * Nến của `aggregateBars`. Nến gộp mang phiên đầu và số phiên của nó cho phần kiểm thử: khớp ở giá
- * mở cửa tuần là khớp trong phiên đầu, nên phải biết phiên ấy có trần, sàn cứng hay ngừng giao dịch.
- * Biểu đồ và công thức không đọc hai trường này; `1D` không có chúng.
- */
+/** `first` là phiên đầu của nến gộp, `sessions` là số phiên của nó; `1D` không có hai trường này. */
 export interface GroupedBar extends Bar {
     readonly first?: Bar & { readonly ohlcFilled?: boolean };
     readonly sessions?: number;
@@ -185,9 +176,8 @@ function merge(group: readonly Bar[]): GroupedBar {
 }
 
 /**
- * Gộp nến ngày (đã sắp tăng dần) theo khung; `1D` trả nguyên mảng. `nD` gộp `n` phiên liền nhau,
- * đếm lùi từ phiên cuối của mảng. `time` là phiên đầu có trong nhóm; mốc tuần/tháng cố định chỉ
- * quyết định phiên nào thuộc nhóm nào.
+ * `bars` đã sắp tăng dần; `1D` trả nguyên mảng. `nD` gộp `n` phiên liền nhau, đếm lùi từ phiên
+ * cuối. `time` là phiên đầu có trong nhóm.
  */
 export function aggregateBars(bars: readonly Bar[], tf: ChartTimeframe): GroupedBar[] {
     if (tf === '1D') return bars as GroupedBar[];

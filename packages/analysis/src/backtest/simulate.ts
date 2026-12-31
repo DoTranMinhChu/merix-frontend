@@ -13,12 +13,11 @@ import {
 
 export interface Trade {
     readonly entryTime: number;
-    /** Giá khớp, đã gồm trượt giá; phí và thuế chỉ nằm trong `profit`. */
+    /** Đã gồm trượt giá; phí và thuế chỉ nằm trong `profit`. */
     readonly entryPrice: number;
     readonly exitTime: number;
     readonly exitPrice: number;
     readonly quantity: number;
-    /** Lãi lỗ sau mọi chi phí. */
     readonly profit: number;
     /** Còn giữ khi hết khoảng: tính như bán ở giá đóng cửa nến cuối, đủ chi phí. */
     readonly open: boolean;
@@ -26,7 +25,7 @@ export interface Trade {
 
 export interface Simulation {
     readonly trades: readonly Trade[];
-    /** Một điểm mỗi nến của khoảng, ghi sau khi khớp lệnh của nến đó; điểm cuối là sau khi bán hết. */
+    /** Một điểm mỗi nến của khoảng, ghi sau khi khớp lệnh của nến đó. */
     readonly equity: readonly number[];
     /** Số lần đặt mà không khớp; lệnh bán thử lại mỗi phiên được đếm mỗi phiên. */
     readonly missed: {
@@ -39,13 +38,10 @@ export interface Simulation {
 }
 
 /**
- * Mua bán theo tín hiệu trên các nến `from`…`to` (chỉ số, gồm cả hai đầu).
+ * Mua bán theo tín hiệu trên các nến `from`…`to`, gồm cả hai đầu.
  *
  * Tín hiệu chỉ biết khi nến đã đóng nên khớp ở giá mở cửa nến sau. Tín hiệu của nến trước `from`
- * không được dùng, để phần kiểm lại không nhận lệnh của phần dò. Mỗi nến khớp nhiều nhất một
- * lệnh; đang giữ thì bỏ qua tín hiệu mua, đang không giữ thì bỏ qua tín hiệu bán.
- *
- * `buy` và `sell` phải dài bằng `bars`: mảng lệch độ dài thường là tín hiệu lệch nến.
+ * không được dùng, để phần kiểm lại không nhận lệnh của phần dò. Mỗi nến khớp nhiều nhất một lệnh.
  */
 export function simulate(
     bars: readonly TestBar[],
@@ -69,11 +65,11 @@ export function simulate(
     let cost = 0;
     let entryIndex = -1;
     let entryPrice = 0;
-    /** Giá thị trường lúc mua, chưa trượt giá: dùng khi từ đó chưa có giá đóng cửa nào. */
+    /** Giá lúc mua, chưa trượt giá: dùng khi từ đó chưa có giá đóng cửa nào. */
     let entryMark = 0;
     /** Số phiên từ phiên mua tới trước nến đang xét. */
     let held = 0;
-    /** Đã có tín hiệu bán nhưng chưa bán được: hàng chưa về, sàn cứng hoặc ngừng giao dịch. */
+    /** Đã có tín hiệu bán nhưng chưa bán được. */
     let leaving = false;
 
     const close = (index: number, price: number, open: boolean): void => {
@@ -95,8 +91,8 @@ export function simulate(
     for (let index = from; index <= to; index += 1) {
         if (quantity > 0) {
             leaving ||= sell[index - 1] === true;
-            // Tuần nghỉ lễ có thể chỉ có một, hai phiên: sang tuần sau hàng vẫn chưa về. Nến không
-            // ghi số phiên (nến ngày) thì chỉ theo `settle`.
+            // Một nến tuần có thể chỉ gồm một, hai phiên nên phải đếm cả số phiên. Nến ngày không
+            // ghi số phiên thì chỉ theo `settle`.
             held += bars[index - 1]!.sessions ?? SETTLE_SESSIONS;
             const settled = index >= entryIndex + rules.settle && held >= SETTLE_SESSIONS;
             if (leaving && settled) {
@@ -115,7 +111,7 @@ export function simulate(
                 const each = paid(price, rules);
                 const budget = cash * rules.size;
                 let shares = Math.floor(budget / (rules.lot * each)) * rules.lot;
-                // Phép chia có thể làm tròn lên đúng một lô; tiền mặt không bao giờ được âm.
+                // Phép chia có thể làm tròn lên đúng một lô; tiền mặt không được âm.
                 if (shares * each > budget) shares -= rules.lot;
                 if (shares <= 0) missed.tooSmall += 1;
                 else {
@@ -134,8 +130,6 @@ export function simulate(
 
         if (quantity > 0) {
             const mark = lastClose(bars, index, entryIndex) ?? entryMark;
-            // Phiên cuối trần, sàn cứng hay ngừng giao dịch vẫn tính theo giá cuối, dù thật ra chưa
-            // bán được: lệnh được ghi là còn mở và `Report.openProfit` cho thấy khoản này.
             if (index === to) close(index, sellPrice(mark, rules), true);
             else {
                 equity.push(cash + quantity * mark);

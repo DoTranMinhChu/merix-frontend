@@ -12,29 +12,26 @@ import {
 } from './rules.js';
 import type { Simulation, Trade } from './simulate.js';
 
-/**
- * Các con số sau một lần kiểm thử. `null` là chưa có nghĩa, khác với 0: chiến lược không có lệnh
- * nào thì không có tỉ lệ thắng, ghi 0% là nói nó thua mọi lệnh nó chưa từng đặt.
- */
+/** `null` là chưa có nghĩa, khác với 0. */
 export interface Report {
-    /** Số lệnh đã đóng. */
+    /** Chỉ lệnh đã đóng. */
     readonly trades: number;
-    /** Lãi lỗ sau mọi chi phí (nghìn đồng) của lệnh còn mở ở cuối khoảng; `null` khi không có. */
+    /** Lãi lỗ sau mọi chi phí (nghìn đồng) của lệnh còn mở ở cuối khoảng. */
     readonly openProfit: number | null;
-    /** Lãi sau mọi chi phí trên vốn ban đầu, gồm cả lệnh còn mở. */
+    /** Tỉ lệ trên vốn ban đầu, sau mọi chi phí, gồm cả lệnh còn mở. */
     readonly totalReturn: number;
     /**
-     * Lãi của chính cổ phiếu khi mua ở nến sớm nhất chiến lược mua được (từ `from + 1`) và giữ tới
-     * nến cuối, cùng mức chi phí. Không tính lô 100 và `size`. `null` khi không nến nào mua được.
+     * Mua ở nến sớm nhất mua được từ `from + 1` và giữ tới nến cuối, cùng mức chi phí; không tính
+     * lô và `size`.
      */
     readonly holdReturn: number | null;
-    /** Phần lệnh đã đóng có lãi; lệnh hoà vốn không phải lệnh lãi. */
+    /** Chỉ lệnh đã đóng; lệnh hoà vốn không phải lệnh lãi. */
     readonly winRate: number | null;
-    /** Tổng lãi trên tổng lỗ của các lệnh đã đóng; `null` khi chưa có lệnh lỗ. */
+    /** `null` khi chưa có lệnh lỗ. */
     readonly profitFactor: number | null;
-    /** Mức giảm sâu nhất từ đỉnh, theo giá đóng cửa. */
+    /** Tỉ lệ giảm sâu nhất từ đỉnh, theo giá đóng cửa. */
     readonly maxDrawdown: number;
-    /** `cagr` và `sharpe` đều quy ra năm, nên là `null` khi khoảng ngắn hơn một năm. */
+    /** `cagr` và `sharpe` là `null` khi khoảng ngắn hơn một năm. */
     readonly cagr: number | null;
     readonly sharpe: number | null;
     readonly missed: Simulation['missed'];
@@ -66,7 +63,7 @@ function sharpe(equity: readonly number[], barsPerYear: number): number | null {
     const variance =
         returns.reduce((sum, value) => sum + (value - mean) ** 2, 0) / (returns.length - 1);
     const deviation = Math.sqrt(variance);
-    // Đường vốn đều tăm tắp chỉ còn sai số làm tròn; chia vào đó ra một con số khổng lồ vô nghĩa.
+    // Đường vốn đều tăm tắp chỉ còn sai số làm tròn; chia cho nó ra số khổng lồ vô nghĩa.
     if (deviation < 1e-12) return null;
     return (mean / deviation) * Math.sqrt(barsPerYear);
 }
@@ -77,7 +74,7 @@ function holdReturn(
     from: number,
     to: number,
 ): number | null {
-    // Mua sớm hơn chiến lược một nến thì phần chênh giữa hai con số chỉ là biến động của nến ấy.
+    // Cùng nến sớm nhất mà chiến lược mua được.
     for (let index = from + 1; index <= to; index += 1) {
         const opening = openingOf(bars, index, 'buy', rules);
         if ('blocked' in opening) continue;
@@ -88,10 +85,7 @@ function holdReturn(
     return null;
 }
 
-/**
- * Lãi lỗ của một lệnh, bỏ phần chỉ là sai số nhị phân: dưới một phần tỉ tiền hàng, tức 0,1 đồng
- * trên 100 triệu, nhỏ hơn mọi khoản tiền có thật.
- */
+/** Lãi lỗ dưới một phần tỉ tiền hàng là sai số nhị phân. */
 function realProfit({ profit, quantity, entryPrice }: Trade): number {
     return Math.abs(profit) < 1e-9 * quantity * entryPrice ? 0 : profit;
 }
@@ -109,7 +103,6 @@ export function report(
     if (equity.length !== to - from + 1)
         throw new RangeError('from and to must be the range that was simulated');
     const growth = (equity.at(-1) ?? rules.capital) / rules.capital;
-    // Lệnh còn mở không phải lệnh thắng hay thua: đếm nó thì tỉ lệ thắng nhảy theo ngày xem.
     const profits = sim.trades.filter((trade) => !trade.open).map(realProfit);
     const wins = profits.filter((profit) => profit > 0);
     const gain = wins.reduce((sum, profit) => sum + profit, 0);
@@ -124,8 +117,6 @@ export function report(
         winRate: profits.length === 0 ? null : wins.length / profits.length,
         profitFactor: loss === 0 ? null : gain / loss,
         maxDrawdown: maxDrawdown(equity, rules.capital),
-        // Dưới một năm mà quy ra cả năm thì 20% trong một tháng thành khoảng 800%, và một chiến lược
-        // may rủi trong vài chục phiên thường ra Sharpe trên 2.
         cagr: sim.trades.length === 0 || years < 1 ? null : growth ** (1 / years) - 1,
         sharpe: years < 1 ? null : sharpe(equity, BARS_PER_YEAR[timeframe]),
         missed: sim.missed,

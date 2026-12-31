@@ -55,7 +55,6 @@ describe('scanHit', () => {
 });
 
 describe('isQuiet', () => {
-    // Bảy phiên, có kỳ nghỉ cuối tuần ở giữa.
     const market = ['18', '21', '22', '23', '24', '25', '28'].map((day) => `2026-12-${day}`);
 
     it('a symbol without a recent session is left out and counted', () => {

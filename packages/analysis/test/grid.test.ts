@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { gridOf, LIMITS, rankCells, splitIndex, type Cell, type Report } from '../src/index.js';
 
-/** Các giá trị một trục đi qua, hoặc mã lỗi. */
 function values(from: number, to: number, step: number, max = LIMITS.browserCells) {
     const grid = gridOf([{ name: 'x', from, to, step }], max);
     return 'problem' in grid ? grid.problem : grid.cells.map((cell) => cell['x']);
@@ -23,7 +22,7 @@ describe('the values an axis visits', () => {
     });
 
     it('no binary noise is left around zero, in either direction', () => {
-        // -2, -1,99 … 2: 401 giá trị, đọc lại từ chữ để so với đúng số người dùng gõ.
+        // Đọc lại từ chữ để so với đúng số người dùng gõ.
         const typed = Array.from(
             { length: 401 },
             (_, i) => Number(((i - 200) / 100).toFixed(2)) + 0,
@@ -93,8 +92,8 @@ describe('the grid', () => {
     });
 
     it('a huge range is refused without being built', () => {
-        // Dựng một giá trị phải đọc `step`: đếm số lần đọc thay cho đo giờ. Bản dựng trước rồi mới
-        // đếm dừng ở lần đọc thứ 100 thay vì làm treo máy.
+        // Dựng một giá trị phải đọc `step`: đếm số lần đọc thay cho đo giờ, dừng ở lần thứ 100 để
+        // không treo máy.
         let reads = 0;
         const huge = (name: string) => ({
             name,
@@ -164,7 +163,6 @@ describe('rankCells', () => {
         const plain = trains.map((train, i) => cell(i, train));
         const checked = trains.map((train, i) => cell(i, train, reported(i * 100, i)));
         expect(order(checked)).toEqual(order(plain));
-        // Phần kiểm lại hỏng cũng không đổi thứ hạng.
         const failed = checked.map((c) => ({ ...c, check: null, failure: 'TIMEOUT' }));
         expect(order(failed)).toEqual(order(plain));
     });
