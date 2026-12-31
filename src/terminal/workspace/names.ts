@@ -1,16 +1,11 @@
-// Dựa trên broker_intelligence `frontend/src/workspace/names.ts` ở commit `750b1eb`; đã sửa:
-// `nameError` nhận độ dài tối đa (mẫu biểu đồ cho tới 60 ký tự, như định dạng lưu).
-/** The longest name a list or a sheet may have: past this it is truncated everywhere it shows. */
+/** Dài hơn thì mọi chỗ hiện nó đều phải cắt. */
 export const MAX_NAME_LENGTH = 40;
 
 export type NameError = 'empty' | 'long' | 'taken';
 
 /**
- * Why a name for a list or a sheet cannot be used, or null when it can.
- *
- * Trimmed first, and compared without case: "Banks" and "banks " in one
- * dropdown are two entries nobody can tell apart. `own` is the name being
- * renamed, which may of course be kept.
+ * Lý do tên không dùng được, hoặc `null`. Bỏ khoảng trắng hai đầu và so không phân biệt hoa thường;
+ * `own` là tên đang đổi, được giữ nguyên.
  */
 export function nameError(
     name: string,
@@ -26,7 +21,7 @@ export function nameError(
     return clash ? 'taken' : null;
 }
 
-/** `base`, or `base (2)`, `base (3)`… whichever is free first. */
+/** `base`, `base (2)`, `base (3)`…: cái đầu tiên còn trống. */
 export function freeName(base: string, taken: readonly string[]): string {
     const trimmed = base.trim().slice(0, MAX_NAME_LENGTH - 5);
     let candidate = trimmed;

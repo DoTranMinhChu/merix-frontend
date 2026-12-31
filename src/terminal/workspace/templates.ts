@@ -1,8 +1,4 @@
-/**
- * Mẫu biểu đồ (khoá `merix.chartTemplates`): khung, kiểu nến, kiểu biến đổi và tham số, giá thực,
- * thang giá, chỉ báo; không có mã, so sánh hay hình vẽ. Viết lại quanh `IndicatorInstance` theo ý
- * của broker_intelligence `workspace/templates.ts` (`750b1eb`), không chép mẫu dựng sẵn.
- */
+/** Mẫu không giữ mã, so sánh hay hình vẽ. */
 import { uuid } from '../ids';
 import {
     newInstance,
@@ -61,7 +57,7 @@ function readTemplate(raw: unknown): ChartTemplate | undefined {
     };
 }
 
-/** Theo thứ tự lưu. Đọc không bao giờ ghi; mẫu hỏng, id hay tên trùng bị bỏ từng mẫu. */
+/** Theo thứ tự lưu. Đọc không ghi; mẫu hỏng, id hay tên trùng bị bỏ từng mẫu. */
 export function loadChartTemplates(storage: Storage | null): ChartTemplate[] {
     let doc: unknown;
     try {
@@ -119,13 +115,13 @@ export function saveChartTemplate(
     return at < 0 ? 'saved' : 'replaced';
 }
 
-/** Mẫu mà lần lưu tên `name` sẽ thay (cùng tên, không phân biệt hoa thường). */
+/** Mẫu mà lần lưu tên `name` sẽ thay. */
 export const templateNamed = (list: readonly ChartTemplate[], name: string) =>
     list.find((each) => nameKey(each.name) === nameKey(cleanName(name)));
 
 /**
- * Hoàn tác thay mẫu: `old` về lại chỗ của mẫu cùng id. Mẫu ấy đã bị xoá, hay tên của `old` đã thuộc
- * mẫu khác, thì không đè. Ghi không được thì trả danh sách cũ.
+ * `old` về lại chỗ của mẫu cùng id. Mẫu ấy đã bị xoá, hay tên của `old` đã thuộc mẫu khác, thì
+ * không đè. Ghi không được thì trả danh sách cũ.
  */
 export function revertChartTemplate(old: ChartTemplate, storage: Storage | null): ChartTemplate[] {
     const current = loadChartTemplates(storage);
@@ -142,7 +138,7 @@ export function deleteChartTemplate(id: string, storage: Storage | null): ChartT
     return write(next, storage) === 'saved' ? next : current;
 }
 
-/** Hoàn tác xoá. Đã có mẫu cùng id hay tên, hay đã đủ 50, thì không đè. */
+/** Đã có mẫu cùng id hay tên, hay đã đầy, thì không đè. */
 export function restoreChartTemplate(
     t: ChartTemplate,
     index: number,

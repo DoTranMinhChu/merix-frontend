@@ -1,26 +1,20 @@
-// Dựa trên broker_intelligence `frontend/src/workspace/link.ts` (`750b1eb`); đã sửa: khoảng thời gian gửi theo `Bar.time` (epoch ms), không theo chỉ số nến, vì hai ô khác mã có số nến khác nhau.
 /**
- * What one chart tells the others.
- *
- * The crosshair and the visible range are not workspace state. They change
- * sixty times a second while a reader moves the pointer, and routing them
- * through React would re-render four charts per frame to move one line.
- *
- * So they go through a bus instead: whoever moves publishes, whoever is
- * listening applies, and nothing re-renders. The workspace still owns the
- * *switches* — this only carries the values while they are on.
+ * Con trỏ và khoảng thời gian đổi hàng chục lần mỗi giây, nên đi qua kênh riêng thay vì store:
+ * không gì phải vẽ lại ngoài các biểu đồ đang nghe. Store chỉ giữ các công tắc đồng bộ.
  */
 
 export interface LinkedCrosshair {
-    /** Which chart moved, so it does not act on its own message. */
+    /** Ô nào phát, để nó bỏ qua tin của chính mình. */
     readonly source: number;
-    /** The bar under the pointer, or null when the pointer left. */
+    /** Nến dưới con trỏ; `null` khi con trỏ đã rời đi. */
     readonly time: number | null;
 }
 
 export interface LinkedRange {
     readonly source: number;
-    /** `Bar.time` (epoch ms) của mép trái, không phải chỉ số nến. */
+    /**
+     * `Bar.time` (epoch ms) của mép trái, không phải chỉ số nến: hai ô khác mã có số nến khác nhau.
+     */
     readonly from: number;
     /** `Bar.time` (epoch ms) của mép phải. */
     readonly to: number;

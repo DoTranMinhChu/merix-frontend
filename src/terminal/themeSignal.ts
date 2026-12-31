@@ -1,4 +1,4 @@
-/** Nền đang mở cho các phần Solid: đọc trong JSX hay memo thì vẽ lại khi người dùng đổi nền. */
+/** Đọc trong JSX hay memo thì vẽ lại khi người dùng đổi nền. */
 import { inkOn, themeStyles, type ChartTheme } from '@merix/chart';
 import { createSignal } from 'solid-js';
 import { currentTheme, onTheme } from './theme';

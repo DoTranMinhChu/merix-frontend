@@ -1,4 +1,3 @@
-/** Phần không có giao diện của bảng lọc mã: một lượt quét, dòng bảng giá của các mã, và nến cuối đã xong chưa. */
 import type { ErrorPosition } from '@core/api/client';
 import type { BoardItem, MarketBoard } from '@core/api/marketBoard';
 import { periodStart, sessionTime } from '@merix/market';
@@ -12,7 +11,9 @@ export type ScanState =
     /** `null`: máy chủ chưa trả lời lần nào. */
     | { readonly phase: 'busy'; readonly status: ScanStatus | null }
     | { readonly phase: 'done'; readonly status: ScanStatus }
-    /** `code`: mã lỗi của request hay lý do hỏng của lượt quét; `LOST` khi máy chủ không còn giữ nó. */
+    /**
+     * `code`: mã lỗi của request hay lý do hỏng của lượt quét; `LOST` khi máy chủ không còn giữ nó.
+     */
     | {
           readonly phase: 'failed';
           readonly code: string;
@@ -120,7 +121,7 @@ export function createScanRun(
 }
 
 /**
- * Nến tuần hay tháng chứa phiên mới nhất còn có thể thêm phiên. Ngày lễ ở cuối tuần không biết trước
+ * Nến tuần hay tháng chứa phiên mới nhất còn có thể thêm phiên. Ngày lễ cuối tuần không biết trước
  * được, nên tuần đó coi là chưa xong tới khi tuần sau bắt đầu.
  */
 export function lastBarOpen(
@@ -139,7 +140,7 @@ export function lastBarOpen(
 /** Số lô hỏi cùng lúc: bảng có thể có cả thị trường. */
 const BATCHES_AT_ONCE = 4;
 
-/** Dòng bảng giá của từng mã; mã không giao dịch ở phiên cuối thì không có. Ném khi có lô không tải được. */
+/** Mã không giao dịch ở phiên cuối thì không có dòng. Ném khi có lô không tải được. */
 export async function loadBoard(
     symbols: readonly string[],
 ): Promise<ReadonlyMap<string, BoardItem>> {
