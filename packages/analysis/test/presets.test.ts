@@ -4,7 +4,6 @@ import { presetMax, PRESETS, presetSource, scanHit, type PresetId } from '../src
 
 const DAY = { timeframe: '1D', within: 1 } as const;
 
-/** 60 nến; `closeAt` và `volumeAt` cho giá và khối lượng từng nến. */
 function hit(
     id: PresetId,
     value: number,
@@ -46,7 +45,7 @@ describe('presets', () => {
     });
 
     it.each(PRESETS)('a value outside the bounds is refused: $id', ({ id, min, max }) => {
-        // Ô trống đọc thành 0 hay NaN: không được lặng lẽ lọc theo số đó.
+        // Ô trống đọc thành 0 hay NaN.
         const wrong = [min - 0.5, max + 0.5, 0, Number.NaN, Number.POSITIVE_INFINITY];
         for (const value of [...wrong, null, '20'])
             expect(() => presetSource(id, value as number, DAY), String(value)).toThrow(RangeError);

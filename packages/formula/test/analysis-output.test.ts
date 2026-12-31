@@ -37,11 +37,6 @@ function codes(source: string): string[] {
     return compile(HEADER + source).diagnostics.map((item) => item.code);
 }
 
-/**
- * `filter` and `column` — what a formula produces when it is being run as a
- * scan rather than drawn as an indicator, using the same evaluation model
- * that serves plotting and the other run modes.
- */
 describe('analysis output', () => {
     describe('filter', () => {
         it('reports the bars where the condition held', () => {
@@ -50,20 +45,15 @@ describe('analysis output', () => {
         });
 
         it('treats an absent value as not matching', () => {
-            // A bar the formula could not decide about is not a hit. Reporting it
-            // as one is how a scan returns symbols the author never asked for.
             const result = output('filter(sma(close, 3) > 100)');
             expect(result.filter?.slice(0, 2)).toEqual([false, false]);
         });
 
         it('is absent when the formula declares none', () => {
-            // An indicator is not a scan. A missing filter is not "nothing
-            // matched"; it is a formula that was never asked the question.
             expect(output('plot(close)').filter).toBeNull();
         });
 
         it('refuses a second filter', () => {
-            // Two conditions with no rule for which wins.
             expect(codes('filter(close > 1)\nfilter(close > 2)')).toContain(
                 DIAGNOSTIC_CODES.duplicateDeclaration,
             );
@@ -83,8 +73,6 @@ describe('analysis output', () => {
         });
 
         it('keeps the order they were written in', () => {
-            // A research table whose columns reshuffle between runs is one nobody
-            // can read twice.
             const result = output('column("A", close)\ncolumn("B", volume)\ncolumn("C", high)');
             expect(result.columns.map((entry) => entry.name)).toEqual(['A', 'B', 'C']);
         });
@@ -107,8 +95,6 @@ describe('analysis output', () => {
         });
 
         it('falls back rather than failing on a format it does not know', () => {
-            // The checker reports the misspelling. Refusing to produce the column
-            // would punish the reader for the author's typo.
             const result = output('column("X", close, format = "nonsense")');
             expect(result.columns[0]!.format).toBe('number');
         });

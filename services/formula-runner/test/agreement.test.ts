@@ -69,7 +69,8 @@ describe('agrees with the browser on every timeframe', () => {
         ['6M', 180 * 1440],
     ])('interval() on %s is %i minutes, wherever the bars start', (timeframe, minutes) => {
         const source = 'indicator("I")\nplot(interval())';
-        // Bỏ dần từng phiên đầu: có lần hai nến đầu cách nhau qua cuối tuần, có lần chỉ còn một nến.
+        // Bỏ dần từng phiên đầu: có lần hai nến đầu cách nhau qua cuối tuần, có lần chỉ còn một
+        // nến.
         for (const from of [0, 1, 2, 3, 4, CHART_BARS.bars.length - 1]) {
             const bars = { ...CHART_BARS, bars: CHART_BARS.bars.slice(from) };
             const { output } = onServer({ root: { source, imports: [] }, timeframe, bars });

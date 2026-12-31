@@ -27,8 +27,8 @@ function weighted(context: Context, source: Value | null, length: number | null)
 }
 
 /**
- * Where a recursive average may start: the bar that completes the first run of
- * `length` values, or -1. Built on another indicator, a series opens with gaps.
+ * Nến hoàn tất chuỗi `length` giá trị liền nhau đầu tiên, hoặc -1. Dãy của một chỉ báo khác mở đầu
+ * bằng khoảng trống.
  */
 function firstWindow(context: Context, length: number, read: (bar: number) => number): number {
     let run = 0;
@@ -40,13 +40,7 @@ function firstWindow(context: Context, length: number, read: (bar: number) => nu
     return -1;
 }
 
-/**
- * Wilder's relative strength.
- *
- * The two ends are stated rather than computed: a window of nothing but gains
- * divides by a zero average loss, and the answer there is 100, not infinity
- * and not a gap.
- */
+/** RSI của Wilder. Cửa sổ chỉ có tăng cho 100, đứng yên cho 50. */
 function relativeStrength(
     context: Context,
     source: Value | null,
@@ -89,12 +83,6 @@ function strengthIndex(averageGain: number, averageLoss: number): number {
     return normalize(100 - 100 / (1 + averageGain / averageLoss));
 }
 
-/**
- * Average true range.
- *
- * The first bar has no bar before it, so its true range is its own high less
- * its own low — the gap-aware terms need a previous close and there isn't one.
- */
 export function averageTrueRange(context: Context, length: number | null): Float64Array {
     const out = context.allocate();
     if (length === null) return out;
@@ -138,8 +126,6 @@ export const INDICATOR_BUILTINS: Readonly<Record<string, Implementation>> = {
             context.step(1);
             const now = at(source, index);
             const before = at(source, index - length);
-            // Division by zero is absence, which is what a percentage change from
-            // nothing honestly is.
             if (isNA(now) || isNA(before) || before === 0) continue;
             out[index] = normalize((100 * (now - before)) / before);
         }
@@ -186,8 +172,7 @@ export const INDICATOR_BUILTINS: Readonly<Record<string, Implementation>> = {
             if (!complete) continue;
 
             const last = close[index] ?? NA;
-            // A flat window has no range to place the close within, so there is no
-            // percentage to report — not fifty, which would claim the middle.
+            // Cửa sổ phẳng không có biên độ: khoảng trống, không phải 50.
             if (isNA(last) || top === bottom) continue;
             raw[index] = normalize((100 * (last - bottom)) / (top - bottom));
         }

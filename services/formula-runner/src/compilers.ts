@@ -5,8 +5,7 @@ import { createPool, LostError, type Pool } from './pool';
 export const MAX_QUEUE = 8;
 
 /**
- * Nhóm worker biên dịch. Quá giờ, sập, hết bộ nhớ hay `TOO_COMPLEX` thì worker bị thay và câu trả
- * lời là `TOO_COMPLEX`.
+ * Quá giờ, sập, hết bộ nhớ hay `TOO_COMPLEX` thì worker bị thay và câu trả lời là `TOO_COMPLEX`.
  *
  * `entry` gửi `'ready'` khi nạp xong, rồi trả đúng một `CompileReply` cho mỗi mã nguồn nhận được.
  */
@@ -24,11 +23,11 @@ export function createCompilers(
         queue: MAX_QUEUE,
         start(events) {
             const worker = new Worker(entry, {
-                // Khoá nội bộ nằm trong biến môi trường; mã chạy đầu vào của người lạ không cần thấy.
+                // Khoá nội bộ nằm trong biến môi trường.
                 env: {},
-                // Chỉ chặn được nhiều đối tượng nhỏ. Một mảng hay một `Map` phình to làm chết cả
-                // tiến trình (mã 134), còn `ArrayBuffer` không được tính. Bộ biên dịch không tới
-                // được mức đó; công thức chạy trên nến thật thì có, nên nó chạy ở `children.ts`.
+                // Chỉ chặn được nhiều đối tượng nhỏ: một mảng hay một `Map` phình to vẫn làm chết
+                // cả tiến trình (mã 134), còn `ArrayBuffer` không được tính. Việc chạy công thức vì
+                // thế nằm ở `children.ts`.
                 resourceLimits: { maxOldGenerationSizeMb: 128 },
             });
             worker.on('message', (message: 'ready' | CompileReply) => {

@@ -1,8 +1,7 @@
-/** Nạp xong một thành viên mất dưới một giây; quá đây là hỏng, không phải chậm. */
 const BOOT_MS = 10_000;
 const RETRY_BOOT_MS = 1_000;
 
-/** Lỗi của dịch vụ, không phải của công thức: người gọi nên thử lại. */
+/** Việc chưa chạy: người gọi nên thử lại. */
 export class BusyError extends Error {
     override name = 'BusyError';
     constructor() {
@@ -19,9 +18,8 @@ export class LostError extends Error {
 }
 
 export interface Pool<Job, Reply> {
-    /** Chưa tới lượt mà hết chỗ, hết hạn chờ hay `signal` huỷ thì là `BusyError`. */
+    /** `BusyError` khi hết chỗ, hết hạn chờ hay `signal` huỷ lúc chưa tới lượt. */
     run(job: Job, signal?: AbortSignal): Promise<Reply>;
-    /** Dừng mọi thành viên; việc đang chờ bị từ chối. */
     close(): Promise<void>;
 }
 
@@ -37,7 +35,7 @@ export interface MemberEvents<Reply> {
     ready(): void;
     /** `spent`: sau câu trả lời này thì thay thành viên khác. */
     reply(reply: Reply, spent: boolean): void;
-    /** Ghi lại lý do nó tự chết. Chỉ được là loại lỗi: thông báo có thể nhắc lại công thức. */
+    /** Chỉ ghi loại lỗi: thông báo có thể nhắc lại công thức. */
     failed(kind: string | number): void;
     /** Bỏ nó ngay, kể cả khi đang chạy. */
     kill(kind: string): void;
@@ -45,7 +43,6 @@ export interface MemberEvents<Reply> {
 }
 
 export interface PoolOptions<Job, Reply> {
-    /** Tên trong log. */
     readonly label: string;
     readonly size: number;
     readonly timeoutMs: number;
@@ -59,7 +56,7 @@ export interface PoolOptions<Job, Reply> {
 
 interface Task<Job, Reply> {
     readonly job: Job;
-    /** Đồng hồ chờ; phải tắt khi rời hàng, vì nó giữ cả `job` trong bộ nhớ. */
+    /** Phải tắt khi rời hàng, vì nó giữ cả `job` trong bộ nhớ. */
     waiting?: ReturnType<typeof setTimeout>;
     /** Có khi đang chạy. */
     cancel?: (() => void) | undefined;
@@ -68,8 +65,8 @@ interface Task<Job, Reply> {
 }
 
 /**
- * `size` thành viên, mỗi thành viên một việc. Thành viên quá `timeoutMs`, sập hay đã dùng xong thì
- * bị bỏ, và cái mới làm tiếp hàng đợi. Chờ quá `waitMs` là `BusyError`.
+ * Thành viên quá `timeoutMs`, sập hay `spent` thì bị bỏ, và cái mới làm tiếp hàng đợi. Chờ quá
+ * `waitMs` là `BusyError`.
  */
 export function createPool<Job, Reply>(opts: PoolOptions<Job, Reply>): Pool<Job, Reply> {
     const queue: Task<Job, Reply>[] = [];
@@ -97,8 +94,8 @@ export function createPool<Job, Reply>(opts: PoolOptions<Job, Reply>): Pool<Job,
     };
 
     /**
-     * Chưa nạp xong đã hỏng: lỗi của dịch vụ, đừng quay vòng nóng. Hàng đợi chỉ bị từ chối khi không
-     * còn thành viên nào đang chạy hay đang nạp.
+     * Hỏng khi chưa nạp xong thì chờ rồi mới thử lại, tránh vòng lặp nóng. Hàng đợi chỉ bị từ chối
+     * khi không còn thành viên nào đang chạy hay đang nạp.
      */
     const retry = () => {
         if (members.size === 0) refuseQueue();
@@ -106,7 +103,6 @@ export function createPool<Job, Reply>(opts: PoolOptions<Job, Reply>): Pool<Job,
     };
 
     const spawn = () => {
-        // Đóng trong lúc chờ nạp lại.
         if (closed) return;
         let member: Member<Job>;
         let task: Task<Job, Reply> | null = null;
@@ -172,7 +168,6 @@ export function createPool<Job, Reply>(opts: PoolOptions<Job, Reply>): Pool<Job,
                 },
             });
         } catch (error) {
-            // Hệ điều hành không cho thêm tiến trình, thường vì hết bộ nhớ.
             log((error as NodeJS.ErrnoException).code ?? 'unknown');
             return retry();
         }

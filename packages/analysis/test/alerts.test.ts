@@ -25,7 +25,7 @@ function barAt(time: number, close = 50): Bar {
 const daysOf = (count: number): Bar[] =>
     Array.from({ length: count }, (_v, index) => barAt(index * DAY));
 
-/** Các ngày làm việc từ `from` tới `to`, bỏ kỳ nghỉ Tết 16–20/02/2026. */
+/** Các ngày làm việc, bỏ kỳ nghỉ 16–20/02/2026. */
 function sessions2026(from: string, to: string): Bar[] {
     const bars: Bar[] = [];
     for (let time = Date.parse(from); time <= Date.parse(to); time += DAY) {
@@ -41,7 +41,7 @@ const sloped = (anchors: Anchors, log = false): LineGeometry => ({ anchors, flat
 
 const on = (date: string, price: number) => ({ time: sessionTime(date), price });
 
-/** Giá của đường tại từng nến, đọc từ điểm ảnh mà biểu đồ thật vẽ ra. */
+/** Đọc từ điểm ảnh mà biểu đồ thật vẽ ra. */
 function drawnLevels(anchors: Anchors, bars: readonly Bar[], log: boolean): number[] {
     const store = new BarSeriesStore();
     store.setData(bars);
@@ -152,7 +152,7 @@ describe('lineLevels', () => {
         'on grouped %s bars the line sits where the chart draws it',
         (tf) => {
             const bars = aggregateBars(sessions2026('2025-06-02', '2026-04-15'), tf);
-            // Điểm neo đặt trên nến ngày rơi vào giữa một nến gộp; điểm sau nằm trong nến gộp cuối.
+            // Điểm neo đầu rơi vào giữa một nến gộp; điểm sau nằm trong nến gộp cuối.
             const anchorsInside = [on('2025-09-04', 50), on('2026-04-15', 60)];
             const firstBar = bars.findIndex((bar) => bar.time >= anchorsInside[0]!.time);
             expectAsDrawn(sloped(anchorsInside), bars, firstBar);
@@ -188,7 +188,7 @@ describe('alertGeometry', () => {
             alertGeometry({ kind: 'horizontalRay', anchors: [{ time, price: 42.05 }] }, log)!;
         for (const log of [false, true]) {
             expect(lineLevels(ray(DAY, log), daysOf(4))).toEqual([null, 42.05, 42.05, 42.05]);
-            // Đặt ở khoảng trống bên phải: chưa có mức cho tới phiên nó bắt đầu.
+            // Khoảng trống bên phải: chưa có mức cho tới phiên nó bắt đầu.
             expect(lineLevels(ray(3.5 * DAY, log), daysOf(3))).toEqual([null, null, null]);
             expect(lineLevels(ray(3.5 * DAY, log), daysOf(5))).toEqual([
                 null,
@@ -244,7 +244,6 @@ describe('alertGeometry', () => {
     });
 
     it('a line drawn from right to left cannot be watched', () => {
-        // Tia đi về quá khứ: không phiên nào sau này chạm được nó.
         expect(alertGeometry({ kind: 'ray', anchors: backward }, false)).toBeNull();
         expect(lineLevels(sloped(backward), daysOf(3))).toEqual([null, null, null]);
     });
@@ -263,7 +262,7 @@ describe('alertGeometry', () => {
     });
 });
 
-/** Các phiên báo khi mức đứng yên ở 100, cảnh báo đặt ở phiên `armed`. */
+/** Mức đứng yên ở 100, cảnh báo đặt ở phiên `armed`. */
 function fired(
     closes: readonly (number | null)[],
     condition: AlertCondition,
@@ -279,7 +278,7 @@ function fired(
     );
 }
 
-/** Dãy số giả ngẫu nhiên lặp lại được, trong [0, 1). */
+/** Giả ngẫu nhiên lặp lại được, trong [0, 1). */
 function randomFrom(seed: number): () => number {
     let state = seed;
     return () => {
@@ -313,7 +312,7 @@ describe('firedAt', () => {
         expect(fired([90, 100, 110], 'CROSS')).toEqual([1]);
         expect(fired([90, 100, 100, 110], 'CROSS')).toEqual([1]);
         expect(fired([110, 100, 90], 'CROSS_DOWN')).toEqual([1]);
-        // Lần chạm đã xét ở lượt trước cũng không được báo lại.
+        // Lần chạm đã xét ở lượt trước.
         expect(fired([90, 100, 110], 'CROSS', 0, 1)).toEqual([]);
     });
 
@@ -326,7 +325,6 @@ describe('firedAt', () => {
     it('starting exactly on the level still fires when the price leaves it', () => {
         expect(fired([100, 105], 'CROSS_UP')).toEqual([1]);
         expect(fired([100, 105], 'CROSS_DOWN')).toEqual([]);
-        // Trước đó giá ở phía nào cũng vậy: với người đặt, giá đi từ mức ra.
         for (const earlier of [90, 110]) {
             expect(fired([earlier, 100, 105], 'CROSS_UP', 1)).toEqual([2]);
             expect(fired([earlier, 100, 95], 'CROSS_DOWN', 1)).toEqual([2]);
@@ -350,10 +348,8 @@ describe('firedAt', () => {
     });
 
     it('set before the bars sent, the first bar is its first session', () => {
-        // Cắt: phiên đầu chỉ cho biết giá đang ở phía nào.
         expect(fired([110, 90], 'CROSS', -1)).toEqual([1]);
         expect(fired([100, 105], 'CROSS_UP', -1)).toEqual([1]);
-        // Trên, dưới: đang đúng từ phiên đầu, và phiên ấy đã xét thì không báo lại.
         expect(fired([110, 111], 'ABOVE', -1)).toEqual([0]);
         expect(fired([110, 111, 112], 'ABOVE', -1, 1)).toEqual([]);
         expect(fired([110, 90, 112], 'ABOVE', -1, 1)).toEqual([2]);
@@ -425,7 +421,7 @@ describe('firedAt', () => {
         expect(firedAt([110, 90, 110, 90, 110], levels, 'CROSS', 0, 0)).toEqual([]);
         expect(firedAt([110, 110], [null, null], 'ABOVE', 0, 0)).toEqual([]);
         expect(firedAt([110, Number.NaN], [100, 100], 'BELOW', 0, 0)).toEqual([]);
-        // Giá đi qua mức trong khoảng trống: so với phiên gần nhất có số.
+        // Giá đi qua mức trong khoảng trống.
         expect(firedAt([90, 90, 110], levels.slice(0, 3), 'CROSS_UP', 0, 0)).toEqual([2]);
         // Phiên đặt không có số: phía của giá lấy từ phiên có số gần nhất trước nó.
         expect(firedAt([90, 90, 110], levels.slice(0, 3), 'CROSS_UP', 1, 1)).toEqual([2]);
@@ -437,7 +433,6 @@ describe('firedAt', () => {
         const still = level.map(() => 47.05);
         expect(firedAt(still, level, 'CROSS', 0, 0)).toEqual([]);
         expect(firedAt(still, level, 'ABOVE', 0, 0)).toEqual([]);
-        // Bước giá nhỏ nhất vẫn là một bước.
         expect(firedAt([47.05, 47.06], [47.05, 47.05], 'CROSS_UP', 0, 0)).toEqual([1]);
     });
 
@@ -455,7 +450,7 @@ describe('conditionFiredAt', () => {
     it('already true fires on the first session after it was set, then only when it starts again', () => {
         expect(conditionFiredAt([true, true, true, false, true], 0, 0)).toEqual([1, 4]);
         expect(conditionFiredAt([true, true, true, false, true], 1, 0)).toEqual([4]);
-        // Đúng ở phiên đặt nhưng hết đúng ngay phiên sau, như một lần cắt: không báo.
+        // Đúng ở phiên đặt nhưng hết đúng ngay phiên sau.
         expect(conditionFiredAt([true, false, false], 0, 0)).toEqual([]);
         expect(conditionFiredAt([true, true], -1, -1)).toEqual([0]);
         expect(conditionFiredAt([], -1, -1)).toEqual([]);

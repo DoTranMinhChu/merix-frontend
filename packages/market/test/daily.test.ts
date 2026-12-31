@@ -105,10 +105,10 @@ describe('daily', () => {
         expect(periodStart(sessionTime('2026-12-20'), '1W')).toBe(sessionTime('2026-12-14'));
         expect(periodStart(thursday, '1M')).toBe(sessionTime('2026-12-01'));
         expect(periodStart(sessionTime('2026-01-15'), '1M')).toBe(sessionTime('2026-01-01'));
-        // 00:30 thứ Hai 21/12 giờ Việt Nam vẫn là chủ nhật theo UTC: phải ra tuần mới.
+        // 00:30 thứ Hai 21/12 giờ Việt Nam vẫn là chủ nhật theo UTC.
         const mondayVn = sessionTime('2026-12-21') + 30 * 60_000;
         expect(periodStart(mondayVn, '1W')).toBe(sessionTime('2026-12-21'));
-        // 00:30 ngày 01/12 giờ Việt Nam vẫn là 30/11 theo UTC: phải ra tháng 12.
+        // 00:30 ngày 01/12 giờ Việt Nam vẫn là 30/11 theo UTC.
         expect(periodStart(sessionTime('2026-12-01') + 30 * 60_000, '1M')).toBe(
             sessionTime('2026-12-01'),
         );
@@ -116,7 +116,7 @@ describe('daily', () => {
 });
 
 describe('custom timeframe groups', () => {
-    /** Các phiên thứ Hai tới thứ Sáu từ `from` tới `to`. */
+    /** Các phiên thứ Hai tới thứ Sáu. */
     const weekdays = (from: string, to: string): Bar[] => {
         const out: Bar[] = [];
         for (let day = Date.parse(from); day <= Date.parse(to); day += 86_400_000) {

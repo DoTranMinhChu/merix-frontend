@@ -3,13 +3,7 @@ import { parse } from '../src/parser.js';
 import type { Expression, Statement } from '../src/ast.js';
 import { DIAGNOSTIC_CODES } from '../src/diagnostics.js';
 
-/**
- * Render an expression as an s-expression.
- *
- * Precedence and associativity are claims about tree shape, and a deep object
- * matcher buries the shape under twenty lines of spans. `(+ 1 (* 2 3))` says
- * the same thing in a line a reader can check at a glance.
- */
+/** Biểu thức thành s-expression, để so hình dạng cây: `(+ 1 (* 2 3))`. */
 function sexp(node: Expression): string {
     switch (node.kind) {
         case 'number':
@@ -37,7 +31,6 @@ function sexp(node: Expression): string {
     }
 }
 
-/** Parse one expression, through the assignment that is the only way in. */
 function shape(source: string): string {
     const program = parse(`x = ${source}`);
     const first = program.statements[0];

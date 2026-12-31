@@ -13,8 +13,6 @@ describe('timeframes', () => {
         expect(timeframeParts('1M')).toEqual({ count: 1, unit: 'month' });
         expect(timeframeParts('1m')).toEqual({ count: 1, unit: 'minute' });
         expect(stepMsFor('1m')).toBe(60_000);
-        // Nominal, for ordering and for "is this daily or longer": a month is no
-        // fixed number of milliseconds, and nothing here pretends it is.
         expect(stepMsFor('1M')).toBeGreaterThan(stepMsFor('1W'));
         expect(stepMsFor('1M')).toBeGreaterThanOrEqual(28 * DAY);
     });

@@ -25,12 +25,11 @@ function barsOf(rows: readonly Row[]): TestBar[] {
     }));
 }
 
-/** Nến mở và đóng cùng giá, có biên độ để không bị coi là phiên một giá. */
+/** Có biên độ để không bị coi là phiên một giá. */
 function flat(prices: readonly number[]): TestBar[] {
     return barsOf(prices.map((p) => [p, p + 0.5, p - 0.5, p]));
 }
 
-/** Phiên chỉ có một mức giá. */
 const single = (price: number): Row => [price, price, price, price];
 
 /** `B` mua, `S` bán, `X` cả hai, `.` không có gì. */
@@ -72,13 +71,13 @@ function run(
 
 const profitOf = (result: Simulation) => result.trades.reduce((sum, t) => sum + t.profit, 0);
 
-/** Dãy số giả ngẫu nhiên cố định, để test nào hỏng cũng dựng lại được. */
+/** Giả ngẫu nhiên lặp lại được. */
 function random(seed: number): () => number {
     let state = seed;
     return () => (state = (state * 48_271) % 2_147_483_647) / 2_147_483_647;
 }
 
-/** Thị trường giả có đủ thứ khó: trần sàn cứng, ngừng giao dịch, thiếu giá mở cửa. */
+/** Có đủ phiên trần sàn cứng, ngừng giao dịch, thiếu giá mở cửa. */
 function market(
     seed: number,
     length: number,
@@ -105,7 +104,7 @@ function market(
 }
 
 describe('a worked example', () => {
-    // Vốn 10.000 nghìn đồng, phí 0,15%, thuế bán 0,1%, trượt giá 0,1%, lô 100, T+3 mới bán được.
+    // Phí 0,15%, thuế bán 0,1%, trượt giá 0,1%.
     const bars = barsOf([
         [20, 20.5, 19.5, 20], //      0: trước khoảng chọn, có tín hiệu mua
         [20, 20.4, 19.8, 20.2], //    1: nến đầu khoảng, có tín hiệu mua
@@ -173,13 +172,11 @@ describe('a worked example', () => {
     it('has the report computed by hand', () => {
         const stats = report(result, bars, REAL, '1D', 1, 8);
         expect(stats.totalReturn).toBeCloseTo(-0.10478272, 10);
-        // Mua ở nến 2, nến sớm nhất chiến lược mua được: 20,5 × 1,001 × 1,0015 = 20,55128075;
-        // bán 18,6 × 0,999 × 0,9975 = 18,5349465.
+        // Mua ở nến 2: 20,5 × 1,001 × 1,0015 = 20,55128075; bán 18,6 × 0,999 × 0,9975 = 18,5349465.
         expect(stats.holdReturn).toBeCloseTo(18.5349465 / 20.55128075 - 1, 10);
         // Đỉnh 10.000, đáy 8.555,7047.
         expect(stats.maxDrawdown).toBeCloseTo(0.14442953, 10);
         expect(stats.openProfit).toBeCloseTo(396.4681, 7);
-        // Tám phiên không đủ để quy ra năm.
         expect(stats).toMatchObject({
             trades: 1,
             winRate: 0,
@@ -332,7 +329,6 @@ describe('money', () => {
             if (result.trades.at(-1)!.open) open += 1;
             expect(result.equity.at(-1)).toBeCloseTo(REAL.capital + profitOf(result), 6);
 
-            // Báo cáo tách lệnh còn mở ra mà không làm mất đồng nào.
             const stats = report(result, bars, REAL, '1D', 0, 149);
             const closed = profitOf({ ...result, trades: result.trades.filter((t) => !t.open) });
             expect(stats.openProfit === null).toBe(!result.trades.at(-1)!.open);
@@ -435,10 +431,8 @@ describe('Vietnamese settlement', () => {
     });
 
     it('an early sell signal waits', () => {
-        // Chỉ có đúng một tín hiệu, ngay ở nến mua.
         const result = run(flat([10, 10, 11, 12, 13, 14]), 'BS....', daily);
         expect(result.trades[0]).toMatchObject({ exitTime: 4 * DAY, open: false });
-        // Chờ hàng về không phải lệnh hụt.
         expect(result.missed).toEqual({ locked: 0, noTrading: 0, tooSmall: 0 });
     });
 
@@ -456,7 +450,7 @@ describe('Vietnamese settlement', () => {
 describe('grouped bars follow their first session', () => {
     const weekly: Rules = { ...FREE, settle: 1, grouped: true };
     type Session = readonly [date: string, open: number, more?: Partial<TestBar>];
-    /** Nến tuần gộp thật từ các phiên; giá đóng cửa bằng giá mở cửa, có biên độ. */
+    /** Gộp thật từ các phiên; giá đóng cửa bằng giá mở cửa, có biên độ. */
     const weeksOf = (sessions: readonly Session[]): TestBar[] =>
         aggregateBars(
             sessions.map(([date, open, more]) => ({
@@ -542,7 +536,6 @@ describe('grouped bars follow their first session', () => {
         expect(exit(1)).toBe(sessionTime('2026-03-02'));
     });
 
-    /** Chạy cả mô phỏng lẫn báo cáo: hai nơi luật gặp nến. */
     const both = (bars: readonly TestBar[], rules: Rules, message: RegExp) => {
         const equity = bars.map(() => rules.capital);
         const missed = { locked: 0, noTrading: 0, tooSmall: 0 };
@@ -556,7 +549,6 @@ describe('grouped bars follow their first session', () => {
 
     it('grouped rules refuse a bar that lost its first session or session count', () => {
         const bars = after(['2026-06-08', 10.7, one(10.7)]);
-        // Chỉ một nến thiếu, và là nến cuối, cũng đủ để từ chối.
         const without = (...fields: ('first' | 'sessions')[]) =>
             bars.map((bar, index) =>
                 index === 1
@@ -608,7 +600,6 @@ describe('sessions nobody could trade', () => {
         const bought = (volume: number) => run(barsOf([day(1_000), day(volume)]), 'B.');
         expect(bought(99)).toMatchObject({ trades: [], missed: { noTrading: 1 } });
         expect(bought(100).trades).toHaveLength(1);
-        // Bán thì thử lại ở phiên sau.
         const sold = run(barsOf([1_000, 1_000, 1_000, 3, 100].map(day)), 'B.S..');
         expect(sold.trades[0]).toMatchObject({ exitTime: 4 * DAY, open: false });
         expect(sold.missed.noTrading).toBe(1);
@@ -653,7 +644,7 @@ describe('sessions nobody could trade', () => {
     });
 
     it('compares with the last known close, also before the chosen range', () => {
-        // Nến 1 không có giá: phiên trần ở nến 2 phải so với 10 của nến 0.
+        // Nến 1 không có giá: nến 2 phải so với 10 của nến 0.
         const gap = barsOf([[10, 10.5, 9.5, 10], [NaN, NaN, NaN, NaN, 0], single(10.7)]);
         expect(run(gap, '.B.').missed.locked).toBe(1);
     });
@@ -725,7 +716,6 @@ describe('sessions nobody could trade', () => {
         expect(result.equity).toEqual([10_000, 10_000, 10_000]);
         expect(result.trades[0]).toMatchObject({ exitPrice: 10, profit: 0, open: true });
         expect(report(result, bars, FREE, '1D', 0, 2).holdReturn).toBe(0);
-        // Giá để định giá là giá thị trường lúc mua, chưa cộng trượt giá.
         const slipped = run(bars, 'B..', { ...FREE, slippage: 0.01 });
         expect(slipped.equity[1]).toBeCloseTo(10_000 - 900 * 0.1, 8);
     });
@@ -738,7 +728,6 @@ describe('sessions nobody could trade', () => {
             const at = (...indexes: number[]) =>
                 traded.map((bar, i) => (indexes.includes(i) ? { ...halted, time: bar.time } : bar));
             const buying = run(at(1), 'B....');
-            // Mua hụt thì bỏ, không dời sang phiên sau.
             expect(buying.trades).toEqual([]);
             expect(buying.missed.noTrading).toBe(1);
             const selling = run(at(3), 'B.S..');

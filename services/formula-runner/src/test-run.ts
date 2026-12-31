@@ -27,7 +27,7 @@ import { counted, isObject, linker, open, refuse, type Counted, type Refusal } f
 import type { RunBody } from './run';
 
 export interface TestInput {
-    /** `capital` bằng nghìn đồng, cùng đơn vị với giá trên biểu đồ. */
+    /** `capital` bằng nghìn đồng. */
     readonly rules: Omit<Rules, 'lot' | 'settle' | 'grouped'>;
     /** `YYYY-MM-DD`: mua bán từ nến đầu tiên không sớm hơn ngày này; chỉ báo tính trên cả lịch sử. */
     readonly from: string;
@@ -56,7 +56,7 @@ export const isTest = (test: unknown): test is TestInput =>
     Number.isFinite(sessionTime(test.from)) &&
     (test.grid === null || (Array.isArray(test.grid) && test.grid.every(isObject)));
 
-/** Mua bán thử một chiến lược. Dãy tín hiệu không bao giờ rời hàm này. */
+/** Dãy tín hiệu không được rời hàm này. */
 export const testJob = ({
     root,
     programs,
@@ -97,7 +97,8 @@ export const testJob = ({
         const from = found === -1 ? grouped.length : found;
         const last = grouped.length - 1;
 
-        // Mọi tổ hợp chung một đồng hồ: tiến trình bị giết giữa chừng thì mất cả bảng lẫn số lượt gọi.
+        // Mọi tổ hợp chung một đồng hồ: tiến trình bị giết giữa chừng thì mất cả bảng lẫn số lượt
+        // gọi.
         const deadline = Date.now() + USER_LIMITS.milliseconds!;
         const trade = (
             given: RunBody['params'],

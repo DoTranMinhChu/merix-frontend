@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { alertsBytes, type AlertCheck, type AlertsReply } from '../src/alerts';
 import { frame, longHistory, stored } from './fixtures/programs';
 
-/** Phiên thứ `i` của mã bịa: mỗi ngày một phiên, kể cả cuối tuần. */
+/** Mỗi ngày một phiên, kể cả cuối tuần. */
 const day = (i: number) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10);
 const closes = (values: readonly number[]): DailyBarsPayload => ({
     unit: 'VND',
@@ -89,7 +89,6 @@ describe('alerts', () => {
             { id: 11, fires: [fire(6, 22, 21), fire(8, 23, 21)], problem: null },
             // Đường tăng 1 mỗi phiên: phiên 6 ở 20,5, phiên 7 ở 21,5, phiên 8 ở 22,5.
             { id: 12, fires: [fire(7, 20, 21.5)], problem: null },
-            // Chạm đúng 22 cũng là cắt; phiên 8 đi từ dưới lên.
             { id: 13, fires: [fire(6, 22, 22), fire(8, 23, 22)], problem: null },
             { id: 14, fires: [fire(8, 23, 46)], problem: null },
             { id: 15, fires: [fire(6, 22, null), fire(8, 23, null)], problem: null },
@@ -110,7 +109,6 @@ describe('alerts', () => {
         const holds = { ...draft('indicator("F")\nfilter(close > 1)'), condition: null };
         expect(firesOf(holds)).toEqual([fire(6, 22, null)]);
         expect(firesOf({ level: 1, condition: 'ABOVE' })).toEqual([fire(6, 22, 1)]);
-        // Đã báo ở phiên 6 rồi: xét tiếp từ phiên 6 thì im.
         expect(firesOf({ ...holds, after: day(6) })).toEqual([]);
     });
 
@@ -138,7 +136,7 @@ describe('alerts', () => {
         });
         // Đường ở phiên 6 là giá phiên 5, ở phiên 8 là giá phiên 7.
         expect(firesOf(shifted(1))).toEqual([fire(6, 22, 20), fire(8, 23, 20)]);
-        // Ở các phiên mới nhất đường này chưa có giá trị: cảnh báo sẽ nằm đó mà không bao giờ báo.
+        // Ở các phiên mới nhất đường này chưa có giá trị.
         expect(check([alert(1, shifted(-2))])).toEqual([{ id: 1, fires: [], problem: 'FAILED' }]);
     });
 });
@@ -295,7 +293,6 @@ describe('a body', () => {
         expect(reply([])!.toString()).toBe('{"results":[]}');
         for (const head of [{ alerts: {} }, { alerts: [null] }, { alerts: [{ id: 'x' }] }])
             expect(reply([], undefined, head), JSON.stringify(head)).toBeNull();
-        // Cảnh báo chỉ xét theo nến ngày.
         expect(reply([], undefined, { timeframe: '1W' })).toBeNull();
         expect(alertsBytes(frame({ timeframe: '1D' }, { A: longHistory(3) }))).toBeNull();
         expect(alertsBytes(Buffer.from('{}'))).toBeNull();

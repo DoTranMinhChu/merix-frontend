@@ -6,33 +6,23 @@ import { Budget, DEFAULT_LIMITS } from '../src/runtime/budget.js';
 import { fromBars, isNA } from '../src/runtime/values.js';
 import type { BarField } from '../src/ir.js';
 
-/**
- * The P0 catalogue of built-in functions.
- *
- * Listed here rather than inferred, so there is a test that fails until the
- * catalogue is complete, not a judgement about whether it feels complete.
- */
+/** Liệt kê bằng tay để thiếu hàm nào thì test đỏ. */
 const P0_CATALOGUE = [
-    // 4.1 moving averages and trend
     'sma',
     'ema',
     'wma',
     'wilders',
-    // 4.2 momentum and oscillators
     'rsi',
     'macd',
     'stochastic',
     'roc',
     'momentum',
-    // 4.3 volatility and bands
     'atr',
     'stdev',
     'bbands',
-    // 4.4 directional
     'adx',
     'plusDI',
     'minusDI',
-    // 4.5 array and series operations
     'ref',
     'highest',
     'lowest',
@@ -48,7 +38,6 @@ const P0_CATALOGUE = [
     'iif',
     'nz',
     'lastValue',
-    // 4.7 math
     'abs',
     'sqrt',
     'pow',
@@ -88,7 +77,6 @@ function call(name: string, args: readonly (Value | null)[], bars: Bars = {}): V
     const implementation = IMPLEMENTATIONS.get(name);
     if (implementation === undefined) throw new Error(`no implementation for ${name}`);
     const produced = implementation(contextFor(bars, length), args);
-    // The catalogue is numbers; colours have their own suite.
     if (
         typeof produced === 'object' &&
         !(produced instanceof Float64Array) &&
@@ -128,7 +116,7 @@ function rounded(values: (number | null)[], places = 4): (number | null)[] {
     return values.map((value) => (value === null ? null : Math.round(value * factor) / factor));
 }
 
-/** A strictly rising instrument — every bar up, no down moves at all. */
+/** Nến nào cũng tăng. */
 function rising(count: number): Bars {
     return {
         open: Array.from({ length: count }, (_, i) => 100 + i),
@@ -152,7 +140,7 @@ describe('the P0 catalogue', () => {
 
 describe('trend', () => {
     it("smooths Wilder's way, seeded from the simple average", () => {
-        // alpha = 1/2; seed 1.5 at bar 1, then 3*.5 + 1.5*.5, and so on.
+        // alpha = 1/2; khởi đầu 1,5 ở nến 1, rồi 3 × 0,5 + 1,5 × 0,5, cứ thế.
         expect(rounded(run('wilders', [series([1, 2, 3, 4, 5]), 2]))).toEqual([
             null,
             1.5,
@@ -177,7 +165,7 @@ describe('momentum', () => {
     });
 
     it("reports stochastic %K against the window's range", () => {
-        // HH 12, LL 8, close 11 -> 100 * (11 - 8) / (12 - 8)
+        // HH 12, LL 8, đóng cửa 11 -> 100 * (11 - 8) / (12 - 8)
         const bars = { high: [10, 12], low: [8, 9], close: [9, 11] };
         expect(field('stochastic', 'k', [2, 2, 1], bars)).toEqual([null, 75]);
     });
@@ -199,7 +187,7 @@ describe('momentum', () => {
 
 describe('volatility', () => {
     it('measures the population standard deviation of the window', () => {
-        // The textbook set: mean 5, variance 4, deviation 2.
+        // Trung bình 5, phương sai 4.
         const values = run('stdev', [series([2, 4, 4, 4, 5, 5, 7, 9]), 8]);
         expect(rounded(values).at(-1)).toBe(2);
     });
@@ -230,7 +218,7 @@ describe('direction', () => {
     });
 
     it('reports upward movement against true range on that instrument', () => {
-        // Every bar: +DM 1, true range 2, so +DI settles at 100 * 1 / 2.
+        // Mỗi nến: +DM 1, true range 2, nên +DI là 100 * 1 / 2.
         expect(rounded(run('plusDI', [3], rising(20))).at(-1)).toBe(50);
     });
 
@@ -305,7 +293,7 @@ describe('scalars and bar numbers', () => {
     });
 
     it('offers no function named like a bar variable, which could never be called', () => {
-        // Tra tên thì biến thắng: `barIndex()` luôn là lỗi, nên không được mời gọi.
+        // Tra tên thì biến thắng: `barIndex()` luôn là lỗi.
         expect([...VARIABLES.keys()].filter((name) => FUNCTIONS.has(name))).toEqual([]);
         const { diagnostics } = compile('indicator("T")\nplot(barIndex())');
         expect(diagnostics.map((item) => [item.code, item.name])).toEqual([['FL3005', 'barIndex']]);
@@ -334,13 +322,10 @@ describe('arithmetic the catalogue adds', () => {
     });
 });
 
-/**
- * WP-13: what the terminal's catalogue (CCI, VWAP, pivots, SuperTrend,
- * Parabolic SAR) needs and the language could not say.
- */
 describe('the functions the indicator catalogue needed', () => {
     it("measures the commodity channel index in mean deviations from the window's own mean", () => {
-        // Window [1,2,3]: mean 2, mean |deviation| 2/3, (3 - 2) / (0.015 * 2/3) = 100.
+        // Cửa sổ [1,2,3]: trung bình 2, độ lệch tuyệt đối trung bình 2/3, (3 - 2) / (0,015 * 2/3) =
+        // 100.
         expect(rounded(run('cci', [series([1, 2, 3, 4, 5]), 3]))).toEqual([
             null,
             null,
@@ -364,7 +349,7 @@ describe('the functions the indicator catalogue needed', () => {
         const line = field('supertrend', 'line', [3, 3], rising(30));
         const direction = field('supertrend', 'direction', [3, 3], rising(30));
         expect(line.slice(0, 2)).toEqual([null, null]);
-        // Pine's ta.supertrend: the first bar with an ATR is a downtrend.
+        // `ta.supertrend` của Pine: nến đầu tiên có ATR ở chiều giảm.
         expect(direction[2]).toBe(-1);
         const turned = direction.indexOf(1);
         expect(turned).toBeGreaterThan(2);
@@ -391,9 +376,9 @@ describe('the functions the indicator catalogue needed', () => {
     it('trails the parabolic stop under a rising instrument, accelerating to its cap', () => {
         const stops = run('sar', [0.02, 0.02, 0.2], rising(40));
         expect(stops[0]).toBeNull();
-        // Bar 1: 99 + 0.02 * (101 - 99), held under the two previous lows (99).
+        // Nến 1: 99 + 0,02 * (101 - 99), giữ dưới hai đáy trước (99).
         expect(rounded([stops[1]!])).toEqual([99]);
-        // Never inside the last two bars' range, never falling, and catching up.
+        // Không vào biên độ hai nến trước và không giảm.
         for (let i = 2; i < 40; i += 1) {
             expect(stops[i]!).toBeGreaterThanOrEqual(stops[i - 1]!);
             expect(stops[i]!).toBeLessThanOrEqual(99 + i - 2);
@@ -409,13 +394,13 @@ describe('the functions the indicator catalogue needed', () => {
             close: [...up.close!, 85],
             open: [...up.open!, 89],
         };
-        // The long trend's highest high was 110; that is where the short stop starts.
+        // Đỉnh cao nhất của chiều tăng là 110: điểm dừng chiều giảm bắt đầu ở đó.
         expect(run('sar', [0.02, 0.02, 0.2], bars).at(-1)).toBe(110);
     });
 
     it('starts the reversed stop above an outside bar that made a new high (Wilder)', () => {
         const up = rising(10);
-        // The reversing bar pierces the stop and also tops the trend's 110.
+        // Nến đảo chiều xuyên điểm dừng và cũng vượt đỉnh 110.
         const bars = {
             high: [...up.high!, 115],
             low: [...up.low!, 80],

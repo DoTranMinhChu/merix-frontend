@@ -6,18 +6,16 @@ import { DIAGNOSTIC_CODES } from '../src/diagnostics.js';
 
 const HEADER = 'indicator("Test")\n';
 
-/** Check a formula body, with the header every formula needs already in place. */
+/** Thêm sẵn dòng khai báo. */
 function codes(body: string): string[] {
     const source = HEADER + body;
     return check(parse(source), source).diagnostics.map((item) => item.code);
 }
 
-/** Check a whole file, header and all. */
 function codesRaw(source: string): string[] {
     return check(parse(source), source).diagnostics.map((item) => item.code);
 }
 
-/** The inferred type of the value assigned to `name`. */
 function typeOf(body: string, name: string): string {
     const source = HEADER + body;
     const program = parse(source);
@@ -125,8 +123,6 @@ describe('calls', () => {
     });
 
     it('reports a modifier under its old name rather than ignoring it', () => {
-        // The plot contract names it `width`. `lineWidth` was this project's own
-        // earlier spelling, and is now an unknown argument like any other misspelling.
         expect(codes('plot(close, lineWidth = 2)')).toContain(DIAGNOSTIC_CODES.unknownArgument);
     });
 

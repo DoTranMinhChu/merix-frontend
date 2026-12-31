@@ -10,8 +10,8 @@ import {
 } from '../src/index.js';
 
 /**
- * Nến 5 phút, sang ngày mới ở nến 106: nến 199 nằm giữa một ngày, nên hàm nhìn sang nến
- * sau sẽ lộ ra.
+ * Nến 5 phút, sang ngày mới ở nến 106: nến 199 nằm giữa một ngày, nên hàm nhìn sang nến sau sẽ lộ
+ * ra.
  */
 const close = Array.from({ length: 300 }, (_v, i) => 100 + Math.sin(i / 7) * 6 + Math.sin(i) * 2);
 const time = close.map((_v, i) => 1_700_036_000_000 + i * 300_000);
@@ -62,7 +62,6 @@ function argument({ name, type }: FunctionSignature['parameters'][number]): stri
     return 'close';
 }
 
-/** Công thức vẽ hết những gì một hàm trả về. */
 function plotting(signature: FunctionSignature): string {
     const args = signature.parameters.map(argument).join(', ');
     const value = `x = ${signature.name}(${args})\n`;

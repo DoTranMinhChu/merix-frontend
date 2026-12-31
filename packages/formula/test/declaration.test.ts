@@ -1,14 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { compile } from '../src/index.js';
 
-/**
- * The header, read back out.
- *
- * `indicator("My RSI", overlay = false)` is the formula saying what it is and
- * where it belongs. Until now nothing read it, so a host had to ask the author
- * the same two questions a second time — and a formula written for its own pane
- * drew over the price anyway.
- */
 describe('the indicator declaration', () => {
     it('reports the name the formula gave itself', () => {
         const result = compile('indicator("My RSI")\nplot(rsi(close, 14))\n');
@@ -26,8 +18,7 @@ describe('the indicator declaration', () => {
     });
 
     it('leaves overlay unstated when the formula did not say', () => {
-        // Null, not false. A host that wants a default can pick one; a host that
-        // wants to know whether the author chose cannot recover that from false.
+        // `null` chứ không phải `false`: tác giả không nói.
         const result = compile('indicator("Plain")\nplot(sma(close, 20))\n');
         expect(result.declaration?.overlay).toBeNull();
     });
@@ -48,8 +39,6 @@ describe('the indicator declaration', () => {
     });
 
     it('reports the header even when the body does not compile', () => {
-        // The header is what an editor puts in its title bar. Going blank at the
-        // first typo in the body is exactly when the title matters most.
         const result = compile('indicator("Half written")\nplot(sma(close,\n');
         expect(result.program).toBeNull();
         expect(result.declaration?.name).toBe('Half written');

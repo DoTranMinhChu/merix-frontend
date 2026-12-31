@@ -25,7 +25,7 @@ function program(body: string) {
     return result.program!;
 }
 
-/** Chương trình sau một vòng qua JSON, như khi đọc lại từ DB. */
+/** Sau một vòng qua JSON, như khi đọc lại từ cơ sở dữ liệu. */
 function thawed(body: string) {
     const original = program(body);
     const text = JSON.stringify(encodeProgram(original.lowered));
@@ -104,7 +104,7 @@ describe('a program on the wire', () => {
         expect(() => decodeProgram(nested)).toThrow(TypeError);
         expect(() => decodeProgram({ ...good, instructions: nested })).toThrow(TypeError);
 
-        // Đọc được mà chạy mới tràn thì cũng là hỏng: `run` hứa không ném lỗi.
+        // Đọc được mà chạy mới tràn thì cũng là hỏng.
         let branch: unknown[] = [];
         for (let level = 0; level < 1_000; level += 1) {
             branch = [{ op: 'branch', test: 0, consequent: branch, alternate: [] }];

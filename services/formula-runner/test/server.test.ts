@@ -36,7 +36,7 @@ afterEach(async () => {
     vi.restoreAllMocks();
 });
 
-/** `waitMs` rộng: máy bận nạp worker chậm thì test không được đỏ vì thế. */
+/** `waitMs` rộng vì máy bận nạp worker chậm. */
 function pool(size: number, timeoutMs: number, entry = FIXTURE, waitMs = 30_000): Compilers {
     const made = createCompilers(size, timeoutMs, waitMs, entry);
     cleanups.push(() => made.close());
@@ -236,7 +236,6 @@ describe('/run', { timeout: 40_000 }, () => {
             '{"ok":false,"reason":"CRASHED","sealedCalls":[]}',
         ]);
         expect((await compile(base, 'x')).status).toBe(200);
-        // Không biết cảnh báo nào trong lô làm sập: cả lô không có câu trả lời.
         const checked = await post(base, 'outside', KEY, '/alerts');
         expect([checked.status, await checked.text()]).toEqual([500, '{"code":"CRASHED"}']);
         expect(await (await post(base, 'reply', KEY, '/scan')).text()).toBe('{"ok":true}');
@@ -260,7 +259,7 @@ describe('/run', { timeout: 40_000 }, () => {
         });
         expect((await compile(base, 'x')).status).toBe(200);
 
-        // Người gọi bỏ đi: việc đang chạy dừng, việc đang chờ rời hàng.
+        // Việc đang chạy dừng, việc đang chờ rời hàng.
         client.abort();
         expect(await Promise.all(held)).toEqual(['left', 'left']);
         await vi.waitFor(async () => expect((await run(base, 'reply')).status).toBe(200), {
@@ -495,7 +494,7 @@ describe('the built service', () => {
         expect(result.output.plots[0].values).toHaveLength(700);
         expect(text).not.toMatch(/bimat|0\.7391|stats|elapsedMs/);
 
-        // Chương trình trước không còn: `id` của nó là một `id` lạ với việc sau.
+        // `id` của chương trình trước là một `id` lạ với việc sau.
         const again = await run(base, JSON.stringify(bodyOf({ root: { programId: 5 } })));
         expect(await again.json()).toEqual({ ok: false, reason: 'FAILED', sealedCalls: [] });
         const draft = { source: `${source}\nplot(bimat_none)`, imports: [] };
@@ -588,7 +587,7 @@ buy(close > bimat_8e02)`;
 
     it('its worker crashes on its own and is replaced', async () => {
         const { run } = pool(1, 30_000, pathToFileURL(join(dir, 'worker.js')));
-        // Không công thức nào làm bộ biên dịch ném lỗi; HTTP cũng không cho `null` đi qua.
+        // Không công thức nào làm bộ biên dịch ném lỗi, nên gửi thẳng `null`.
         expect(await run(null as never)).toEqual(TOO_COMPLEX);
         expect(lines).toEqual(['{"worker":"ERR_INVALID_ARG_TYPE"}']);
         expect(await run('indicator("A")\nplot(close)')).toMatchObject({ ok: true });

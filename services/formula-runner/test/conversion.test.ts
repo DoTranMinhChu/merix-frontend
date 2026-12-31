@@ -1,4 +1,4 @@
-// Đổi nến nhanh phải ra đúng từng bit như cách viết ban đầu. Các hàm `plain…` giữ cách viết ấy làm mốc.
+// Các hàm `plain…` là cách viết thẳng, làm mốc: đổi nến nhanh phải ra đúng từng bit như chúng.
 import { scanHit } from '@merix/analysis';
 import { compile, run, type FormulaOutput } from '@merix/formula';
 import {
@@ -35,7 +35,7 @@ function plainColumns(bars: readonly Omit<DailyBar, 'ohlcFilled' | 'raw'>[]): Ba
 function plainDense<T>(values: readonly unknown[], length: number, clean: (v: unknown) => T): T[] {
     return Array.from({ length: Math.min(length, MAX_POINTS) }, (_, i) => clean(values[i]));
 }
-/** `sanitise`, với mọi dãy dựng lại từ kết quả thô. Màu công thức tự chọn luôn hợp lệ. */
+/** `sanitise`, với mọi dãy dựng lại từ kết quả thô. */
 function plainSanitise(out: FormulaOutput) {
     const safe = sanitise(out);
     const numbers = (values: readonly unknown[], length = values.length) =>
@@ -89,7 +89,7 @@ function plainRun(source: string, bars: BarColumns, timeframe: string) {
     );
 }
 
-/** Số giả ngẫu nhiên lặp lại được (mulberry32). */
+/** mulberry32. */
 function random(seed: number): () => number {
     let state = seed;
     return () => {
@@ -100,7 +100,7 @@ function random(seed: number): () => number {
     };
 }
 
-/** Giá đã điều chỉnh nên lẻ; có phiên nghỉ, phiên thiếu khối lượng, thiếu giá mở, cao, thấp. */
+/** Có phiên nghỉ, phiên thiếu khối lượng, thiếu giá mở, cao, thấp. */
 function market(seed: number): DailyBarsPayload {
     const next = random(seed);
     const factor = 0.4 + next() * 0.6;
@@ -191,7 +191,7 @@ describe('the fast conversion equals the plain one', () => {
             const plain = plainColumns(bars as DailyBar[]);
             const columns = toColumns(bars);
             expect(bytes(columns)).toEqual(bytes(plain));
-            // Khoảng trống phải có thật, không thì ca này không thử gì về `NaN`.
+            // Không có khoảng trống thì ca này không thử gì về `NaN`.
             if (timeframe === '1D') expect(plain.volume.some(Number.isNaN)).toBe(true);
 
             // Cột thiếu ở cuối cũng là khoảng trống.

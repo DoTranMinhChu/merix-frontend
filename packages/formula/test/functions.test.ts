@@ -40,19 +40,6 @@ function values(source: string, length = 6): readonly (number | null)[] {
     return outcome.plots[0]?.values ?? [];
 }
 
-/**
- * Functions an author writes inside their own formula.
- *
- * The language could already call into an imported indicator, which is a
- * different thing: that crosses a permission boundary and a version pin. This
- * is the ordinary case — the same three lines used four times in one formula,
- * named once.
- *
- * They are inlined at every call site rather than given a call frame. The IR
- * has eleven opcodes, no call stack, and a budget metered per step; keeping
- * all three true is worth more than the instructions a frame would save, and
- * it is only possible because recursion is refused outright.
- */
 describe('user-defined functions', () => {
     describe('the single-expression form', () => {
         it('computes what the body says', () => {
@@ -104,8 +91,6 @@ plot(band(close, 2))`)[1],
         });
 
         it('keeps its locals to itself', () => {
-            // A helper that leaked its working into the formula would make two
-            // calls to it interfere, which is the bug this rule exists to stop.
             expect(
                 codes(`fn helper(x) {
   scratch = x * 2
@@ -128,12 +113,7 @@ plot(helper(close) + scratch)`),
         });
     });
 
-    /**
-     * Tên trong thân hàm có nghĩa ở nơi hàm được viết, không phải ở nơi nó được gọi.
-     *
-     * Đổi tên một tham số vì vậy không được đổi kết quả. Mỗi cặp dưới đây chỉ khác
-     * nhau ở tên một tham số của hàm gọi, và vế sau không trùng tên nào.
-     */
+    /** Mỗi cặp dưới đây chỉ khác nhau ở tên một tham số của hàm gọi, và vế sau không trùng tên nào. */
     describe('where a name is looked up', () => {
         it('reads the name its author saw, not the parameter of whoever calls it', () => {
             const long = (body: string): readonly (number | null)[] => values(body, 30);
@@ -236,7 +216,6 @@ plot(g(m))`,
             ['an output', 'fn g(plot) {\nif 1 > 0 {\nplot(close)\n}\nplot\n}\nplot(g(2))', 'plot'],
             ['nothing else', 'fn g(p) = p(1)\nplot(g(2))', 'p'],
         ])('refuses to call a parameter named like %s', (_name, body, parameter) => {
-            // Tham số là một giá trị. Bỏ qua thì chỗ gọi lặng lẽ thành khoảng trống.
             const found = compile(HEADER + body).diagnostics;
             expect(found.map((item) => [item.code, item.name])).toEqual([
                 [DIAGNOSTIC_CODES.notCallable, parameter],
@@ -261,7 +240,6 @@ plot(g(m))`,
             ['a call to a helper, directly', 'y = f(close)(1)', undefined],
             ['arithmetic, directly', 'y = (f(close) + 1)(1)', undefined],
         ])('refuses to call %s', (_name, body, name) => {
-            // Một giá trị thì không gọi được. Bỏ qua thì `y` lặng lẽ thành khoảng trống.
             const found = compile(HEADER + CALLS + body).diagnostics;
             expect(found.map((item) => [item.code, item.name])).toEqual([
                 [DIAGNOSTIC_CODES.notCallable, name],
@@ -344,17 +322,13 @@ plot(g(m))`,
         });
 
         it('refuses a function that calls itself', () => {
-            // There are no loops in this language and no call stack in the runtime.
-            // Recursion would be the one way to write something that does not
-            // finish, which is the whole reason both of those are true.
             expect(codes('fn loop(x) = loop(x)\nplot(close)')).toContain(
                 DIAGNOSTIC_CODES.recursion,
             );
         });
 
         it('refuses two functions that call each other', () => {
-            // `b` is unknown where `a` is written, which is the honest complaint:
-            // the pair cannot be declared in an order where both see each other.
+            // `b` chưa có ở chỗ viết `a`.
             expect(codes('fn a(x) = b(x)\nfn b(x) = a(x)\nplot(close)')).toContain(
                 DIAGNOSTIC_CODES.unknownFunction,
             );
@@ -367,8 +341,6 @@ plot(g(m))`,
         });
 
         it('refuses a name a built-in already has', () => {
-            // A formula where `sma` means something other than `sma` is a formula
-            // nobody else on the desk can read.
             expect(codes('fn sma(x) = x\nplot(close)')).toContain(
                 DIAGNOSTIC_CODES.duplicateDeclaration,
             );
@@ -381,8 +353,6 @@ plot(g(m))`,
         });
 
         it('refuses a plot inside a function', () => {
-            // The output belongs to the formula. A helper that drew would make the
-            // number of plots depend on how many times it happened to be called.
             expect(codes('fn f(x) {\n  plot(x)\n  x\n}\nplot(f(close))')).toContain(
                 DIAGNOSTIC_CODES.unexpectedToken,
             );
@@ -395,7 +365,6 @@ plot(g(m))`,
         });
 
         it('refuses a call before the definition', () => {
-            // Top to bottom, like every other name in this language.
             expect(codes('plot(later(close))\nfn later(x) = x')).toContain(
                 DIAGNOSTIC_CODES.unknownFunction,
             );
@@ -412,9 +381,6 @@ plot(g(m))`,
         });
 
         it('stops inlining before it runs away', () => {
-            // Each call substitutes a body. Deeply nested helpers multiply, and a
-            // formula that compiled for a minute would be a denial of service
-            // written in four lines.
             let source = 'fn f0(x) = x * 2\n';
             for (let level = 1; level <= 24; level += 1) {
                 source += `fn f${level}(x) = f${level - 1}(x) + f${level - 1}(x)\n`;
