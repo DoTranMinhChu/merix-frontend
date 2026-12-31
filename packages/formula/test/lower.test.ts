@@ -17,7 +17,6 @@ function build(body: string): LoweredProgram {
     return lower(program, checked);
 }
 
-/** Every instruction, branch bodies included. */
 function flatten(instructions: readonly Instruction[]): Instruction[] {
     return instructions.flatMap((instruction) =>
         instruction.op === OPCODES.Branch
@@ -145,14 +144,13 @@ describe('arguments', () => {
     it("puts a named argument in its parameter's slot", () => {
         const program = build('plot(close, color = "#fff")');
         const emit = find(program, OPCODES.Emit)[0]!;
-        // plot(value, title, color, lineWidth)
+        // Ô 1 là `title`, ô 2 là `color`.
         expect(emit.args[1]).toBeNull();
         expect(emit.args[2]).not.toBeNull();
     });
 
     it('leaves an omitted optional argument empty rather than guessing', () => {
         const emit = find(build('plot(close)'), OPCODES.Emit)[0]!;
-        // Every slot after the value is optional, and the author gave none.
         expect(emit.args.slice(1).every((slot) => slot === null)).toBe(true);
         expect(emit.args.length).toBeGreaterThan(1);
     });

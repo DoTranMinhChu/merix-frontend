@@ -282,7 +282,7 @@ describe('the budget', () => {
     it('ships limits a real indicator fits inside', () => {
         const real = new Budget(DEFAULT_LIMITS, () => 0);
         expect(() => {
-            // Twenty series over five thousand bars, with a few operations each.
+            // Hai mươi dãy trên năm nghìn nến, mỗi dãy vài phép tính.
             real.allocate(20);
             real.step(20 * 5000 * 4);
             real.emit(5 * 5000);

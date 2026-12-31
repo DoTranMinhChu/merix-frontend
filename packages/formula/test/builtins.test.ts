@@ -18,7 +18,7 @@ function contextFor(bars: Bars, length: number) {
     return makeContext(length, series, budget);
 }
 
-/** Call a built-in and read its result back as plain numbers, gaps as null. */
+/** Khoảng trống đọc ra là `null`. */
 function run(name: string, args: readonly (Value | null)[], bars: Bars = {}): (number | null)[] {
     const length = Math.max(
         ...args.map((arg) => (arg instanceof Float64Array ? arg.length : 0)),
@@ -28,8 +28,7 @@ function run(name: string, args: readonly (Value | null)[], bars: Bars = {}): (n
     const implementation = IMPLEMENTATIONS.get(name);
     if (implementation === undefined) throw new Error(`no implementation for ${name}`);
     const produced = implementation(contextFor(bars, length), args);
-    // Only `colorWhen` produces colours, and it has its own suite; everything
-    // this helper is used for returns numbers.
+    // Chỉ `colorWhen` trả màu.
     if (typeof produced === 'object' && !(produced instanceof Float64Array)) {
         throw new Error(`${name} produced colours, not values`);
     }
@@ -48,7 +47,6 @@ function series(values: readonly number[]): Float64Array {
     return fromBars([...values]);
 }
 
-/** Round every value, so a fixture reads as the arithmetic a person did. */
 function rounded(values: (number | null)[], places = 4): (number | null)[] {
     const factor = 10 ** places;
     return values.map((value) => (value === null ? null : Math.round(value * factor) / factor));
@@ -82,7 +80,7 @@ describe('moving averages', () => {
     });
 
     it('has no average for any window the missing bar falls inside', () => {
-        // The gap at bar 1 sits inside the windows ending at bars 2 and 3.
+        // Khoảng trống ở nến 1 nằm trong cửa sổ kết thúc ở nến 2 và 3.
         expect(run('sma', [series([1, Number.NaN, 3, 4, 5]), 3])).toEqual([
             null,
             null,
@@ -98,7 +96,7 @@ describe('moving averages', () => {
     });
 
     it('seeds an exponential average with the simple one, then smooths', () => {
-        // seed 2 at bar 2; k = 2/(3+1) = 0.5
+        // Khởi đầu 2 ở nến 2; k = 2/(3+1) = 0,5.
         expect(run('ema', [series([1, 2, 3, 4, 5]), 3])).toEqual([null, null, 2, 3, 4]);
     });
 
@@ -126,7 +124,7 @@ describe('relative strength', () => {
     });
 
     it("balances equal gains and losses at the midpoint, then smooths Wilder's way", () => {
-        // bar 2: gains 0.5, losses 0.5 -> 50. bar 3: gains 0.75, losses 0.25 -> 75.
+        // Nến 2: tăng 0,5, giảm 0,5 -> 50. Nến 3: tăng 0,75, giảm 0,25 -> 75.
         expect(rounded(run('rsi', [series([1, 2, 1, 2]), 2]))).toEqual([null, null, 50, 75]);
     });
 
@@ -158,7 +156,11 @@ describe('relative strength', () => {
 describe('true range', () => {
     it('measures the first bar from its own high and low, having no bar before it', () => {
         const bars = { high: [10, 12], low: [8, 9], close: [9, 11] };
-        // bar 0: 10 - 8 = 2. bar 1: max(12-9, |12-9|, |9-9|) = 3.
+        // Nến 0: 10 - 8 = 2. Nến 1: max(12-9,
+        // 12-9
+        // ,
+        // 9-9
+        // ) = 3.
         expect(run('atr', [1], bars)).toEqual([2, 3]);
     });
 

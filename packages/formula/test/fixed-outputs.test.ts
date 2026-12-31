@@ -2,12 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { compile, COMPILER_VERSION, run } from '../src/index.js';
 
 /**
- * What a few formulas give, to the last digit.
- *
- * A hidden version runs the program frozen when it was published; an open one is
- * compiled again from its source. A red test here means the same text now gives
- * another result: raise `COMPILER_VERSION` (and `version` in `package.json`) before
- * writing the new numbers down, and publish hidden versions again.
+ * Test đỏ nghĩa là cùng một mã nguồn cho kết quả khác: tăng `COMPILER_VERSION` (và `version` trong
+ * `package.json`) trước khi ghi số mới, rồi đăng lại các bản ẩn, vì chúng chạy chương trình đã đóng
+ * băng.
  */
 const CLOSE = [20, 21, 20.5, 22, 23.5, 23, 22, 24, 25, 24.5, 26, 25];
 const BARS = {
