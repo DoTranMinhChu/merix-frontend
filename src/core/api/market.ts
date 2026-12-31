@@ -1,12 +1,5 @@
 import { STALE_LAG_DAYS } from './types';
-import type {
-    AssetLevel,
-    PredictionStatus,
-    ValidationStatus,
-    AbstainReason,
-    SkillInterval,
-    TargetDefinition,
-} from './types';
+import type { AssetLevel } from './types';
 export interface PricePoint {
     date: string;
     open: number | null;
@@ -14,26 +7,6 @@ export interface PricePoint {
     low: number | null;
     close: number;
     volume: number | null;
-}
-export interface SnapshotForecast {
-    /** Snapshot chi bao muc tieu tuyet doi; truong nay de giao dien kiem lai chu khong gia dinh. */
-    targetDefinition: TargetDefinition;
-    probabilityUp: number | null;
-    probabilityNotUp: number | null;
-    predictionStatus: PredictionStatus;
-    validationStatus: ValidationStatus;
-    abstainReason: AbstainReason | null;
-    dataThrough: string;
-    asOf: string;
-    modelVersion: string;
-    /**
-     * Hai bien de suy dai "khong co tin hieu" cua chinh o nay.
-     *
-     * Snapshot khong mang ca khoi bang chung (duong hieu chinh, nhom ma da do) — chung o
-     * `/api/v1/forecasts`. Nhung dai thi moi cho in mot xac suat deu can, neu khong o gon se phai
-     * doan. `null` nghia la chua do duoc: o gon noi "chua co co so", khong roi ve dai mac dinh.
-     */
-    evidence?: SkillInterval | null;
 }
 export interface MarketAsset {
     assetId: number;
@@ -44,7 +17,6 @@ export interface MarketAsset {
     sector: string | null;
     currency: string;
     prices: PricePoint[];
-    forecast: SnapshotForecast | null;
 }
 export interface MarketSnapshot {
     items: MarketAsset[];

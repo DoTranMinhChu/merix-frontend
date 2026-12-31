@@ -11,7 +11,8 @@ import { usePageTranslations } from '@core/i18n/page';
 import { SSR_BUDGET_MS } from '@core/api/client';
 import { cachedApiGet } from '@core/api/cache';
 import type { SymbolOverview } from '@core/api/symbolOverview';
-import type { DataStatus, ForecastResponse } from '@core/api/types';
+import type { M0Forecasts } from '@core/api/m0';
+import type { DataStatus } from '@core/api/types';
 import {
     factsHtml,
     headingText,
@@ -41,7 +42,7 @@ const core = { timeoutMs: SSR_BUDGET_MS.core, clientIp: Astro.clientAddress };
 const [overview, forecast, status] = wellFormed
     ? await Promise.all([
           cachedApiGet<SymbolOverview>(`/api/v1/symbol-overview/${symbol}`, core),
-          cachedApiGet<ForecastResponse>(`/api/v1/forecasts?symbol=${symbol}`, core),
+          cachedApiGet<M0Forecasts>(`/api/v1/m0-forecasts?symbol=${symbol}`, core),
           cachedApiGet<DataStatus>('/api/v1/data-status', {
               ...core,
               timeoutMs: SSR_BUDGET_MS.optional,

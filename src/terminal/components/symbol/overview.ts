@@ -8,9 +8,9 @@ import {
     untrack,
     type Accessor,
 } from 'solid-js';
+import type { M0Forecasts } from '@core/api/m0';
 import { stale } from '@core/api/market';
 import type { SymbolOverview } from '@core/api/symbolOverview';
-import type { ForecastResponse } from '@core/api/types';
 import { getMarket } from '../../data/merixBars';
 import { lacks } from './facts';
 
@@ -72,7 +72,7 @@ export function createLoader<T>(
 /** Những gì máy chủ đã tải khi dựng trang. */
 export interface SymbolSeed {
     overview: SymbolOverview | null;
-    forecast: ForecastResponse | null;
+    forecast: M0Forecasts | null;
     /** Phiên mới nhất của thị trường. */
     marketDate: string | null;
 }
@@ -80,7 +80,7 @@ export interface SymbolSeed {
 export interface SymbolAbout {
     symbol: Accessor<string>;
     overview: Loader<SymbolOverview>;
-    forecast: Loader<ForecastResponse>;
+    forecast: Loader<M0Forecasts>;
     marketDate: Accessor<string | null>;
     setMarketDate(date: string | null): void;
     /** Mã đang xem không có ngăn này (`lacks` của `facts.ts`). */
@@ -122,7 +122,7 @@ export function createSymbolAbout(
         (s) => ({ kind: 'overview', symbol: s }),
         from(seed?.overview),
     );
-    const forecast = createLoader<ForecastResponse>(
+    const forecast = createLoader<M0Forecasts>(
         wanted(wants.forecast),
         (s) => ({ kind: 'forecast', symbol: s }),
         from(seed?.forecast),

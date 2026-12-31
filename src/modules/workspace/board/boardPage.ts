@@ -178,10 +178,11 @@ function start(pane: HTMLElement) {
         failed = false;
         try {
             const board = await getData<MarketBoard>('board', { symbols: wanted.join() }, signal);
-            // Trang mở từ trước khi có phiên mới, hay có số khối ngoại mới: hai phiên không đứng chung.
+            // Trang mở từ trước khi có phiên, số khối ngoại hay dự báo mới: hai phiên không đứng chung.
             if (
                 (board.tradingDate ?? '') !== table.dataset.session ||
-                (board.foreignDate ?? '') !== table.dataset.foreign
+                (board.foreignDate ?? '') !== table.dataset.foreign ||
+                (board.forecastOriginSession ?? '') !== table.dataset.origin
             ) {
                 if (reloadPage()) return;
                 throw new Error('board of another session');

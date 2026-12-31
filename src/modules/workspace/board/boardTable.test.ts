@@ -99,6 +99,16 @@ describe('rowHtml', () => {
         expect(row({ tone: 'UP' }).querySelector('.sr-only')).toBeNull();
     });
 
+    it('an unvalidated chance of a rise never looks like a signal', () => {
+        const cls = (over: Partial<BoardItem>) => row(over).children[5]!.className;
+        expect(cls({ forecastState: 'NOT_VALIDATED', probabilityUp: 0.8 })).toBe('');
+        expect(cls({ forecastState: 'NO_SIGNAL', probabilityUp: 0.8 })).toBe('ok');
+        expect(cls({ forecastState: 'SIGNAL', probabilityUp: 0.69 })).toBe('sig');
+        expect(cls({ forecastState: 'SIGNAL', probabilityUp: 0.7 })).toBe('sig hot');
+        expect(cls({ forecastState: 'ABSTAIN', probabilityUp: null })).toBe('none');
+        expect(cls({ forecastState: null, probabilityUp: null })).toBe('none');
+    });
+
     it('marks a volume of twice the average, not less', () => {
         expect(row({ volumeRatio: 2 }).querySelector('.burst title')!.textContent).toContain('20');
         expect(row({ volumeRatio: 1.99 }).querySelector('.burst')).toBeNull();

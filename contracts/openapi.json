@@ -71,7 +71,7 @@
           {
             "name": "filter",
             "in": "query",
-            "description": "Filter, written `field:op:value`. Repeat the parameter to AND several conditions. Operators: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Allowed columns: `severity`, `needsAttention`, `code`, `acknowledgedAt`.",
+            "description": "Filter, written `field:op:value`. Repeat the parameter to AND several conditions. Operators: eq, isNull (eq, in on the id). Allowed columns: `severity`, `needsAttention`, `code`, `acknowledgedAt`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -711,7 +711,7 @@
           {
             "name": "filter",
             "in": "query",
-            "description": "Filter, written `field:op:value`. Repeat the parameter to AND several conditions. Operators: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Allowed columns: `assetId`.",
+            "description": "Filter, written `field:op:value`. Repeat the parameter to AND several conditions. Operators: eq, isNull (eq, in on the id). Allowed columns: `assetId`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -906,7 +906,7 @@
           {
             "name": "filter",
             "in": "query",
-            "description": "Filter, written `field:op:value`. Repeat the parameter to AND several conditions. Operators: eq, ne, gt, gte, lt, lte, in, notIn, like, iLike, startsWith, endsWith, between, isNull, notNull. Allowed columns: `jobType`, `status`.",
+            "description": "Filter, written `field:op:value`. Repeat the parameter to AND several conditions. Operators: eq, isNull (eq, in on the id). Allowed columns: `jobType`, `status`.",
             "required": false,
             "schema": {
               "type": "string"
@@ -2926,6 +2926,41 @@
         }
       }
     },
+    "/api/v1/m0-forecasts": {
+      "get": {
+        "tags": [
+          "public"
+        ],
+        "summary": "`GET /api/v1/m0-forecasts`",
+        "operationId": "m0_forecasts",
+        "parameters": [
+          {
+            "name": "symbol",
+            "in": "query",
+            "description": "Stock symbol, or VNINDEX",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "The forecasts of one asset from the latest publication, before the open",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/M0Forecasts"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "No such asset, or it is not in the latest publication (`FORECAST_NOT_READY`): nothing is published yet, or the stock has had no price for more than 30 days"
+          }
+        }
+      }
+    },
     "/api/v1/market-board": {
       "get": {
         "tags": [
@@ -3098,18 +3133,6 @@
             "required": false,
             "schema": {
               "type": "string"
-            }
-          },
-          {
-            "name": "horizon",
-            "in": "query",
-            "description": "Horizon in sessions, 1–252; default 5",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "format": "int32",
-              "maximum": 252,
-              "minimum": 1
             }
           },
           {
@@ -6484,6 +6507,17 @@
             ],
             "format": "double"
           },
+          "forecastState": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/M0State",
+                "description": "`NOT_VALIDATED`: the number is the baseline, the model has not passed its test. Null when the\nstock is not in the latest M0 publication."
+              }
+            ]
+          },
           "foreignNetVnd": {
             "type": [
               "number",
@@ -6509,7 +6543,7 @@
               "null"
             ],
             "format": "double",
-            "description": "Probability (0 to 1) that the price is higher after 5 sessions; null when there is no\nforecast of the last year or the model abstained."
+            "description": "Probability (0 to 1) of a rise from the next open to the close of the fifth session:\n`probabilityUp` of `/api/v1/market-snapshot`, and target T2 at 5 sessions of\n`/api/v1/m0-forecasts`. Null when `forecastState` is null or `ABSTAIN`."
           },
           "reference": {
             "type": "number",
@@ -9025,7 +9059,11 @@
           "EVALUATE_FORECAST",
           "RUN_VALIDATION",
           "ARCHIVE_RAW_PAYLOADS",
-          "CLEAN_ACCOUNT_DATA"
+          "CLEAN_ACCOUNT_DATA",
+          "REFIT_M0",
+          "PUBLISH_M0",
+          "EVALUATE_M0",
+          "CHECK_M0_DRIFT"
         ]
       },
       "LatestVersion": {
@@ -9097,6 +9135,205 @@
         },
         "additionalProperties": false
       },
+      "M0AbstainReason": {
+        "type": "string",
+        "description": "Why there is no forecast. The values of the `m0_forecast.abstain_reason` column.",
+        "enum": [
+          "PENDING_CORPORATE_ACTION",
+          "NO_PRICE_AT_ORIGIN",
+          "NOT_TRADED_AT_ORIGIN",
+          "INSUFFICIENT_HISTORY",
+          "RESUMED_AFTER_SUSPENSION",
+          "MISSING_INPUT"
+        ]
+      },
+      "M0Evidence": {
+        "type": "object",
+        "description": "Result of the single Stage 0 scoring of this target and horizon.",
+        "required": [
+          "stage0",
+          "period"
+        ],
+        "properties": {
+          "ciHigh": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "ciLow": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "95% interval of `deltaBrier`."
+          },
+          "deltaBrier": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Mean gain in Brier score over the baseline; positive means the model was better."
+          },
+          "period": {
+            "type": "string",
+            "description": "Years the scoring covered: `2015-2024`."
+          },
+          "stage0": {
+            "type": "string",
+            "description": "`PASSED`, `NOT_PASSED` or `REPORT_ONLY` (could not be admitted whatever its result)."
+          }
+        }
+      },
+      "M0Forecast": {
+        "type": "object",
+        "required": [
+          "target",
+          "horizonSessions",
+          "targetDate",
+          "targetDateProjected",
+          "shown",
+          "state"
+        ],
+        "properties": {
+          "abstainReason": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/M0AbstainReason"
+              }
+            ]
+          },
+          "down": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "evidence": {
+            "oneOf": [
+              {
+                "type": "null"
+              },
+              {
+                "$ref": "#/components/schemas/M0Evidence",
+                "description": "`null` while Stage 0 has not been scored."
+              }
+            ]
+          },
+          "flat": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "high": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
+          },
+          "horizonSessions": {
+            "type": "integer",
+            "format": "int32",
+            "description": "1, 5 or 21."
+          },
+          "low": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "90% interval of `up`. Only when `shown` is `M0` and the interval is reliable."
+          },
+          "shown": {
+            "$ref": "#/components/schemas/M0Shown"
+          },
+          "state": {
+            "$ref": "#/components/schemas/M0State"
+          },
+          "target": {
+            "$ref": "#/components/schemas/M0Target"
+          },
+          "targetDate": {
+            "type": "string"
+          },
+          "targetDateProjected": {
+            "type": "boolean",
+            "description": "`true` while the target session has not happened yet: its date is an estimate."
+          },
+          "up": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double",
+            "description": "Probabilities of `shown`; they add up to 1. All null when `state` is `ABSTAIN`."
+          }
+        }
+      },
+      "M0Forecasts": {
+        "type": "object",
+        "required": [
+          "asset",
+          "originSession",
+          "issuedAt",
+          "items"
+        ],
+        "properties": {
+          "asset": {
+            "$ref": "#/components/schemas/AssetRef"
+          },
+          "issuedAt": {
+            "type": "string",
+            "description": "Before 09:00 ICT of the first session after the origin."
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/M0Forecast"
+            }
+          },
+          "originSession": {
+            "type": "string",
+            "description": "Last closed session the forecasts were made from."
+          }
+        }
+      },
+      "M0Shown": {
+        "type": "string",
+        "description": "The model whose probabilities are shown.",
+        "enum": [
+          "M0",
+          "B2"
+        ]
+      },
+      "M0State": {
+        "type": "string",
+        "description": "What the forecast allows the reader to conclude.",
+        "enum": [
+          "ABSTAIN",
+          "NOT_VALIDATED",
+          "NO_SIGNAL",
+          "SIGNAL"
+        ]
+      },
+      "M0Target": {
+        "type": "string",
+        "description": "Which move the probabilities are about.",
+        "enum": [
+          "T1",
+          "T2"
+        ]
+      },
       "MarketAsset": {
         "type": "object",
         "required": [
@@ -9127,7 +9364,8 @@
                 "type": "null"
               },
               {
-                "$ref": "#/components/schemas/SnapshotForecast"
+                "$ref": "#/components/schemas/SnapshotForecast",
+                "description": "Null when the asset is not in the latest M0 publication."
               }
             ]
           },
@@ -9166,6 +9404,13 @@
         "properties": {
           "disclaimer": {
             "type": "string"
+          },
+          "forecastOriginSession": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "Last session known to the M0 publication behind every `forecastState`; null without a\npublication or a board. More than one session behind `tradingDate`, the forecasts are old."
           },
           "foreignDate": {
             "type": [
@@ -9272,7 +9517,8 @@
           },
           "horizonSessions": {
             "type": "integer",
-            "format": "int32"
+            "format": "int32",
+            "description": "Horizon of every `forecast`: 5."
           },
           "items": {
             "type": "array",
@@ -10920,53 +11166,16 @@
         },
         "additionalProperties": false
       },
-      "SkillInterval": {
-        "type": "object",
-        "description": "The 95% confidence interval of Brier skill, in percentage points, widened for the number of\nconfigurations tried.\n\nThese are the two numbers the \"no signal\" band around 50% is derived from. They travel with\nboth the detail route and the snapshot, because wherever a probability is printed, that place\nhas to know its band.\n\n`null` on both bounds means there is **no interval at all** - not an infinitely wide one and\nnot a narrow one. It genuinely happens: zero degrees of freedom (a single decision point) or\na standard deviation of zero both leave the calculation with no interval to report.",
-        "properties": {
-          "baselineBrier": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "format": "double",
-            "description": "The **baseline's** Brier score over the very pairs that produced the interval above.\n\nIt is the true denominator when converting between a Brier difference and a skill\npercentage. `null` when it has not been measured, in which case the interface falls back\nto an upper bound of `0.25`. Migration 021 explains why that bound is only safe in one\ndirection, and only against a properly calibrated baseline."
-          },
-          "ciHigh": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "format": "double",
-            "description": "Upper bound, percentage points."
-          },
-          "ciLow": {
-            "type": [
-              "number",
-              "null"
-            ],
-            "format": "double",
-            "description": "Lower bound, percentage points. This is the number that decides `validationStatus`."
-          },
-          "includesThisAsset": {
-            "type": [
-              "boolean",
-              "null"
-            ],
-            "description": "Whether this evidence says anything about **the asset being viewed**.\n\nOn the detail route the answer arrives with the full population\n(`evidence.population` of `/api/v1/forecasts`). A list screen has no room for the whole\npopulation - but \"this evidence is not about this asset\" **must not** wait until somebody\nclicks through. People scan the list first, and act on a single rule.\n\n`null` on the detail route, where `population.includesThisAsset` is the right place to\nread it; populated on the snapshot."
-          }
-        }
-      },
       "SnapshotForecast": {
         "type": "object",
+        "description": "The next week of one asset, from the latest M0 publication: target T2 at 5 sessions, from the next\nopen to the close of the fifth session. The same numbers and rules as `/api/v1/m0-forecasts`, which also has the other\nhorizons, the interval and the evidence.",
         "required": [
-          "targetDefinition",
-          "predictionStatus",
-          "validationStatus",
+          "shown",
+          "state",
+          "targetDate",
           "targetDateProjected",
-          "dataThrough",
-          "asOf",
-          "modelVersion"
+          "originSession",
+          "issuedAt"
         ],
         "properties": {
           "abstainReason": {
@@ -10975,34 +11184,24 @@
                 "type": "null"
               },
               {
-                "$ref": "#/components/schemas/AbstainReason"
+                "$ref": "#/components/schemas/M0AbstainReason"
               }
             ]
           },
-          "asOf": {
+          "issuedAt": {
             "type": "string"
           },
-          "dataThrough": {
+          "originSession": {
             "type": "string"
           },
-          "evidence": {
-            "oneOf": [
-              {
-                "type": "null"
-              },
-              {
-                "$ref": "#/components/schemas/SkillInterval",
-                "description": "The two bounds of the Brier skill confidence interval, so a compact probability tile\nknows **its own** \"no signal\" band.\n\nThe snapshot deliberately does **not** carry the whole evidence block: one call returns\nup to 100 assets, and neither the calibration curve nor the population count can be read\nuntil somebody opens a single asset. Those live in `HorizonEvidence` on\n`/api/v1/forecasts`. The band, though, is needed **wherever** a probability is printed;\nwithout it the compact tile has to guess, and guessing here is exactly what this field\nremoves.\n\n`null` means it has not been measured: the interface says \"no basis yet\" rather than\nfalling back to a default band."
-              }
-            ]
+          "probabilityDown": {
+            "type": [
+              "number",
+              "null"
+            ],
+            "format": "double"
           },
-          "modelVersion": {
-            "type": "string"
-          },
-          "predictionStatus": {
-            "type": "string"
-          },
-          "probabilityNotUp": {
+          "probabilityFlat": {
             "type": [
               "number",
               "null"
@@ -11014,18 +11213,21 @@
               "number",
               "null"
             ],
-            "format": "double"
+            "format": "double",
+            "description": "Probabilities of `shown`; all null when `state` is `ABSTAIN`."
+          },
+          "shown": {
+            "$ref": "#/components/schemas/M0Shown"
+          },
+          "state": {
+            "$ref": "#/components/schemas/M0State"
+          },
+          "targetDate": {
+            "type": "string"
           },
           "targetDateProjected": {
             "type": "boolean",
             "description": "`true` while the target session has not happened yet: its date is still an estimate."
-          },
-          "targetDefinition": {
-            "$ref": "#/components/schemas/TargetDefinition",
-            "description": "Which question `probabilityUp` answers. The snapshot always uses the absolute target\n(\"does the price go up\")."
-          },
-          "validationStatus": {
-            "type": "string"
           }
         }
       },

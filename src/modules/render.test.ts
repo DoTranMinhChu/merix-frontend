@@ -87,7 +87,11 @@ const CASES = [
     [
         'BoardTable',
         BoardTable,
-        { board: marketBoard({ items: [] }), state: stateFromUrl(new URLSearchParams()) },
+        {
+            board: marketBoard({ items: [] }),
+            state: stateFromUrl(new URLSearchParams()),
+            forecast: { old: true, mixed: true, note: '', phoneNote: '' },
+        },
     ],
     ['JobTable', JobTable, { jobs: [jobRun()] }],
     [

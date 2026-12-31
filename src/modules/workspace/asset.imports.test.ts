@@ -85,7 +85,7 @@ describe('asset page imports', () => {
     it('the symbol panels are only loaded with import()', () => {
         const { files } = staticGraph(resolve(ROOT, 'src/terminal/main.ts'));
         expect(files).toContain('src/terminal/components/symbol/facts.ts');
-        expect(files.filter((f) => /SymbolPanels|symbol\/panels|probabilityView/.test(f))).toEqual(
+        expect(files.filter((f) => /SymbolPanels|symbol\/panels|m0View|i18n\/m0/.test(f))).toEqual(
             [],
         );
     });

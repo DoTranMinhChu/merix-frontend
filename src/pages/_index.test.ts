@@ -14,7 +14,6 @@ const index = (symbol: string, date: string) => ({
         { date: '2026-12-25', close: 1500, volume: null },
         { date, close: 1600, volume: null },
     ],
-    forecast: null,
 });
 const indices = [
     200,
@@ -37,8 +36,8 @@ const row = (html: string, symbol: string) =>
 
 beforeEach(() => {
     clearApiCache();
-    // Bảng ghi sẵn là của phiên 30/12/2026: giữ giờ ở đó để nó không thành số liệu cũ.
-    vi.useFakeTimers({ now: new Date('2026-12-31T02:00:00Z'), toFake: ['Date'] });
+    // Bảng ghi sẵn là của phiên 30/12/2026: giữ giờ trước phiên sau để nó không thành số liệu cũ.
+    vi.useFakeTimers({ now: new Date('2026-12-31T01:30:00Z'), toFake: ['Date'] });
 });
 afterEach(() => {
     vi.useRealTimers();
@@ -61,7 +60,7 @@ describe('trang Thị trường', () => {
         expect(row(html, 'VIC')).toBeDefined();
         expect(html).toMatch(/data-sector="8300"/);
         expect(html).toContain('1 mã giao dịch nhiều nhất');
-        expect(html.match(/chưa đủ cơ sở để tin hơn đoán 50\/50/g)).toHaveLength(2); // Một cho mỗi khổ màn hình.
+        expect(html.match(/là số thử nghiệm: mức nền, chưa kiểm chứng/g)).toHaveLength(2); // Một cho mỗi khổ màn hình.
         expect(html).not.toContain('NaN');
     });
 
@@ -72,6 +71,29 @@ describe('trang Thị trường', () => {
         const late = text((await open([200, marketBoard({ foreignDate: '2026-12-29' })])).html);
         expect(late).toContain('Khối ngoại ròng 29/12 (tỷ)');
         expect(late).toContain('Khối ngoại ròng 29/12 +68.1 tỷ');
+    });
+
+    it('an old forecast is dated in the head and in the note, and is never a signal', async () => {
+        const items = [
+            boardItem({ forecastState: 'SIGNAL', probabilityUp: 0.72 }),
+            boardItem({ symbol: 'TCB', forecastState: 'NOT_VALIDATED' }),
+        ];
+        const mixed = (await open([200, marketBoard({ items })])).html;
+        expect(mixed).toMatch(/<table[^>]* data-mixed/);
+        expect(mixed).not.toMatch(/<table[^>]* data-old/);
+        clearApiCache();
+        const board = marketBoard({ items, forecastOriginSession: '2026-12-22' });
+        const { html } = await open([200, board]);
+        expect(html).toMatch(/<table[^>]* data-old/);
+        expect(html).not.toMatch(/<table[^>]* data-mixed/);
+        expect(text(html)).toContain('Khả năng tăng 1 tuần sau 22/12');
+        expect(text(html)).toContain('đang hiện tính từ phiên 22/12/2026.');
+        // Từ 09:00 hôm sau mà chưa có lượt phát mới.
+        clearApiCache();
+        vi.setSystemTime(new Date('2026-12-31T02:00:00Z'));
+        expect(text((await open([200, marketBoard()])).html)).toContain(
+            'Hôm nay không phát dự báo. Khả năng tăng đang hiện tính từ phiên 29/12/2026.',
+        );
     });
 
     it('shows – for the net foreign figure while the source is still loading', async () => {

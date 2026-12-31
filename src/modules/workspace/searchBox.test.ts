@@ -13,7 +13,6 @@ const asset = (symbol: string, closes: number[], level: AssetLevel = 'STOCK') =>
     sector: null,
     currency: 'VND',
     prices: closes.map((close, i) => ({ date: `2026-12-${29 + i}`, close, volume: 1 })),
-    forecast: null,
 });
 
 /** Node có `localStorage` riêng che bản của happy-dom, nên dựng một kho nhỏ. */

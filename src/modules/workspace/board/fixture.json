@@ -1,6 +1,7 @@
 {
   "tradingDate": "2026-12-30",
   "foreignDate": "2026-12-30",
+  "forecastOriginSession": "2026-12-29",
   "refreshedAt": "2026-12-30T21:22:31.104518+07:00",
   "totalAssets": 831,
   "market": {
@@ -51,7 +52,8 @@
       "sma20Cross": null,
       "atYearHigh": false,
       "atYearLow": false,
-      "probabilityUp": 0.5169030152180967
+      "probabilityUp": 0.5169030152180967,
+      "forecastState": "NOT_VALIDATED"
     }
   ],
   "disclaimer": ""

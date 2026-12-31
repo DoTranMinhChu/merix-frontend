@@ -26,6 +26,7 @@ import type * as Tools from '../../tools/types';
 import type { SignUpInput } from './account';
 import type { Account, TokenPair } from './account-types';
 import type { OpenGroup } from './admin-types';
+import type { M0AbstainReason, M0Forecast, M0Forecasts, M0State } from './m0';
 import type { BoardItem, BoardSector, MarketBoard, SessionTone } from './marketBoard';
 import type { AuditEntry, AuditPage, HiddenSource, SourceReadInput } from './protected';
 import type { SymbolNews, SymbolOverview, SymbolQuote, SymbolSession } from './symbolOverview';
@@ -177,6 +178,7 @@ const TYPES: Record<string, Record<string, string>> = {
     MarketBoard: {
         tradingDate: '?string',
         foreignDate: '?string',
+        forecastOriginSession: '?string',
         refreshedAt: '?string',
         totalAssets: 'number',
         market: 'object',
@@ -223,7 +225,36 @@ const TYPES: Record<string, Record<string, string>> = {
         atYearHigh: 'boolean',
         atYearLow: 'boolean',
         probabilityUp: '?number',
+        forecastState: '?string',
     } satisfies Fields<BoardItem>,
+    M0Forecasts: {
+        asset: 'object',
+        originSession: 'string',
+        issuedAt: 'string',
+        items: 'object[]',
+    } satisfies Fields<M0Forecasts>,
+    M0Forecast: {
+        target: 'string',
+        horizonSessions: 'number',
+        targetDate: 'string',
+        targetDateProjected: 'boolean',
+        shown: 'string',
+        up: '?number',
+        flat: '?number',
+        down: '?number',
+        low: '?number',
+        high: '?number',
+        state: 'string',
+        abstainReason: '?string',
+        evidence: '?object',
+    } satisfies Fields<M0Forecast>,
+    M0Evidence: {
+        stage0: 'string',
+        deltaBrier: '?number',
+        ciLow: '?number',
+        ciHigh: '?number',
+        period: 'string',
+    } satisfies Fields<NonNullable<M0Forecast['evidence']>>,
     SymbolOverview: {
         symbol: 'string',
         name: 'string',
@@ -776,6 +807,23 @@ describe('giá trị cố định khớp hợp đồng', () => {
             'SessionTone',
             { UP: 1, DOWN: 1, FLAT: 1, CEILING: 1, FLOOR: 1 } satisfies Record<SessionTone, 1>,
         ],
+        [
+            'M0State',
+            { ABSTAIN: 1, NOT_VALIDATED: 1, NO_SIGNAL: 1, SIGNAL: 1 } satisfies Record<M0State, 1>,
+        ],
+        [
+            'M0AbstainReason',
+            {
+                PENDING_CORPORATE_ACTION: 1,
+                NO_PRICE_AT_ORIGIN: 1,
+                NOT_TRADED_AT_ORIGIN: 1,
+                INSUFFICIENT_HISTORY: 1,
+                RESUMED_AFTER_SUSPENSION: 1,
+                MISSING_INPUT: 1,
+            } satisfies Record<M0AbstainReason, 1>,
+        ],
+        ['M0Shown', { M0: 1, B2: 1 } satisfies Record<M0Forecast['shown'], 1>],
+        ['M0Target', { T1: 1, T2: 1 } satisfies Record<M0Forecast['target'], 1>],
         ['MeanCross', { UP: 1, DOWN: 1 } satisfies Record<NonNullable<BoardItem['sma20Cross']>, 1>],
     ])('%s', (name, known) => {
         expect(Object.keys(known).sort()).toEqual([...schemaOf(name).enum!].sort());

@@ -34,6 +34,7 @@ const stub = http.createServer((req, res) => {
         return send(200, {
             tradingDate: null,
             foreignDate: null,
+            forecastOriginSession: null,
             refreshedAt: null,
             totalAssets: 0,
             market: {
@@ -55,43 +56,18 @@ const stub = http.createServer((req, res) => {
     if (url.startsWith('/api/v1/symbol-overview/NOPE123'))
         return send(404, { code: 'NOT_FOUND', message: 'stub' });
     // Một kỳ có số, một kỳ bị từ chối.
-    if (url.startsWith('/api/v1/forecasts?symbol=VCB'))
+    if (url.startsWith('/api/v1/m0-forecasts?symbol=VCB'))
         return send(200, {
             asset: { level: 'STOCK', symbol: 'VCB', name: 'Vietcombank', exchange: 'HSX' },
-            asOf: '2026-12-18T02:00:00Z',
-            dataThrough: '2026-12-18',
-            modelVersion: 'stub',
-            validationStatus: 'NOT_VALIDATED',
-            disclaimer: 'stub',
-            horizons: [
-                {
-                    horizonSessions: 5,
-                    targetDefinition: 'LOG_RETURN_ABSOLUTE_TOTAL_RETURN',
-                    asOf: '2026-12-18T02:00:00Z',
-                    dataThrough: '2026-12-18',
-                    modelVersion: 'stub',
-                    validationStatus: 'NOT_VALIDATED',
-                    predictionStatus: 'LIVE',
-                    probabilityUp: 0.46,
-                    probabilityNotUp: 0.54,
-                    targetDate: '2026-12-25',
-                    abstainReason: null,
-                    evidence: null,
-                },
-                {
-                    horizonSessions: 21,
-                    targetDefinition: 'LOG_RETURN_ABSOLUTE_TOTAL_RETURN',
-                    asOf: '2026-12-18T02:00:00Z',
-                    dataThrough: '2026-12-18',
-                    modelVersion: 'stub',
-                    validationStatus: 'NOT_VALIDATED',
-                    predictionStatus: 'ABSTAINED',
-                    probabilityUp: null,
-                    probabilityNotUp: null,
-                    targetDate: null,
-                    abstainReason: 'TARGET_SESSION_UNKNOWN',
-                    evidence: null,
-                },
+            originSession: '2026-12-17',
+            issuedAt: '2026-12-18T01:41:00Z',
+            items: [
+                forecast(5, { up: 0.46, flat: 0.08, down: 0.46 }),
+                forecast(21, {
+                    state: 'ABSTAIN',
+                    shown: 'M0',
+                    abstainReason: 'INSUFFICIENT_HISTORY',
+                }),
             ],
         });
     if (req.method === 'POST' && url.startsWith('/api/v1/auth/') && !url.endsWith('/logout')) {
@@ -234,6 +210,24 @@ function overview(symbol, name) {
         disclaimer: 'stub',
     };
 }
+function forecast(horizonSessions, over) {
+    return {
+        target: 'T2',
+        horizonSessions,
+        targetDate: '2026-12-25',
+        targetDateProjected: true,
+        shown: 'B2',
+        up: null,
+        flat: null,
+        down: null,
+        low: null,
+        high: null,
+        state: 'NOT_VALIDATED',
+        abstainReason: null,
+        evidence: null,
+        ...over,
+    };
+}
 function tokens() {
     const claims = { sub: '7', email: 'a@b.test', roles: ['user'], exp: Date.now() };
     const accessToken = `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.y`;
@@ -287,6 +281,7 @@ try {
             'VCB, Vietcombank, 46.70, −1.16%',
             '50.50',
             'data-table="forecast"',
+            '<td>46%</td>',
             'data-table="sessions"',
             'https://stub.test/tin',
             'id="terminal-root"',

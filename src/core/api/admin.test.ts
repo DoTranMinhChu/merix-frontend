@@ -109,7 +109,7 @@ describe('JOB_TYPES', () => {
     });
 
     it('dùng SCREAMING_SNAKE theo ADR-019', () => {
-        for (const t of JOB_TYPES) expect(t).toMatch(/^[A-Z][A-Z_]*$/);
+        for (const t of JOB_TYPES) expect(t).toMatch(/^[A-Z][A-Z0-9_]*$/);
     });
 });
 

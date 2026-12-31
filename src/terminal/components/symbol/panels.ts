@@ -2,10 +2,10 @@
  * Nội dung các ngăn của mã: dự báo, phiên gần đây, tin mới, cùng ngành. Thuần chuỗi để máy chủ và
  * trình duyệt dựng bằng cùng một hàm. Mọi chữ từ dữ liệu đều qua `escapeHtml`.
  */
-import { escapeHtml as e, stale } from '@core/api/market';
+import type { M0Forecasts } from '@core/api/m0';
+import { escapeHtml as e } from '@core/api/market';
 import type { MarketBoard } from '@core/api/marketBoard';
 import type { SymbolNews, SymbolOverview } from '@core/api/symbolOverview';
-import type { ForecastResponse } from '@core/api/types';
 import { localePath, type Translate } from '@core/i18n';
 import {
     formatBoardDate,
@@ -15,6 +15,8 @@ import {
     NO_VALUE,
     shortSectorName,
 } from '@core/i18n/format';
+import { m0T } from '@core/i18n/m0';
+import { forecastPanelHtml } from '@modules/forecast/m0View';
 import {
     billions,
     netFlow,
@@ -22,38 +24,30 @@ import {
     signClass,
     toneClass,
 } from '@modules/workspace/board/boardTable';
-import { forecastPanelHtml } from '@modules/workspace/probabilityView';
 import { loadErrorHtml } from './facts';
 
 const empty = (text: string) => `<p class="empty">${e(text)}</p>`;
 
-/** Lỗi `FORECAST_NOT_READY`: mã có thật nhưng chưa có dự báo. Có giá hay không thì lý do khác nhau. */
+/** Lỗi `FORECAST_NOT_READY`: mã có thật nhưng chưa có dự báo. Loại mã, còn giá hay không thì lý do khác nhau. */
 export function forecastHtml(
     t: Translate,
-    forecast: ForecastResponse | undefined,
+    forecast: M0Forecasts | undefined,
     error: string | undefined,
     about: { overview: SymbolOverview | undefined; stopped: string | null; market: string | null },
 ): string {
-    if (!forecast) {
-        if (error !== 'FORECAST_NOT_READY')
-            return error === undefined
-                ? ''
-                : loadErrorHtml(t, error, t('asset.forecastUnavailable'));
-        return empty(
-            about.stopped || about.overview?.quote === null
-                ? `${t('asset.noForecast')} ${t('asset.needsRecentPrice')}`
-                : `${t('asset.forecastNotReady')} ${t('asset.notReadyExplanation')}`,
-        );
-    }
-    const old = stale(
-        forecast.dataThrough,
-        about.market === null ? undefined : Date.parse(about.market),
-    );
-    return (
-        forecastPanelHtml(t, forecast.horizons) +
-        (old
-            ? `<p>${e(t('asset.staleForecast', formatSessionDate(t.locale, forecast.dataThrough)))}</p>`
-            : '')
+    if (forecast) return forecastPanelHtml(t.locale, forecast, about.market);
+    if (error === undefined) return '';
+    const m = m0T(t.locale);
+    if (error !== 'FORECAST_NOT_READY') return loadErrorHtml(t, error, m('unavailable'));
+    const o = about.overview;
+    return empty(
+        m(
+            o && o.level !== 'STOCK' && o.symbol !== 'VNINDEX'
+                ? 'notCovered'
+                : about.stopped || o?.quote === null
+                  ? 'stopped'
+                  : 'notReady',
+        ),
     );
 }
 

@@ -1,5 +1,5 @@
 /**
- * Cache 60 s cho GET công khai ẩn danh (market-snapshot, market-series, forecasts, data-status…).
+ * Cache 60 s cho GET công khai ẩn danh (market-snapshot, market-series, m0-forecasts, data-status…).
  *
  * KHÔNG được dùng cho request mang cookie phiên hay Authorization: khoá chỉ là `path`, nên một
  * phản hồi theo người dùng sẽ bị trả cho người khác. Admin dùng `request`, không qua đây.

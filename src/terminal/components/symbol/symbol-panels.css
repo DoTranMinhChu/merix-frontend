@@ -67,6 +67,27 @@
     white-space: normal;
 }
 
+/* Bảng dự báo: dòng nói các số bên dưới tính từ giá nào, và phần phụ so với giá đóng cửa. */
+.symbol-panels [data-table='forecast'] .group > * {
+    height: auto;
+    padding-top: var(--sp-2);
+    padding-bottom: var(--sp-1);
+    color: var(--color-muted);
+    font-size: var(--fs-1);
+    line-height: 1.4;
+    white-space: normal;
+}
+
+.symbol-panels [data-table='forecast'] tbody + tbody {
+    color: var(--color-ink2);
+}
+
+.symbol-panels [data-table='forecast'] small {
+    color: var(--color-muted);
+    font-size: var(--fs-1);
+    font-weight: 400;
+}
+
 /* Điện thoại: không có rãnh thanh cuộn ở mép phải. */
 @media (max-width: 599px) {
     .symbol-panels .grid-table :is(th, td):last-child {

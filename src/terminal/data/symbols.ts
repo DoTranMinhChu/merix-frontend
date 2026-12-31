@@ -8,7 +8,6 @@
  * `Instrument` thành `{ symbol: string }`.
  */
 import type { MarketAsset, MarketSnapshot } from '@core/api/market';
-import { DEFAULT_HORIZON } from '@core/api/target';
 import type { AssetLevel } from '@core/api/types';
 import { getMarket } from './merixBars';
 
@@ -80,7 +79,6 @@ export async function fetchQuotes(
                         level,
                         symbols: batch.join(','),
                         limit: String(BATCH),
-                        horizon: String(DEFAULT_HORIZON),
                     },
                     signal,
                 ),

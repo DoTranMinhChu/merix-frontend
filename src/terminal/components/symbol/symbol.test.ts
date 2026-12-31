@@ -1,8 +1,8 @@
 // @vitest-environment happy-dom
 import { createRoot, createSignal } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ForecastResponse } from '@core/api/types';
 import { useTranslations } from '@core/i18n';
+import { ABSTAIN, forecasts, NO_SIGNAL, SIGNAL } from '@modules/forecast/fixture';
 import { factsHtml, headingText } from './facts';
 import { INDEX, STOCK } from './fixture';
 import { createLoader, stoppedOn } from './overview';
@@ -52,21 +52,8 @@ describe('dãy số', () => {
         expect(stoppedOn(STOCK, null)).toBeNull();
     });
     it('con số chưa có căn cứ thì nhãn nói là thử nghiệm', () => {
-        const forecast = (validationStatus: string) =>
-            ({
-                horizons: [
-                    {
-                        horizonSessions: 5,
-                        targetDefinition: 'LOG_RETURN_ABSOLUTE_TOTAL_RETURN',
-                        predictionStatus: 'LIVE',
-                        validationStatus,
-                        probabilityUp: 0.47,
-                        abstainReason: null,
-                        evidence: { ciLow: 1.5, ciHigh: 6.9 },
-                    },
-                ],
-            }) as unknown as ForecastResponse;
-        const trial = { forecast: forecast('NOT_VALIDATED') };
+        vi.useFakeTimers({ now: new Date('2026-12-30T12:00:00Z'), toFake: ['Date'] });
+        const trial = { forecast: forecasts() };
         expect(text(facts(STOCK, trial))).toMatch(/Tăng 1 tuần tới \(thử nghiệm\) 47%$/);
         expect(
             text(
@@ -78,8 +65,19 @@ describe('dãy số', () => {
                 }),
             ),
         ).toMatch(/Up within 1 week \(experimental\) 47%$/);
-        const validated = { forecast: forecast('VALIDATED_PROSPECTIVE') };
-        expect(text(facts(STOCK, validated))).toMatch(/Tăng 1 tuần tới 47%$/);
+        expect(facts(STOCK, { forecast: forecasts(NO_SIGNAL) })).toMatch(
+            /Tăng 1 tuần tới<\/dt><dd class="ok">49%/,
+        );
+        expect(facts(STOCK, { forecast: forecasts(SIGNAL) })).toMatch(
+            /Tăng 1 tuần tới<\/dt><dd class="sig hot">72%/,
+        );
+        expect(facts(STOCK, { forecast: forecasts(ABSTAIN) })).not.toContain('f-up');
+        // Sáng hôm sau, đã mở cửa mà chưa có lượt phát mới: số cũ kèm ngày của nó, không còn là tín hiệu.
+        vi.setSystemTime(new Date('2026-12-31T03:00:00Z'));
+        expect(facts(STOCK, { forecast: forecasts(SIGNAL) })).toMatch(
+            /Tăng 1 tuần sau 29\/12 \(thử nghiệm\)<\/dt><dd>72%/,
+        );
+        vi.useRealTimers();
     });
     it('phiên đầu tiên của một mã: không có tham chiếu và mức thay đổi nào để nói', () => {
         const quote = {
@@ -148,11 +146,15 @@ describe('các ngăn', () => {
         );
     });
     it('chưa có dự báo: lý do khác nhau khi mã còn giá, và lỗi mạng không bao giờ là "không có dự báo"', () => {
-        const show = (error: string, stopped: string | null = null) =>
-            text(forecastHtml(t, undefined, error, { overview: STOCK, stopped, market: null }));
-        expect(show('FORECAST_NOT_READY')).toMatch(/^Chưa có dự báo cho mã này\. Dự báo được tính/);
+        const show = (error: string, stopped: string | null = null, overview = STOCK) =>
+            text(forecastHtml(t, undefined, error, { overview, stopped, market: null }));
+        expect(show('FORECAST_NOT_READY')).toMatch(/^Chưa có dự báo cho mã này\. Dự báo được phát/);
+        expect(show('FORECAST_NOT_READY', null, INDEX)).toMatch(/^Chưa có dự báo cho mã này\./);
+        expect(show('FORECAST_NOT_READY', null, { ...INDEX, symbol: 'UPCOMINDEX' })).toBe(
+            'MERIX chỉ dự báo cho từng cổ phiếu và cho VN-Index.',
+        );
         expect(show('FORECAST_NOT_READY', '2022-05-31')).toBe(
-            'Không có dự báo cho mã này. Dự báo cần có giá của phiên gần nhất.',
+            'Không có dự báo cho mã này: mã không có giá ở các phiên gần đây.',
         );
         expect(show('BACKEND_UNREACHABLE')).toMatch(/^Không lấy được dự báo\. .* Thử lại$/);
     });

@@ -12,6 +12,7 @@ import { cachedApiGet } from '@core/api/cache';
 import { STALE_LAG_DAYS } from '@core/api/types';
 import { stale, type MarketSnapshot } from '@core/api/market';
 import type { MarketBoard } from '@core/api/marketBoard';
+import { boardForecast } from '@modules/forecast/m0View';
 import BoardTable from '@modules/workspace/board/BoardTable.astro';
 import MarketStrip from '@modules/workspace/board/MarketStrip.astro';
 import SectorTable from '@modules/workspace/board/SectorTable.astro';
@@ -53,6 +54,9 @@ const board = result.kind === 'ok' ? result.data : null;
 const session = board?.tradingDate ?? null;
 const state = stateFromUrl(Astro.url.searchParams);
 const indices = markets.kind === 'ok' ? markets.data.items : [];
+/** Chỉ số có mặt ở mọi phiên, nên ngày của nó là lịch phiên. */
+const sessions = indices.flatMap((i) => i.prices.map((p) => p.date));
+const forecast = board && boardForecast(t.locale, board, sessions);
 const rows = board ? visibleRows(board.items, state).length : 0;
 const total = board?.items.length ?? 0;
 const priced = new Set(board?.items.map((i) => i.symbol));
@@ -162,7 +166,7 @@ const message = !board
                         <p class="board-note phone">
                             {session &&
                                 `${t('home.indexSession', formatSessionDate(t.locale, session))}. `}
-                            {t('board.unit')}. {t('home.trialPhone')}
+                            {t('board.unit')}. {forecast!.phoneNote}
                         </p>
                         <p class="board-note" id="board-list" hidden />
                         <p
@@ -172,7 +176,7 @@ const message = !board
                         >
                             {needsScript ? <noscript>{t('home.noscriptWatch')}</noscript> : message}
                         </p>
-                        <BoardTable board={board} state={state} />
+                        <BoardTable board={board} state={state} forecast={forecast!} />
                         {unpriced.length > 0 && (
                             <div class="board-note">
                                 <p>{t('home.noPrice')}</p>
@@ -216,7 +220,7 @@ const message = !board
                                     {`${t('home.indexSession', formatSessionDate(t.locale, session))}. `}
                                 </span>
                             )}
-                            {t('board.unit')}. {t('home.trial')} {t('common.notAdvice')}
+                            {t('board.unit')}. {forecast!.note} {t('common.notAdvice')}
                         </p>
                     </aside>
                 </div>

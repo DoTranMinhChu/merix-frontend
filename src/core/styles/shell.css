@@ -77,6 +77,21 @@
     color: var(--color-floor);
 }
 
+/* Khả năng tăng khác mức nền; `hot` từ 70%. Màu nhấn, vì xanh và đỏ là của giá. */
+.sig {
+    color: var(--color-accent);
+    font-weight: 600;
+}
+.sig.hot {
+    background: color-mix(in srgb, var(--color-accent) 18%, transparent);
+}
+/* Số chưa kiểm chứng đứng chung bảng với số đã kiểm chứng (`chanceClass` của `core/api/m0.ts`). */
+[data-mixed]
+    tbody
+    td:not([class]):is([data-table] :nth-child(2), .board-table :nth-child(6))::before {
+    content: '*';
+}
+
 /* ── Nút, tab, ô chọn ────────────────────────────────────────────────────────────────────── */
 .btn {
     display: inline-flex;

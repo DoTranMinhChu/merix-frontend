@@ -37,9 +37,6 @@ export const pageVi = {
     'home.tab.watch': 'Đang theo dõi',
     'home.board': 'Bảng mã',
     'home.sectors': 'Ngành',
-    'home.trial': 'Khả năng tăng là số thử nghiệm, chưa đủ cơ sở để tin hơn đoán 50/50.',
-    'home.trialPhone':
-        'Số nhỏ bên phải là khả năng tăng trong 1 tuần tới: số thử nghiệm, chưa đủ cơ sở để tin hơn đoán 50/50.',
     'home.noPrice': 'Khớp chữ tìm nhưng không có giá ở phiên này:',
     'home.noscriptWatch': 'Danh mục theo dõi nằm trong trình duyệt này và cần JavaScript để mở.',
     'home.noSession': 'Chưa có số liệu phiên nào.',
@@ -259,6 +256,10 @@ export const pageVi = {
     'jobType.COMPUTE_FORECAST': 'Chạy dự báo',
     'jobType.EVALUATE_FORECAST': 'Đối chiếu dự báo đã đáo hạn với kết quả thật',
     'jobType.RUN_VALIDATION': 'Tổng hợp điểm kiểm chứng mô hình',
+    'jobType.REFIT_M0': 'Khớp lại mô hình M0',
+    'jobType.PUBLISH_M0': 'Phát dự báo M0 trước giờ mở cửa',
+    'jobType.EVALUATE_M0': 'Ghi kết cục của dự báo M0',
+    'jobType.CHECK_M0_DRIFT': 'Kiểm tra độ trôi hằng tháng của mô hình M0',
     'jobType.CLEAN_ACCOUNT_DATA': 'Dọn mã xác nhận hết hạn và thư cũ của tài khoản',
     'jobType.ARCHIVE_RAW_PAYLOADS':
         'Lưu trữ ra tệp các tháng phản hồi thô cũ hơn 90 ngày rồi gỡ khỏi cơ sở dữ liệu',
@@ -335,6 +336,15 @@ export const pageVi = {
     'alertHelp.MAIL_NOT_SENT': 'Thư chưa gửi được. Cần kiểm tra cài đặt máy chủ gửi thư.',
     'alertHelp.MAIL_REFUSED':
         'Máy chủ gửi thư của hệ thống không nhận thư này (địa chỉ sai, địa chỉ có dấu, hay nội dung bị chặn) nên thư đã bị bỏ. Đọc câu trả lời trong từng dòng.',
+    'alertHelp.MODEL_DRIFT':
+        'Hai tháng liền, dự báo đã phát kém mức nền hoặc lệch hẳn so với kết quả thật. Dự báo vẫn được phát, trạng thái của mô hình không đổi. Đọc từng dòng: nó nói có được khớp lại sớm không và với ngày kết thúc dữ liệu nào.',
+    'alertHelp.M0_INPUT_MISSING':
+        'Tới 08:55 vẫn thiếu dữ liệu đầu vào nên phiên này không có dự báo, và không phát bù được. Cần kiểm tra việc nạp dữ liệu trước phiên sau.',
+    'alertHelp.M0_NOT_PUBLISHED':
+        'Lượt phát hỏng hoặc không chạy trước giờ mở cửa nên phiên này không có dự báo, và không phát bù được. Đọc lý do trong từng dòng.',
+    'alertCode.MODEL_DRIFT': 'Mô hình dự báo đang kém đi',
+    'alertCode.M0_INPUT_MISSING': 'Không phát dự báo vì thiếu dữ liệu',
+    'alertCode.M0_NOT_PUBLISHED': 'Có phiên không phát được dự báo',
     'alertCode.SOURCE_STALE': 'Nguồn đứng yên',
     'alertCode.SOURCE_FAILOVER': 'Phải chuyển sang nguồn dự phòng',
     'alertCode.NO_PROVIDER_AVAILABLE': 'Không còn nguồn nào dùng được',
@@ -475,7 +485,7 @@ export const pageVi = {
     'admin.validation.containsZero': ' · chứa 0',
 
     'asset.metaDescription': (symbol: string) =>
-        `Giá điều chỉnh và xác suất tăng / không tăng của ${symbol} cho từng kỳ từ 1 phiên tới 3 tháng, kèm biểu đồ và tin mới.`,
+        `Giá điều chỉnh và khả năng tăng, đi ngang, giảm của ${symbol} trong 1 phiên, 1 tuần và 1 tháng tới, kèm biểu đồ và tin mới.`,
 
     // ── Đăng nhập ──────────────────────────────────────────────────────────────────────────
     'auth.signIn': 'Đăng nhập',

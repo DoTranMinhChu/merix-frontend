@@ -16,7 +16,7 @@ export const GET: APIRoute = async ({ url, clientAddress: clientIp }) => {
     > = {
         snapshot: {
             path: '/api/v1/market-snapshot',
-            params: ['level', 'search', 'sector', 'symbols', 'after', 'limit', 'horizon'],
+            params: ['level', 'search', 'sector', 'symbols', 'after', 'limit'],
         },
         // Mã đang theo dõi nằm ngoài 250 mã dựng sẵn, mã gợi ý của ô tìm, và các mã cùng ngành.
         board: {
@@ -24,7 +24,7 @@ export const GET: APIRoute = async ({ url, clientAddress: clientIp }) => {
             params: ['symbols', 'limit', 'sector'],
             uncached: true,
         },
-        forecast: { path: '/api/v1/forecasts', params: ['symbol'] },
+        forecast: { path: '/api/v1/m0-forecasts', params: ['symbol'] },
         // Trang mã: số liệu, phiên, tin của mã đang xem.
         overview: { path: '/api/v1/symbol-overview/{symbol}', params: [] },
         bars: {

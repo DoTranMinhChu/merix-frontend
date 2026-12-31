@@ -1,30 +1,29 @@
 ---
 title: How MERIX forecasts
-description: What the chance of going up says, over how long, from which model, and how far to trust it.
+description: What the chance of going up says, from which price, over how long, and how far to trust it.
 heading: What the chance of going up says, and how far to trust it
 lede: Before using a number, know which question it answers.
 ---
 
-## Two outcomes, five horizons
+## Three outcomes, three horizons
 
-For the question "does the price go up", MERIX computes the chance of **up** and of **not up** over 1,
-5, 21, 63 or 252 trading sessions. "Not up" includes a flat price. Trading sessions are not calendar days: 21 sessions
-is usually about one month.
+MERIX computes the chance that a price will **rise**, stay **flat** or **fall** over 1, 5 and 21 trading
+sessions. The three add up to 100%, so a price that does not rise need not fall. Trading sessions are not
+calendar days: 5 sessions is usually a week, and 21 sessions about one month.
 
-## Three numbers, three different questions
+MERIX only forecasts single stocks and the VN-Index.
 
-A symbol can carry up to three numbers. Do not read them as if they were the same.
+## Measured from which price
 
-- **Price:** "Does the price go up?". This is the main number, and the only one called the chance of
-  going up. A stock down 2% is "not up", even if its sector fell 5%.
-- **Against the market:** "Is it stronger than the market?". A stock down 2% while the market fell 5%
-  is still stronger. This number **does not say whether the price rose or fell**.
-- **Against the sector:** "Is it stronger than its sector?". The same again, measured only against
-  that symbol's sector.
+- **From the open of the session to the close.** This is the main number, used on every page. It starts at
+  the open of the session right after the forecast is issued, the earliest price you can still buy at once
+  you have read it.
+- **Against the close of the session before.** An extra line on the page of the symbol, for 1 session only. It
+  includes the overnight gap: whatever the price has already jumped at the open can no longer be bought.
 
-The two comparisons are extra information: they have their own column and their own name, and are never
-called the chance of going up. For market and sector indices the data to compare with may be missing
-or on different dates; MERIX then gives no number and records the reason.
+Forecasts are issued between 08:40 and 09:00 before each session, from what is known by then, and are not
+changed after the open. If data is missing at that time, there is no forecast that day. When the market has
+opened and there is no forecast for today, the page says so and dates the older numbers.
 
 ## Prices and input data
 
@@ -37,48 +36,40 @@ takes the higher-priority source, breaking ties on the source code. Which source
 **not** considered: that reflects the job schedule, not which source is more trustworthy. The chart
 and the model follow the same rule, so the number you see is exactly the number the model used.
 
-## The model in use
+## Where the number comes from
 
-The number you see comes from the **equal_ensemble** model: it combines several component models at
-equal weight. MERIX also has the history, ewma_history, conditional_momentum, conditional_regime,
-logistic and shrink50 models.
+**By default, the number you see is the base rate.** The base rate is the average rate of rises of all stocks
+in the past, adjusted for how often the price of that stock stays flat. It is nearly the same for every
+stock, so it is not a signal about any one of them.
 
-**The model in use has proven nothing.** Over the 2018–2020 validation period, across 100 heavily
-traded symbols and 523,985 scored forecasts, **not one** of the seven models was shown to guess better
-than the historical rate of going up. The measure is Brier skill, corrected for the number of
-configurations tried, and no model has a confidence interval that excludes zero. equal_ensemble is kept
-because **no model is better**, not because it has been shown to be good. Read every number with that
-in mind.
+MERIX has a model of its own, but shows its numbers only at the horizons where it was shown to guess better
+than the base rate. That is decided by one single scoring on the data of 2015–2024, against criteria written
+down beforehand. A horizon that did not pass, or was not scored yet, keeps showing the base rate.
 
-## Validation levels
+## Validated or not
 
-MERIX puts its own model at one of five levels. Only at "Exploratory validation" and "Validated" can a
-number stop being experimental.
+- **Not validated:** the number is the base rate. On the pages these numbers are called **"Experimental"**.
+- **Validated:** the number comes from the model, at a horizon that passed. Passing means it guesses better
+  than the base rate on average, not that each forecast is right.
 
-- **Not validated:** not enough evaluation yet to say the model can guess.
-- **No better than the past rate of rises:** not shown to guess better than that rate.
-- **Exploratory validation:** evaluated only on past data that was itself used to build the model.
-- **Validated:** forecasts were issued before the outcome was known, then scored; error remains.
-- **Drifting away from what happens:** the stated chance and the real outcome agree less well than before.
+Each number looks like any other and is not dimmed; the page says once, close to the table, that the figures
+are experimental. When a table holds both kinds, the experimental ones carry a \*. An old forecast is
+experimental too.
 
 ## Three cases when reading a number
 
 - **No forecast yet:** MERIX declines and says why. There is no number, only “–” in the cell.
-- **Not enough basis:** there is a number, but not enough basis to trust it over a 50/50 guess. On the
-  pages these numbers are called **"Experimental"**. Each one looks like any other number and is not
-  dimmed; the page says once, close to the table, that the figures are experimental.
-- **No different from a 50/50 guess:** the model is validated, but the number sits close to 50%, no
-  different from a coin flip. How wide "close to 50%" is was not set by hand: it comes from the
-  confidence interval measured for the very model in use, and the less certain the measurement, the
-  wider the band. When nothing has been measured there is **no band**, and the number is experimental
-  instead of being called different from 50/50.
+- **Different from the base rate:** the number is blue. The model gives a whole range for the chance of a rise,
+  with 90% confidence, and the base rate lies outside it. Numbers of 70% or more are also shaded.
+- **No different from the base rate:** the number is validated but has no colour. The base rate lies inside
+  that range, so nothing sets this stock apart from the others.
 
 ## When there is no forecast
 
-A horizon can lack a forecast because of too little price history, too few independent observations,
-thin coverage, missing data to compare with, or corporate actions that are not up to date. The cause
-is stated right under the forecast table on the symbol's page; only the 252 session horizon is left out
-while it has no number. An empty cell is never replaced by 0% or 50%.
+A symbol can lack a forecast because it has fewer than 250 sessions of prices, had no price or no trade in the
+session just before, has only just resumed trading after a long break, lacks some input data, or has a price
+not yet adjusted for a corporate action. The cause is stated right under the forecast table on the symbol's
+page. An empty cell is never replaced by 0% or 50%.
 
 ## Your watchlist
 
@@ -89,4 +80,4 @@ own tracking, not a portfolio or a recommendation.
 ## Reading it right
 
 A 60% chance of going up does not mean the price will certainly rise, nor that it will rise by 60%.
-Read it together with the horizon, the data date, and whether it is still experimental.
+Read it together with the horizon, the session it starts from, and whether it is still experimental.

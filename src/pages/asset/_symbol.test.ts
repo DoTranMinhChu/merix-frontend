@@ -1,6 +1,7 @@
 /** Trang mã máy chủ dựng: đọc được khi không có JavaScript, và nói thật khi thiếu giá hay dự báo. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearApiCache } from '@core/api/cache';
+import { forecasts } from '@modules/forecast/fixture';
 import type { SymbolOverview } from '@core/api/symbolOverview';
 import { INDEX, STOCK } from '../../terminal/components/symbol/fixture';
 import { backend, openPage } from '../_openPage';
@@ -8,22 +9,7 @@ import AssetPage from './[symbol].astro';
 import ChartPage from '../chart/[symbol].astro';
 
 const NOT_READY: [number, unknown] = [404, { code: 'FORECAST_NOT_READY', message: 'not yet' }];
-const FORECAST = {
-    asset: {},
-    dataThrough: '2026-12-30',
-    horizons: [
-        {
-            horizonSessions: 5,
-            targetDefinition: 'LOG_RETURN_ABSOLUTE_TOTAL_RETURN',
-            predictionStatus: 'LIVE',
-            validationStatus: 'NOT_VALIDATED',
-            probabilityUp: 0.47,
-            probabilityNotUp: 0.53,
-            abstainReason: null,
-            evidence: null,
-        },
-    ],
-};
+const FORECAST = forecasts();
 const DAR: SymbolOverview = {
     ...STOCK,
     symbol: 'DAR',
@@ -32,7 +18,7 @@ const DAR: SymbolOverview = {
 };
 const routes = (o: SymbolOverview, forecast: [number, unknown] | null = NOT_READY) => ({
     [`/api/v1/symbol-overview/${o.symbol}`]: [200, o] as [number, unknown],
-    '/api/v1/forecasts': forecast,
+    '/api/v1/m0-forecasts': forecast,
     '/api/v1/data-status': [200, { latestTradingDate: '2026-12-30' }] as [number, unknown],
 });
 const open = (symbol: string, locale: 'vi' | 'en' = 'vi') =>
@@ -40,8 +26,15 @@ const open = (symbol: string, locale: 'vi' | 'en' = 'vi') =>
 const NOINDEX = /<meta name="robots" content="noindex/;
 const starHidden = (html: string) => / hidden/.test(/class="btn watch"[^>]*/.exec(html)![0]);
 
-beforeEach(clearApiCache);
-afterEach(() => vi.unstubAllGlobals());
+beforeEach(() => {
+    clearApiCache();
+    // Buổi tối của phiên mà dự báo mẫu nói tới.
+    vi.useFakeTimers({ now: new Date('2026-12-30T12:00:00Z'), toFake: ['Date'] });
+});
+afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+});
 
 describe('trang mã', () => {
     it('có tiêu đề, dãy số, dự báo, các phiên và tin trong HTML; công cụ tìm kiếm đọc được', async () => {
@@ -51,7 +44,7 @@ describe('trang mã', () => {
         expect(html).toContain('<title>FPT — Công ty Cổ phần FPT · MERIX</title>');
         expect(html).toMatch(/<h1[^>]*>\s*FPT, Công ty Cổ phần FPT, 44\.60, −1\.76%\s*<\/h1>/);
         expect(html).toContain('<dt>Tham chiếu</dt>');
-        expect(html).toMatch(/1 tuần<\/th><td>47%<\/td>/);
+        expect(html).toMatch(/1 tuần<\/th><td>47%<\/td><td>8%<\/td>/);
         expect(html).toContain('<b>Thử nghiệm.</b>');
         expect(html).toContain('29/12');
         expect(html).toContain('https://cafef.vn/a.chn');
@@ -125,7 +118,7 @@ describe('trang mã', () => {
     it('a backend that is down is never "no forecast": the chart still mounts, each part can retry', async () => {
         backend({
             '/api/v1/symbol-overview/FPT': null,
-            '/api/v1/forecasts': null,
+            '/api/v1/m0-forecasts': null,
             '/api/v1/data-status': null,
         });
         const { status, html } = await open('FPT');
@@ -150,7 +143,7 @@ describe('trang mã', () => {
         backend({ ...routes(STOCK, [200, FORECAST]), '/api/v1/symbol-overview/FPT': null });
         const noOverview = await open('FPT');
         expect(noOverview.status).toBe(200);
-        expect(noOverview.html).toMatch(/1 tuần<\/th><td>47%<\/td>/);
+        expect(noOverview.html).toMatch(/1 tuần<\/th><td>47%<\/td><td>8%<\/td>/);
         expect(noOverview.html).toContain('data-retry');
         expect(noOverview.html).not.toContain('<dt>Tham chiếu</dt>');
         expect(noOverview.html).not.toMatch(NOINDEX);

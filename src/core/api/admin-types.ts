@@ -199,6 +199,10 @@ export const JOB_TYPES = [
     'COMPUTE_FORECAST',
     'EVALUATE_FORECAST',
     'RUN_VALIDATION',
+    'REFIT_M0',
+    'PUBLISH_M0',
+    'EVALUATE_M0',
+    'CHECK_M0_DRIFT',
     'ARCHIVE_RAW_PAYLOADS',
 ] as const;
 

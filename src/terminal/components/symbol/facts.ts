@@ -2,10 +2,9 @@
  * Dãy số trên biểu đồ: những gì biểu đồ và ngăn dự báo chưa nói. Thuần chuỗi, máy chủ dựng lần đầu
  * và trình duyệt dựng lại khi đổi mã bằng cùng một hàm. Tệp này nằm trong lượt tải đầu: giữ nhỏ.
  */
+import { ageOf, chanceClass, weekOf, type M0Forecasts } from '@core/api/m0';
 import { escapeHtml as e } from '@core/api/market';
 import type { SymbolOverview } from '@core/api/symbolOverview';
-import { classify, DEFAULT_HORIZON, pickHorizon } from '@core/api/target';
-import type { ForecastResponse } from '@core/api/types';
 import { errorMessage, type Translate } from '@core/i18n';
 import {
     formatBoardChange,
@@ -19,7 +18,7 @@ import { billions, chance, netFlow, toneClass } from '@modules/workspace/board/b
 
 export interface FactsInput {
     overview: SymbolOverview;
-    forecast?: ForecastResponse | null | undefined;
+    forecast?: M0Forecasts | null | undefined;
     marketDate: string | null;
     stopped: string | null;
 }
@@ -124,21 +123,26 @@ export function factsHtml(t: Translate, { overview: o, ...x }: FactsInput): stri
             ),
         ]);
     }
-    const week = x.forecast && pickHorizon(x.forecast.horizons, DEFAULT_HORIZON);
+    const week = x.forecast && weekOf(x.forecast);
+    const fresh = !!x.forecast && ageOf(x.forecast, x.marketDate) === 'fresh';
     groups.push([
         item('year', e(t('symbol.year')), `${price(q.yearLow)} – ${price(q.yearHigh)}`),
-        ...(week && classify(week).kind !== 'refused'
+        ...(week && week.up !== null
             ? [
                   item(
                       'up',
                       e(
-                          t(
-                              classify(week).kind === 'no-basis'
-                                  ? 'symbol.upWeekTrial'
-                                  : 'symbol.upWeek',
-                          ),
+                          !fresh
+                              ? t(
+                                    'symbol.upWeekOld',
+                                    formatBoardDate(t.locale, x.forecast!.originSession),
+                                )
+                              : week.state === 'NOT_VALIDATED'
+                                ? t('symbol.upWeekTrial')
+                                : t('symbol.upWeek'),
                       ),
-                      chance(week.probabilityUp),
+                      chance(week.up),
+                      fresh ? chanceClass(week.state, week.up) : '',
                   ),
               ]
             : []),

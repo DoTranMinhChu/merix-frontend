@@ -268,7 +268,7 @@ describe('không gõ cứng chuỗi hiển thị trong trang', () => {
      * Component dựng HTML cũng là giao diện.
      *
      * Hai test trên chỉ nhìn `pages/` và `layouts/`, nên chúng từng xanh trong khi
-     * `modules/forecast/evidenceView.ts` và `modules/workspace/probabilityView.ts` dựng hàng
+     * `modules/forecast/m0View.ts` dựng hàng
      * chục câu tiếng Việt vào đúng những trang ấy. Một trang "không gõ cứng chữ nào" mà gọi một
      * hàm gõ cứng cả khối thì vẫn là một trang chỉ đọc được bằng tiếng Việt.
      */

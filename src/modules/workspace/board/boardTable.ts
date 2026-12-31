@@ -2,6 +2,7 @@
  * Dòng bảng giá dựng bằng chuỗi: máy chủ dựng 250 dòng đầu, trình duyệt dựng thêm mã đang theo dõi
  * nằm ngoài 250, cùng một hàm nên hai bên không lệch. Cột và màu ở `home.css` (`.board-table`).
  */
+import { chanceClass } from '@core/api/m0';
 import { escapeHtml as e } from '@core/api/market';
 import type { BoardItem, MarketBoard, SessionTone } from '@core/api/marketBoard';
 import { localePath, type Translate } from '@core/i18n';
@@ -134,6 +135,8 @@ export function rowHtml(item: BoardItem, t: Translate): string {
         ),
     );
     const spark = sparkPath(item.spark, SPARK.w, SPARK.h);
+    const up = item.probabilityUp;
+    const sure = up === null ? 'none' : chanceClass(item.forecastState, up);
     const toned = (value: number | null) => {
         const cls = signClass(value);
         return `<td${cls && ` class="${cls}"`}>${points(value)}</td>`;
@@ -145,7 +148,7 @@ export function rowHtml(item: BoardItem, t: Translate): string {
         `<td title="${e(item.name)}">${e(shortCompanyName(item.name))}</td>` +
         `<td class="${tone}">${formatBoardPrice(item.close, 'STOCK')}${limit && `<span class="sr-only"> ${e(limit)}</span>`}</td>` +
         `<td class="${tone}">${points(item.changePct)}</td>` +
-        `<td${item.probabilityUp === null ? ' class="none"' : ''}>${chance(item.probabilityUp)}</td>` +
+        `<td${sure && ` class="${sure}"`}>${chance(up)}</td>` +
         toned(item.weekPct) +
         toned(item.monthPct) +
         `<td>${e(billions(item.valueVnd))}</td>` +

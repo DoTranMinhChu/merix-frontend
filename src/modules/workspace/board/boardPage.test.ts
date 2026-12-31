@@ -57,7 +57,7 @@ async function open(items: BoardItem[] = [boardItem()], said = '', count = '') {
         <div id="board" tabindex="0">
             <p id="board-list" hidden></p>
             <p id="board-empty"${said ? '' : ' hidden'}>${said}</p>
-            <table data-session="2026-12-30" data-foreign="2026-12-30"><thead></thead><tbody>${items
+            <table data-session="2026-12-30" data-foreign="2026-12-30" data-origin="2026-12-29"><thead></thead><tbody>${items
                 .map((i) => rowHtml(i, t))
                 .join('')}</tbody></table>
             <p id="board-missing" hidden><span></span><button hidden>Thử lại</button></p>
@@ -120,7 +120,11 @@ it('a failed load says so with a button that tries again', async () => {
     expect($('#board-missing').hidden).toBe(true);
 });
 
-it.each([{ tradingDate: '2026-12-31' }, { foreignDate: '2026-12-31' }])(
+it.each([
+    { tradingDate: '2026-12-31' },
+    { foreignDate: '2026-12-31' },
+    { forecastOriginSession: '2026-12-30' },
+])(
     'rows of another session never join the page: %o reloads it, at most once a minute',
     async (newer) => {
         watch({ symbols: ['VIC', 'ZZX'] });

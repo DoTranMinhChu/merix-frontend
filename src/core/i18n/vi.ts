@@ -106,73 +106,12 @@ export const vi = {
         'Đây là quản trị viên đang hoạt động cuối cùng nên không khoá hay hạ vai trò được.',
     'error.CANNOT_CHANGE_SELF': 'Bạn không đổi vai trò hay khoá chính mình được.',
 
-    // ── Kỳ hạn ─────────────────────────────────────────────────────────────────────────────
-    //
-    // Kỳ hạn tính bằng **phiên**, không phải ngày lịch. Nhãn `1 tháng` luôn đi kèm số phiên ở
-    // chỗ hiển thị, vì "1 tháng" một mình sẽ bị đọc thành tháng dương lịch.
-    'horizon.1': '1 phiên',
-    'horizon.5': '1 tuần',
-    'horizon.21': '1 tháng',
-    'horizon.63': '3 tháng',
-    'horizon.252': '1 năm',
-    'horizon.sessions': (n: number) => `${n} phiên`,
-
     // ── Trạng thái kiểm chứng ──────────────────────────────────────────────────────────────
     'validation.NOT_VALIDATED': 'Chưa kiểm chứng',
     'validation.BASELINE_ONLY': 'Không hơn tần suất tăng trong quá khứ',
     'validation.VALIDATED_EXPLORATORY': 'Kiểm chứng sơ bộ',
     'validation.VALIDATED_PROSPECTIVE': 'Đã kiểm chứng',
     'validation.DEGRADED': 'Đang lệch so với thực tế',
-
-    // ── Lý do chưa có dự báo ───────────────────────────────────────────────────────────────
-    //
-    // Viết thường, để đứng được sau "Chưa có dự báo, vì …".
-    'abstain.INSUFFICIENT_HISTORY': 'chưa đủ lịch sử giá',
-    'abstain.LOW_COVERAGE': 'dữ liệu giá còn thiếu nhiều phiên',
-    'abstain.INSUFFICIENT_TRAINING_DATA': 'chưa đủ dữ liệu nhiều năm',
-    'abstain.PENDING_CORPORATE_ACTION':
-        'đang chờ xử lý sự kiện doanh nghiệp (chia cổ tức, tách cổ phiếu)',
-    'abstain.CALIBRATION_DEGRADED': 'các dự báo gần đây lệch so với thực tế, đang chờ chỉnh lại',
-    'abstain.TARGET_SESSION_UNKNOWN': 'lịch phiên tới chưa được xác nhận',
-    'abstain.NO_PARENT_SERIES': 'chưa có số liệu thị trường hoặc ngành để so sánh',
-    'abstain.TARGET_AXIS_MISMATCH': 'số liệu thị trường hoặc ngành lệch ngày với mã này',
-    'abstain.NO_PRICE_AT_ORIGIN': 'mã không có giá ở phiên gần nhất',
-    'abstain.noPriceRelative': 'mã hoặc chỉ số so sánh không có giá ở phiên gần nhất',
-    'abstain.unknown': 'chưa rõ lý do',
-
-    // ── Khung "Dự báo" của trang mã ────────────────────────────────────────────────────────
-    //
-    // Ba mục tiêu nói ba câu khác nhau. Cột và câu của mục tiêu so với thị trường hoặc ngành
-    // không bao giờ dùng chữ "tăng", và phần bù của "tăng" là "không tăng", không phải "giảm".
-    'forecast.column.absoluteHtml': 'Khả năng<br>giá tăng',
-    'forecast.column.marketHtml': 'Khả năng mạnh<br>hơn thị trường',
-    'forecast.column.sectorHtml': 'Khả năng mạnh<br>hơn ngành',
-    'forecast.within': 'Trong',
-    // Ghép sau "Thử nghiệm." hay sau kết luận; mỗi mục tiêu nói đúng việc của nó.
-    'forecast.unproven': 'Chưa đủ cơ sở để tin hơn đoán 50/50',
-    'forecast.unmeasured': 'và chưa có kết quả đo',
-    'forecast.past': 'Kết quả đo',
-    'forecast.measured.absolute': (said: string, within: string, real: string, n: string) =>
-        `những lần trước đưa ra ${said} cho ${within}, giá tăng thật ${real} số lần (${n} lần)`,
-    'forecast.measured.market': (said: string, within: string, real: string, n: string) =>
-        `những lần trước đưa ra ${said} cho ${within}, mã mạnh hơn thị trường thật ${real} số lần (${n} lần)`,
-    'forecast.measured.sector': (said: string, within: string, real: string, n: string) =>
-        `những lần trước đưa ra ${said} cho ${within}, mã mạnh hơn ngành thật ${real} số lần (${n} lần)`,
-    'forecast.refused': (reasons: string) => `Ô “–” chưa có dự báo: ${reasons}.`,
-    'forecast.because': (reason: string) => `Vì ${reason}.`,
-    'forecast.trial': 'Thử nghiệm',
-    'forecast.empty': 'Chưa có dự báo nào cho mã này.',
-
-    // ── Khung "Độ tin cậy" của trang mã ────────────────────────────────────────────────────
-    'reliability.conclusion.signal':
-        'Con số này khác đoán 50/50 một cách rõ ràng. Vẫn có sai số, không phải điều chắc chắn.',
-    'reliability.conclusion.no-signal': 'Con số này còn quá gần 50/50 để mang ý nghĩa.',
-    // Chỉ cho dòng kiểm chứng sơ bộ: `classify` coi nó là đã kiểm chứng, câu này nói rõ mức độ.
-    'reliability.preliminary':
-        'Mới kiểm tra trên số liệu quá khứ, chưa được xác nhận bằng các dự báo đưa ra trước khi biết kết quả.',
-
-    // ── Bằng chứng đo được ─────────────────────────────────────────────────────────────────
-    'evidence.shortWarning': 'Bằng chứng không nói về mã này',
 
     // ── Bảng danh sách ─────────────────────────────────────────────────────────────────────
     'table.watchAsset': (symbol: string) => `Theo dõi ${symbol}`,
@@ -196,6 +135,7 @@ export const vi = {
     'symbol.year': '52 tuần',
     'symbol.upWeek': 'Tăng 1 tuần tới',
     'symbol.upWeekTrial': 'Tăng 1 tuần tới (thử nghiệm)',
+    'symbol.upWeekOld': (date: string) => `Tăng 1 tuần sau ${date} (thử nghiệm)`,
     'symbol.session': 'Phiên',
     'symbol.billion': 'tỷ',
     'symbol.tabs': 'Thông tin về mã',
@@ -219,17 +159,9 @@ export const vi = {
     'symbol.method': (app: string) => `Cách ${app} dự báo`,
     'load.priceShort': 'Đang tải giá…',
     'load.retry': 'Thử lại',
-    'asset.forecastNotReady': 'Chưa có dự báo cho mã này.',
-    'asset.forecastUnavailable': 'Không lấy được dự báo.',
-    'asset.notReadyExplanation':
-        'Dự báo được tính sau mỗi phiên, cho mã có đủ dữ liệu. Thiếu dữ liệu thì để trống, không thay bằng một con số giả định.',
-    'asset.noForecast': 'Không có dự báo cho mã này.',
-    'asset.needsRecentPrice': 'Dự báo cần có giá của phiên gần nhất.',
     'asset.noPrice': 'Mã này không có dữ liệu giá.',
     'asset.stoppedTrading': (date: string) =>
         `Giá gần nhất: ngày ${date}. Mã này không còn giao dịch gần đây.`,
-    'asset.staleForecast': (session: string) =>
-        `Dữ liệu dự báo đã cũ, tới phiên ${session}. Đây không phải dự báo dựa trên giá hôm nay.`,
 
     // ── Biểu đồ giá ────────────────────────────────────────────────────────────────────────
     'chart.noPriceData': 'Chưa có dữ liệu giá',

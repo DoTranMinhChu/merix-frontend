@@ -1,6 +1,8 @@
 /**
  * Bảng giá tính sẵn: `GET /api/v1/market-board`. `contract.test.ts` đối chiếu với hợp đồng.
  */
+import type { M0State } from './m0';
+
 export type SessionTone = 'UP' | 'DOWN' | 'FLAT' | 'CEILING' | 'FLOOR';
 
 export interface BoardItem {
@@ -33,8 +35,9 @@ export interface BoardItem {
     sma20Cross: 'UP' | 'DOWN' | null;
     atYearHigh: boolean;
     atYearLow: boolean;
-    /** 0..1, kỳ 5 phiên; null khi mô hình từ chối. */
+    /** 0..1, từ giá mở cửa sau `forecastOriginSession` tới hết 5 phiên; null khi không có dự báo. */
     probabilityUp: number | null;
+    forecastState: M0State | null;
 }
 
 export interface BoardSector {
@@ -49,6 +52,8 @@ export interface MarketBoard {
     tradingDate: string | null;
     /** Phiên của mọi `foreignNetVnd`; chậm hơn `tradingDate` tới khoảng 22:00 mỗi ngày. */
     foreignDate: string | null;
+    /** Phiên gốc của mọi `probabilityUp`; null khi chưa có lượt phát nào. */
+    forecastOriginSession: string | null;
     refreshedAt: string | null;
     /** Số mã có giá ở `tradingDate`. */
     totalAssets: number;

@@ -54,9 +54,9 @@ test.describe('desktop', () => {
         await open(page);
         await expect(page.locator('.symbol-aside')).toHaveCount(0);
         await expect(panels(page).getByRole('heading')).toHaveText(['Dự báo', 'Phiên gần đây']);
-        await expect(panels(page).locator('[data-table="forecast"] tbody th').first()).toHaveText(
-            '1 phiên',
-        );
+        await expect(
+            panels(page).locator('[data-table="forecast"] tbody th[scope="row"]').first(),
+        ).toHaveText('1 phiên');
         await button(page, 'Tin mới').click();
         await expect(panels(page).getByRole('heading')).toHaveText(['Tin mới']);
         await button(page, 'Cùng ngành').click();

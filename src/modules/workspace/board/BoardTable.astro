@@ -5,14 +5,17 @@
  */
 import type { MarketBoard } from '@core/api/marketBoard';
 import { formatBoardDate } from '@core/i18n/format';
+import { m0T } from '@core/i18n/m0';
+import type { BoardForecast } from '@modules/forecast/m0View';
 import { usePageTranslations } from '@core/i18n/page';
 import { visibleRows, type BoardState, type SortKey } from './boardState';
 import { lateForeignDate, rowHtml } from './boardTable';
 interface Props {
     board: MarketBoard;
     state: BoardState;
+    forecast: BoardForecast;
 }
-const { board, state } = Astro.props;
+const { board, state, forecast } = Astro.props;
 const t = usePageTranslations(Astro.locals.locale);
 const foreignDate = lateForeignDate(board);
 const columns: [key: SortKey | null, title: string][] = [
@@ -20,7 +23,15 @@ const columns: [key: SortKey | null, title: string][] = [
     [null, t('board.name')],
     [null, t('board.head.price')],
     ['changePct', t('board.head.today')],
-    ['probabilityUp', t('board.head.chance')],
+    [
+        'probabilityUp',
+        forecast.old
+            ? m0T(t.locale)(
+                  'board.headOld',
+                  formatBoardDate(t.locale, board.forecastOriginSession!),
+              )
+            : t('board.head.chance'),
+    ],
     ['weekPct', t('board.head.week')],
     ['monthPct', t('board.head.month')],
     ['valueVnd', t('board.head.value')],
@@ -48,6 +59,9 @@ const rows = board.items
     data-late={foreignDate ? '' : undefined}
     data-session={board.tradingDate ?? ''}
     data-foreign={board.foreignDate ?? ''}
+    data-origin={board.forecastOriginSession ?? ''}
+    data-old={forecast.old ? '' : undefined}
+    data-mixed={forecast.mixed ? '' : undefined}
 >
     <caption class="sr-only">{t('home.board')}</caption>
     <thead>

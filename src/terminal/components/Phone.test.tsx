@@ -4,6 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-lib
 import type { ContextMenuEvent, Drawing } from '@merix/chart';
 import type { CellStatus } from '../chartCell';
 import type { FakeDrawings } from '../drawings/fakeDrawings';
+import { forecasts } from '@modules/forecast/fixture';
 import { terminalT } from '../i18n';
 import type { IndicatorInstance } from '../indicators/instance';
 import type { IndicatorReading } from '../indicators/layer';
@@ -188,9 +189,7 @@ beforeEach(() => {
         'fetch',
         // Dự báo (của thông tin mã) có dạng riêng; mọi yêu cầu khác là danh sách rỗng.
         vi.fn(async (url: string) =>
-            url.includes('kind=forecast')
-                ? new Response(JSON.stringify({ horizons: [], disclaimer: 'Research only.' }))
-                : fakeMarket(url),
+            url.includes('kind=forecast') ? Response.json(forecasts()) : fakeMarket(url),
         ),
     );
     stack = [{ state: null, url: '/asset/' + DEFAULT_WORKSPACE.slots[0]!.symbol }];

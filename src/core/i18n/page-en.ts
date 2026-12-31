@@ -33,10 +33,6 @@ export const pageEn: PageCatalog = {
     'home.tab.watch': 'Watching',
     'home.board': 'Stock board',
     'home.sectors': 'Sector',
-    'home.trial':
-        'The chance of a rise is a trial figure, with too little evidence to trust it over a coin toss.',
-    'home.trialPhone':
-        'The small figure on the right is the chance of a rise over the next week: a trial figure, with too little evidence to trust it over a coin toss.',
     'home.noPrice': 'Match the search but have no price in this session:',
     'home.noscriptWatch': 'The watchlist is kept in this browser and needs JavaScript to open.',
     'home.noSession': 'No session data yet.',
@@ -251,6 +247,10 @@ export const pageEn: PageCatalog = {
     'jobType.COMPUTE_FORECAST': 'Run forecasts',
     'jobType.EVALUATE_FORECAST': 'Score matured forecasts against what happened',
     'jobType.RUN_VALIDATION': 'Aggregate model validation scores',
+    'jobType.REFIT_M0': 'Refit the M0 model',
+    'jobType.PUBLISH_M0': 'Publish the M0 forecasts before the open',
+    'jobType.EVALUATE_M0': 'Record the outcomes of the M0 forecasts',
+    'jobType.CHECK_M0_DRIFT': 'Monthly drift check of the M0 model',
     'jobType.CLEAN_ACCOUNT_DATA': 'Remove expired account tokens and old mail',
     'jobType.ARCHIVE_RAW_PAYLOADS':
         'Archive raw payload months older than 90 days to files and drop them from the database',
@@ -326,6 +326,15 @@ export const pageEn: PageCatalog = {
     'alertHelp.MAIL_NOT_SENT': 'Mail was not sent. Check the mail server settings.',
     'alertHelp.MAIL_REFUSED':
         'Our mail server will not take this message (wrong or non-ASCII address, or blocked content), so it was dropped. Read the answer in each line.',
+    'alertHelp.MODEL_DRIFT':
+        'For two months in a row the published forecasts were worse than the base rate or clearly off from what happened. Forecasts are still published and the status of the model has not changed. Read each line: it says whether an early refit is allowed and with which training end date.',
+    'alertHelp.M0_INPUT_MISSING':
+        'Input data was still missing at 08:55, so this session has no forecast and none can be issued later. Check the data jobs before the next session.',
+    'alertHelp.M0_NOT_PUBLISHED':
+        'The publication failed or did not run before the open, so this session has no forecast and none can be issued later. Read the reason in each line.',
+    'alertCode.MODEL_DRIFT': 'The forecast model is getting worse',
+    'alertCode.M0_INPUT_MISSING': 'No forecast issued: input data missing',
+    'alertCode.M0_NOT_PUBLISHED': 'A session without a forecast',
     'alertCode.SOURCE_STALE': 'Source standing still',
     'alertCode.SOURCE_FAILOVER': 'Fell back to another source',
     'alertCode.NO_PROVIDER_AVAILABLE': 'No source available',
@@ -464,7 +473,7 @@ export const pageEn: PageCatalog = {
     'admin.footerNote': 'Administration page. These numbers are operational state, not forecasts.',
 
     'asset.metaDescription': (symbol: string) =>
-        `Adjusted prices and probability of up / not up for ${symbol} for 1 session up to 3 months, with a chart and news.`,
+        `Adjusted prices and the chance of a rise, a flat price or a fall of ${symbol} over the next session, week and month, with a chart and news.`,
 
     'auth.signIn': 'Sign in',
     'auth.email': 'Email',

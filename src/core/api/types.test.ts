@@ -3,31 +3,23 @@
  *
  * # Vì sao frontend cần test riêng cho những điều này
  *
- * Backend đã bảo đảm `probabilityNotUp = 1 - probabilityUp` và `null` khi abstain. Nhưng cách
- * **hiển thị** chúng lại là quyết định của frontend, và đó là chỗ ràng buộc dễ bị phá nhất:
- * một `?? 0` hay `|| 50` vô tình sẽ biến "không biết" thành một con số.
+ * Kiểu viết tay lệch hợp đồng thì trang hiện `undefined` mà không gì báo.
  */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import {
     STALE_LAG_DAYS,
-    horizonLabel,
-    requiresWarning,
     type ChartAdjustmentDto,
     type ChartAdjustments,
     type ChartBarDto,
     type ChartBars,
     type ChartEventDto,
     type ChartEvents,
-    type ValidationStatus,
 } from './types';
-import { TARGET_ABSOLUTE, TARGET_RELATIVE_MARKET, TARGET_RELATIVE_SECTOR } from './target';
-import { LOCALES, useTranslations } from '@core/i18n';
+import { LOCALES } from '@core/i18n';
 import { vi } from '@core/i18n/vi';
 import { en } from '@core/i18n/en';
-
-const t = useTranslations('vi');
 
 /** Catalog của từng locale, để kiểm "mọi giá trị enum đều có nhãn **ở mọi ngôn ngữ**". */
 const CATALOGS: Record<(typeof LOCALES)[number], Record<string, unknown>> = { vi, en };
@@ -54,25 +46,6 @@ function enumValues(name: string): string[] {
     }
     return schema.enum.map(String);
 }
-
-describe('horizonLabel', () => {
-    it('kỳ hạn lạ không có nhãn sẵn thì vẫn hiện được', () => {
-        expect(horizonLabel(t, 7)).toBe('7 phiên');
-    });
-
-    it('mỗi kỳ hạn của MERIX đều có nhãn tiếng Việt', () => {
-        for (const h of [1, 5, 21, 63, 252]) {
-            expect(horizonLabel(t, h)).toMatch(/[A-Za-zÀ-ỹ]/);
-        }
-    });
-
-    it('bản tiếng Anh không còn chữ "phiên"', () => {
-        const en = useTranslations('en');
-        expect(horizonLabel(en, 21)).toBe('1 month');
-        expect(horizonLabel(en, 7)).toBe('7 sessions');
-        expect(horizonLabel(en, 1)).toBe('1 session');
-    });
-});
 
 describe('đối chiếu với contracts/openapi.json', () => {
     /**
@@ -101,30 +74,8 @@ describe('đối chiếu với contracts/openapi.json', () => {
         expectLabelled('validation', enumValues('ValidationStatus'));
     });
 
-    it('requiresWarning: trong mọi trạng thái của hợp đồng, chỉ VALIDATED_PROSPECTIVE được miễn', () => {
-        // Khớp `ValidationStatus::requires_warning` ở backend (kernel/status.rs).
-        for (const s of enumValues('ValidationStatus')) {
-            expect(requiresWarning(s as ValidationStatus), s).toBe(s !== 'VALIDATED_PROSPECTIVE');
-        }
-    });
-
     it('AssetLevel khớp hợp đồng', () => {
         expect(enumValues('AssetLevel').sort()).toEqual(['MARKET', 'SECTOR', 'STOCK']);
-    });
-
-    it('AbstainReason khớp hợp đồng và có nhãn ở mọi ngôn ngữ', () => {
-        expectLabelled('abstain', enumValues('AbstainReason'));
-    });
-
-    it('TargetDefinition khớp hợp đồng', () => {
-        // Trường đầu đề của cả hệ: nó nói con số đang trả lời câu hỏi nào. Hợp đồng từng khai nó
-        // là chuỗi tự do, nên một lần đổi tên ở backend không làm gì đỏ — phép so hình dạng của
-        // `check:contract` không thấy gì đổi, và ba literal dưới đây vẫn "hợp lệ" về kiểu.
-        const want = enumValues('TargetDefinition').sort();
-        expect(
-            [TARGET_ABSOLUTE, TARGET_RELATIVE_MARKET, TARGET_RELATIVE_SECTOR].sort(),
-            'hạng mục tiêu trong target.ts lệch hợp đồng',
-        ).toEqual(want);
     });
 });
 

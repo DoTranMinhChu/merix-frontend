@@ -17,7 +17,6 @@ const asset = (symbol: string, level: string, extra: Record<string, unknown> = {
     sector: null,
     currency: 'VND',
     prices: [],
-    forecast: null,
     ...extra,
 });
 
@@ -84,7 +83,7 @@ describe('fetchQuotes', () => {
         serve({ STOCK: ['FPT'], MARKET: ['VNINDEX'] });
         const quotes = await fetchQuotes(['FPT', 'VNINDEX']);
         expect(urls()).toHaveLength(3);
-        for (const u of urls()) expect(u).toContain('symbols=FPT%2CVNINDEX&limit=90&horizon=5');
+        for (const u of urls()) expect(u).toContain('symbols=FPT%2CVNINDEX&limit=90');
         expect([...quotes.keys()].sort()).toEqual(['FPT', 'VNINDEX']);
     });
 

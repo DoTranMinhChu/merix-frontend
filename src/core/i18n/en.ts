@@ -86,58 +86,11 @@ export const en: Catalog = {
         'This is the last active administrator, so it cannot be locked or demoted.',
     'error.CANNOT_CHANGE_SELF': 'You cannot change your own role or lock yourself.',
 
-    'horizon.1': '1 session',
-    'horizon.5': '1 week',
-    'horizon.21': '1 month',
-    'horizon.63': '3 months',
-    'horizon.252': '1 year',
-    'horizon.sessions': (n: number) => `${n} ${n === 1 ? 'session' : 'sessions'}`,
-
     'validation.NOT_VALIDATED': 'Not validated',
     'validation.BASELINE_ONLY': 'No better than the past rate of rises',
     'validation.VALIDATED_EXPLORATORY': 'Exploratory validation',
     'validation.VALIDATED_PROSPECTIVE': 'Validated',
     'validation.DEGRADED': 'Drifting away from what happens',
-
-    'abstain.INSUFFICIENT_HISTORY': 'there is not enough price history yet',
-    'abstain.LOW_COVERAGE': 'too many sessions are missing from the price data',
-    'abstain.INSUFFICIENT_TRAINING_DATA': 'there are not yet enough years of data',
-    'abstain.PENDING_CORPORATE_ACTION':
-        'a corporate action (dividend, stock split) is still being processed',
-    'abstain.CALIBRATION_DEGRADED':
-        'recent forecasts drifted away from what happened and are being corrected',
-    'abstain.TARGET_SESSION_UNKNOWN': 'the upcoming trading calendar is not confirmed yet',
-    'abstain.NO_PARENT_SERIES': 'there are no market or sector figures to compare against',
-    'abstain.TARGET_AXIS_MISMATCH': 'the market or sector figures are on different dates',
-    'abstain.NO_PRICE_AT_ORIGIN': 'no price in the latest session',
-    'abstain.noPriceRelative': 'no price for the stock or its benchmark in the latest session',
-    'abstain.unknown': 'the reason is not known',
-
-    'forecast.column.absoluteHtml': 'Chance the<br>price rises',
-    'forecast.column.marketHtml': 'Chance to beat<br>the market',
-    'forecast.column.sectorHtml': 'Chance to beat<br>its sector',
-    'forecast.within': 'Within',
-    'forecast.unproven': 'Not yet shown to beat a 50/50 guess',
-    'forecast.unmeasured': 'and not measured yet',
-    'forecast.past': 'Measured',
-    'forecast.measured.absolute': (said: string, within: string, real: string, n: string) =>
-        `past times it said ${said} for ${within}, the price really rose ${real} of the time (${n} times)`,
-    'forecast.measured.market': (said: string, within: string, real: string, n: string) =>
-        `past times it said ${said} for ${within}, the asset really beat the market ${real} of the time (${n} times)`,
-    'forecast.measured.sector': (said: string, within: string, real: string, n: string) =>
-        `past times it said ${said} for ${within}, the asset really beat its sector ${real} of the time (${n} times)`,
-    'forecast.refused': (reasons: string) => `“–” means no forecast: ${reasons}.`,
-    'forecast.because': (reason: string) => `Because ${reason}.`,
-    'forecast.trial': 'Experimental',
-    'forecast.empty': 'There is no forecast for this asset yet.',
-
-    'reliability.conclusion.signal':
-        'This number is clearly different from a 50/50 guess. It can still be wrong; it is not a certainty.',
-    'reliability.conclusion.no-signal': 'This number is still too close to 50/50 to mean anything.',
-    'reliability.preliminary':
-        'So far only checked against past data, not yet confirmed by forecasts made before the outcome was known.',
-
-    'evidence.shortWarning': 'This evidence is not about this asset',
 
     'table.watchAsset': (symbol: string) => `Watch ${symbol}`,
 
@@ -158,6 +111,7 @@ export const en: Catalog = {
     'symbol.year': '52 weeks',
     'symbol.upWeek': 'Up within 1 week',
     'symbol.upWeekTrial': 'Up within 1 week (experimental)',
+    'symbol.upWeekOld': (date: string) => `Up 1 week after ${date} (experimental)`,
     'symbol.session': 'Session',
     'symbol.billion': 'bn',
     'symbol.tabs': 'About this symbol',
@@ -181,17 +135,9 @@ export const en: Catalog = {
     'symbol.method': (app: string) => `How ${app} forecasts`,
     'load.priceShort': 'Loading prices…',
     'load.retry': 'Try again',
-    'asset.forecastNotReady': 'No forecast for this symbol yet.',
-    'asset.forecastUnavailable': 'Could not load the forecast.',
-    'asset.notReadyExplanation':
-        'Forecasts are computed after each session, for symbols with enough data. Missing data is left blank, never replaced with an assumed number.',
-    'asset.noForecast': 'No forecast for this symbol.',
-    'asset.needsRecentPrice': 'A forecast needs a price from the latest session.',
     'asset.noPrice': 'This symbol has no price data.',
     'asset.stoppedTrading': (date: string) =>
         `Latest price: ${date}. This symbol has not traded recently.`,
-    'asset.staleForecast': (session: string) =>
-        `This forecast is stale: data runs through ${session}. It is not based on today's price.`,
 
     'chart.noPriceData': 'No price data yet',
     'chart.openDefault': 'Open VN-Index',
