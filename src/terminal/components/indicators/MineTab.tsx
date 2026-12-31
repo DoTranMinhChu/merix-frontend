@@ -1,7 +1,4 @@
-/**
- * Thẻ "Của tôi" của trình duyệt chỉ báo: các bản nháp trên máy (hay của tài khoản). Thẻ chỉ đưa dòng
- * và nút; ô tìm và danh sách là của `IndicatorBrowser`, dùng chung cho mọi thẻ.
- */
+/** Thẻ chỉ đưa dòng và nút; ô tìm và danh sách là của `IndicatorBrowser`. */
 import { createMemo, createSignal, onCleanup, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import type { TerminalT } from '../../i18n';
@@ -16,7 +13,7 @@ import { Icon } from '../icons';
 
 const DOUBLE_PRESS = 500;
 
-/** Dòng của "Của tôi" và "Thư viện": thẻ tự vẽ nội dung và các nút của nó. */
+/** Thẻ tự vẽ nội dung và các nút của dòng. */
 export interface UserRow {
     id: string;
     label: string;
@@ -40,13 +37,15 @@ export interface UserTabDeps {
     notices: Pick<NoticeStore, 'push'>;
     t: TerminalT;
     locale: Locale;
-    /** Thêm vào ô đang chọn, báo khi không thêm được; `true` khi đã thêm. */
+    /** Báo khi không thêm được; `true` khi đã thêm. */
     add(defId: DefId, name: string): boolean;
     /** Dấu "Đã thêm" của dòng. */
     mark(defId: DefId): string | null;
     /** Mở trình soạn rồi đóng trình duyệt; không có thì không có nút nào dẫn tới trình soạn. */
     edit: ((target: EditorTarget) => void) | undefined;
-    /** Chạy `change`; nút đang có tiêu điểm mất đi vì nó thì tiêu điểm về thân thẻ, không về trang. */
+    /**
+     * Chạy `change`; nút đang có tiêu điểm mất đi vì nó thì tiêu điểm về thân thẻ, không về trang.
+     */
     holdFocus(change: () => void): void;
 }
 
@@ -61,7 +60,8 @@ export function createMineTab(deps: UserTabDeps): UserTab {
     const et = editorT(deps.locale);
     const [version, setVersion] = createSignal(0);
     onCleanup(onDraftsChange(() => setVersion((n) => n + 1)));
-    // Chỉ đọc kho khi thẻ đang mở. Danh sách cùng nội dung thì giữ mảng cũ: các dòng không dựng lại.
+    // Chỉ đọc kho khi thẻ đang mở. Danh sách cùng nội dung thì giữ mảng cũ: các dòng không dựng
+    // lại.
     const drafts = createMemo<readonly Draft[]>(
         () => {
             version();
@@ -87,7 +87,8 @@ export function createMineTab(deps: UserTabDeps): UserTab {
                 onKeyDown={(event) => event.repeat && event.preventDefault()}
                 onClick={(event) => {
                     if (!armed()) {
-                        // Safari không đưa tiêu điểm vào nút khi bấm chuột, mà rời nút mới thôi xoá.
+                        // Safari không đưa tiêu điểm vào nút khi bấm chuột, mà rời nút mới thôi
+                        // xoá.
                         event.currentTarget.focus();
                         armedAt = performance.now();
                         setArmed(true);

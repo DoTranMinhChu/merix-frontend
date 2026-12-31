@@ -1,13 +1,6 @@
 /**
- * Bảng công cụ vẽ của điện thoại, sau nút bút; luôn nạp chậm (`lazy`) từ `Terminal`, nằm trong
- * ngăn kéo `MoreDrawer`. Dựa trên broker_intelligence `components/DrawingPalette.tsx` (`750b1eb`);
- * đã sửa:
- * - viết lại bằng Solid trên store vẽ của trang (mọi thao tác qua `actions`, kiểm `ready`);
- * - mọi nhóm xếp liền nhau trong một vùng cuộn thay cho hàng nút nhóm, nhóm ưa thích đứng đầu;
- * - hàng tiện ích: nam châm, giữ chế độ, tẩy, khoá hết, ẩn hết, hoàn tác, làm lại, xoá hết (kiểu
- *   con trỏ ở lại thanh công cụ của máy tính). Tẩy của điện thoại là trạng thái của trang (`Terminal`),
- *   không phải kiểu con trỏ đã lưu: tẩy bật từ máy tính không xoá hình khi chạm ở đây;
- * - tài liệu của ô chưa `ready` thì mọi nút vẽ tắt, như thanh công cụ trái.
+ * Tẩy ở đây là trạng thái của trang, không phải kiểu con trỏ đã lưu: tẩy bật từ máy tính không xoá
+ * hình khi chạm. Tài liệu của ô chưa `ready` thì mọi nút vẽ tắt.
  */
 import { For, Show, type JSX } from 'solid-js';
 import type { DrawingKind } from '@merix/chart';
@@ -22,7 +15,6 @@ export function DrawingPalette(props: {
     t: TerminalT;
     /** Đã cầm công cụ: ngăn đóng để còn biểu đồ mà vẽ. */
     onPicked(): void;
-    /** Tẩy của điện thoại đang bật; nút tẩy bật tắt nó. */
     erasing: boolean;
     onEraser(): void;
 }): JSX.Element {
@@ -39,7 +31,7 @@ export function DrawingPalette(props: {
         props.onPicked();
     };
 
-    /** Một nhóm: tên rồi lưới ô công cụ; `star` thêm dải sao bên cạnh mỗi ô. */
+    /** `star` thêm dải sao bên cạnh mỗi ô. */
     function Tools(p: { label: TerminalKey; tools: readonly ToolEntry[]; star: boolean }) {
         return (
             <section class="palette-section">
@@ -120,7 +112,6 @@ export function DrawingPalette(props: {
                     {(group) => <Tools label={group.key} tools={group.tools} star />}
                 </For>
             </div>
-            {/* Luôn trong tầm nhìn, dưới vùng cuộn. */}
             <div class="palette-utilities">
                 <Utility
                     label="tool.magnet"
@@ -140,7 +131,6 @@ export function DrawingPalette(props: {
                     pressed={props.erasing}
                     run={() => props.onEraser()}
                 />
-                {/* Cùng hành động với thanh công cụ trái của máy tính. */}
                 <Utility
                     label="tool.lockAll"
                     icon={view.allLocked ? 'lock' : 'unlock'}

@@ -1,9 +1,4 @@
-/**
- * Bảng kết quả lọc mã: xếp theo cột, tìm mã, lọc theo sàn và danh mục ở trình duyệt. Ý của
- * `sortRows`, `filterRows`, `toCsv` từ broker_intelligence `analysis/grid.ts` (`750b1eb`); đã sửa:
- * dùng `sortSymbols` và `exportCsv` của danh mục, tìm theo mã, dựng từng 100 dòng, thêm hôm nay và giá
- * trị giao dịch của bảng giá. Bấm một dòng (`data-s`) là việc của trang chứa.
- */
+/** Dựng từng 100 dòng. Bấm một dòng (`data-s`) là việc của trang chứa. */
 import { createEffect, createMemo, createSignal, For, on, Show, type JSX } from 'solid-js';
 import type { Exchange } from '@core/api/board';
 import { exchangeLabel } from '@core/api/board';
@@ -38,9 +33,7 @@ interface Column {
     readonly key: string;
     readonly name: string;
     readonly left?: boolean;
-    /** Chỉ có trong tệp CSV. */
     readonly fileOnly?: boolean;
-    /** Chỉ có trên trang. */
     readonly onPage?: boolean;
     /** Có biểu đồ bên cạnh thì ẩn: con số đọc được ở đó. */
     readonly narrow?: boolean;
@@ -156,8 +149,6 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
     ]);
     const onPage = () => columns().filter(({ fileOnly }) => !fileOnly);
 
-    /* -------------------------------------------------------- xếp, tìm, lọc */
-
     const [sort, setSort] = createLasting<WatchlistSort | null>('sort', null);
     const [query, setQuery] = createLasting('query', '');
     const [exchange, setExchange] = createLasting<Exchange | ''>('exchange', '');
@@ -201,7 +192,7 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
                 (!wanted || known()!.get(symbol)?.exchange === wanted) &&
                 (listed === null || listed.has(symbol)),
         );
-        // Chưa bấm cột nào thì như bảng của các điều kiện có sẵn: giao dịch nhiều đứng trước.
+        // Chưa bấm cột nào thì giao dịch nhiều đứng trước.
         const order = sort() ?? { column: 'traded', dir: 'desc' as const };
         const by = columns().find(({ key }) => key === order.column);
         return sortSymbols(kept, order, (symbol) =>
@@ -240,8 +231,6 @@ export function ScanTable(props: ScanTableProps): JSX.Element {
             { defer: true },
         ),
     );
-
-    /* ---------------------------------------------------------------- việc */
 
     const count = (value: number) => formatNumber(value, locale);
     const addAll = () => {

@@ -1,7 +1,6 @@
 /**
- * Chạy công thức từng câu lệnh trong worker của trình soạn. Dựa trên broker_intelligence
- * `ide/DebugPanel.tsx` (`750b1eb`); đã sửa: phiên gỡ lỗi nằm trong worker, chọn nến theo ngày. Mã,
- * tham số hay nến đổi thì phiên dừng: các bước của nó không còn là của công thức đang thấy.
+ * Phiên gỡ lỗi nằm trong worker. Mã, tham số hay nến đổi thì phiên dừng: các bước của nó không còn
+ * là của công thức đang thấy.
  */
 import { createEffect, createSignal, For, on, onCleanup, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
@@ -34,7 +33,7 @@ export function DebugPanel(props: {
 }): JSX.Element {
     const [step, setStep] = createSignal<DebugStep | null>(null);
     const [failure, setFailure] = createSignal('');
-    /** Ngày đã chọn; `null` là nến cuối. */
+    /** `null` là nến cuối. */
     const [day, setDay] = createSignal<string | null>(null);
     let workbench: Workbench | undefined;
     let turn = 0;

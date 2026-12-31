@@ -1,15 +1,13 @@
 /**
- * Tiêu điểm của hộp thoại không chặn trong ô (bảng thuộc tính hình vẽ, hộp cài đặt chỉ báo), gọi
- * trong component: dựng xong thì tiêu điểm vào hộp; gỡ thì trả về chỗ mở, nhưng chỉ khi tiêu điểm
- * thật sự mất (về `body`, hay còn nằm trên phần tử đã rời trang). Thứ khác đã nhận tiêu điểm, như
- * ngăn kéo điện thoại vừa mở bằng thẻ, nút bút hay Alt+I, thì để yên: không kéo tiêu điểm về nút
- * bánh răng nằm khuất sau ngăn.
+ * Cho hộp thoại không chặn; gọi trong component. Gỡ hộp thì trả tiêu điểm về chỗ mở chỉ khi tiêu
+ * điểm thật sự mất (về `body`, hay nằm trên phần tử đã rời trang); thứ khác đã nhận tiêu điểm thì
+ * để yên.
  */
 import { onCleanup, onMount } from 'solid-js';
 
 /**
- * Tab và Shift+Tab đi vòng trong hộp `aria-modal`: ở mép (hay tiêu điểm đang ở chính hộp, hoặc đã
- * lọt ra ngoài) thì sang mép kia; ở giữa thì để trình duyệt.
+ * Tab đi vòng trong hộp `aria-modal`: ở mép (hay tiêu điểm đang ở chính hộp, hoặc đã lọt ra ngoài)
+ * thì sang mép kia; ở giữa thì để trình duyệt.
  */
 export function trapTab(event: KeyboardEvent, box: HTMLElement, selector: string): void {
     const stops = [...box.querySelectorAll<HTMLElement>(selector)];
@@ -22,7 +20,7 @@ export function trapTab(event: KeyboardEvent, box: HTMLElement, selector: string
     (event.shiftKey ? last : first)?.focus();
 }
 
-/** Trả tiêu điểm về chỗ mở nếu nó còn trên trang (và không là `body`), không thì về `fallback`. */
+/** Về chỗ mở nếu nó còn trên trang (và không là `body`), không thì về `fallback`. */
 export function focusBack(
     opener: HTMLElement | null | undefined,
     fallback?: HTMLElement | null,
@@ -34,7 +32,7 @@ export function holdDialogFocus(box: () => HTMLElement | undefined, restore?: ()
     const opener = document.activeElement as HTMLElement | null;
     onMount(() => box()?.focus());
     onCleanup(() => {
-        // Sau lượt cập nhật này: nút mở (bánh răng) hiện lại rồi mới nhận tiêu điểm.
+        // Sau lượt cập nhật này: nút mở hiện lại rồi mới nhận tiêu điểm.
         queueMicrotask(() => {
             const now = document.activeElement;
             if (now !== null && now !== document.body && now.isConnected) return;

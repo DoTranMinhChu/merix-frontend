@@ -1,10 +1,4 @@
-/**
- * Danh mục theo dõi của thanh bên. Dựa trên broker_intelligence `components/Watchlist.tsx`
- * (`750b1eb`); đã sửa: viết lại bằng Solid; giá lấy từ `market-snapshot` (`boardQuote`), cổ
- * phiếu theo nghìn đồng; ô thêm mã là `SymbolSearch` (lọc ở máy chủ); bỏ kéo thả, menu từng
- * dòng, mở trong ô khác và cảnh báo (kế hoạch sau). Đổi chỗ bằng Alt+↑/↓ khi không sắp theo cột.
- * Dòng ở `WatchlistRow.tsx`, menu danh mục ở `WatchlistMenu.tsx`.
- */
+/** Đổi chỗ bằng Alt+↑/↓ khi không sắp theo cột. */
 import {
     createMemo,
     createSignal,
@@ -31,8 +25,7 @@ import { LazyMenu, LazyPanel } from './LazyPanel';
 import { SymbolSearch } from './SymbolSearch';
 import { columnValue, fitColumns, heading, SortHeader, WatchlistRow } from './WatchlistRow';
 
-// Menu danh mục (nhập, xuất, cột) và ô đặt tên: chunk riêng, ngoài phần nạp ngay của `/chart`. Nút
-// menu tải ngay khi danh mục dựng; ô đặt tên chỉ mở từ menu nên chunk đã có sẵn.
+// Nút menu tải ngay khi danh mục dựng; ô đặt tên chỉ mở từ menu nên chunk đã có sẵn.
 const WatchlistMenu = lazy(() =>
     import('./WatchlistMenu').then((m) => ({ default: m.WatchlistMenu })),
 );
@@ -47,7 +40,6 @@ export interface WatchlistProps {
     actions: WorkspaceActions;
     locale: Locale;
     mode: Accessor<LayoutMode>;
-    /** Báo chunk menu danh mục không tải được (`panel.loadFailed`). */
     notices?: Pick<NoticeStore, 'push'>;
 }
 
@@ -68,8 +60,8 @@ export function Watchlist(props: WatchlistProps): JSX.Element {
         );
     });
     const activeSymbol = () => props.ws.slots[props.ws.activeSlot]?.symbol;
-    // Bề rộng phần trong của hàng tiêu đề (bằng của dòng): thanh bên hẹp thì bớt cột cho khỏi chồng
-    // chữ. Xuất CSV vẫn đủ mọi cột đã chọn.
+    // Bề rộng phần trong của hàng tiêu đề: thanh bên hẹp thì bớt cột. Xuất CSV vẫn đủ mọi cột đã
+    // chọn.
     const [room, setRoom] = createSignal(0);
     let head: HTMLDivElement | undefined;
     onMount(() => {
@@ -84,9 +76,8 @@ export function Watchlist(props: WatchlistProps): JSX.Element {
         onCleanup(() => seen.disconnect());
     });
     const fitted = () => fitColumns(columns(), room(), props.ws.uiScale, list().sort?.column);
-    // Cột mã lấy phần còn lại nhưng không hẹp hơn 8ch: `ch` là chữ số thường, mã in đậm 7 chữ
-    // ("VNINDEX") cần hơn 7ch; đủ cả cho "Symbol ▲". Mỗi cột số chọn một phần cố định, để các dòng
-    // thẳng hàng.
+    // Cột mã không hẹp hơn 8ch: `ch` là chữ số thường, mã in đậm 7 chữ ("VNINDEX") cần hơn 7ch. Mỗi
+    // cột số chọn một phần cố định, để các dòng thẳng hàng.
     const grid = () =>
         `minmax(8ch, 1fr) ${fitted()
             .map(() => 'minmax(0, 78px)')
@@ -103,7 +94,7 @@ export function Watchlist(props: WatchlistProps): JSX.Element {
     let menuButton: HTMLButtonElement | undefined;
     let rowsList: HTMLUListElement | undefined;
 
-    /** Đủ 20 danh mục thì nói ra, không lặng lẽ bỏ qua. */
+    /** Đủ số danh mục thì nói ra, không lặng lẽ bỏ qua. */
     const roomForList = () => {
         if (st().lists.length < MAX_LISTS) return true;
         setNotice(tt('watchlist.listsFull', { count: MAX_LISTS }));
@@ -122,7 +113,7 @@ export function Watchlist(props: WatchlistProps): JSX.Element {
                       : '',
         });
     };
-    // Ô tên có tiêu điểm sắp bị gỡ: trả tiêu điểm về nút menu đã mở nó, kẻo rơi xuống `body`.
+    // Ô tên có tiêu điểm sắp bị gỡ: trả tiêu điểm về nút menu, không để rơi xuống `body`.
     const stopNaming = () => {
         setNaming(null);
         menuButton?.focus();
@@ -138,7 +129,6 @@ export function Watchlist(props: WatchlistProps): JSX.Element {
         setNameErr(error);
         if (error === null) stopNaming();
     };
-    // Bỏ một dòng: tiêu điểm sang dòng kế (dòng cuối thì dòng trước), danh mục rỗng thì nút menu.
     const removeRow = (symbol: string) => {
         const at = shown().indexOf(symbol);
         act().remove(symbol);
@@ -231,8 +221,8 @@ export function Watchlist(props: WatchlistProps): JSX.Element {
                 </div>
             </Show>
 
-            {/* Một vùng đọc to luôn có sẵn: câu báo gắn cùng lúc với vùng của nó thì trình đọc
-                màn hình có thể bỏ qua. */}
+            {/* Luôn có sẵn: câu báo gắn cùng lúc với vùng của nó thì trình đọc màn hình có thể bỏ
+               qua. */}
             <div role="status">
                 <p class="watchlist-notice">{notice()}</p>
                 <Show when={props.lists.undoNotice()}>

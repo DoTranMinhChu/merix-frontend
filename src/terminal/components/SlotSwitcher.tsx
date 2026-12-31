@@ -1,6 +1,6 @@
 /**
- * Nút chuyển biểu đồ trên thanh trên của điện thoại: điện thoại chỉ gắn một engine (ô đang chọn),
- * nên lưới nhiều ô thành "Biểu đồ 1/8" và một danh sách các ô kèm mã để chuyển.
+ * Điện thoại chỉ gắn một engine (ô đang chọn), nên lưới nhiều ô thành một nút và danh sách để
+ * chuyển.
  */
 import { For, type JSX } from 'solid-js';
 import type { TerminalT } from '../i18n';
@@ -9,7 +9,7 @@ import { MenuButton } from './MenuButton';
 export function SlotSwitcher(props: {
     active: number;
     count: number;
-    /** Mã của từng ô, theo chỉ số ô. */
+    /** Theo chỉ số ô. */
     symbols: readonly string[];
     onSelect(i: number): void;
     t: TerminalT;

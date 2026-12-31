@@ -1,4 +1,4 @@
-/** Số liệu của mã đang xem (dãy số, các ngăn): tải theo mã, câu trả lời của mã cũ không bao giờ thay mã mới. */
+/** Tải theo mã; câu trả lời của mã cũ không được thay mã mới. */
 import {
     createEffect,
     createMemo,
@@ -20,7 +20,7 @@ export interface Loader<T> {
     /** Bản của đúng khoá đang hỏi. */
     current: Accessor<T | undefined>;
     loading: Accessor<boolean>;
-    /** Mã lỗi khi khoá đang hỏi không có gì để hiện. Nạp lại nền mà hỏng thì giữ số cũ, không báo. */
+    /** Khi khoá đang hỏi không có gì để hiện. Nạp lại nền mà hỏng thì giữ số cũ, không báo. */
     error: Accessor<string | undefined>;
     reload(): void;
 }
@@ -83,18 +83,21 @@ export interface SymbolAbout {
     forecast: Loader<M0Forecasts>;
     marketDate: Accessor<string | null>;
     setMarketDate(date: string | null): void;
-    /** Mã đang xem không có ngăn này (`lacks` của `facts.ts`). */
+    /** Mã đang xem không có ngăn này. */
     lacks(page: string | null): boolean;
-    /** Mã không còn giao dịch: phiên cuối có giá. */
+    /** Phiên cuối có giá của mã không còn giao dịch. */
     stoppedOn: Accessor<string | null>;
     reload(): void;
-    /** Gọi ở mỗi lượt hỏi của trang: tính lại tuổi của dự báo, và tải lại nó khi tới giờ có bản mới hơn. */
+    /**
+     * Gọi ở mỗi lượt hỏi của trang: tính lại tuổi của dự báo, và tải lại nó khi tới giờ có bản mới
+     * hơn.
+     */
     checkForecast(): void;
-    /** Tăng ở mỗi `reload`: phần tự tải số riêng (cùng ngành) nạp lại theo. */
+    /** Tăng ở mỗi `reload`: phần tự tải số riêng nạp lại theo. */
     reloads: Accessor<number>;
 }
 
-/** Mã đã thôi giao dịch thì trả ngày có giá cuối. Không biết phiên của thị trường thì không kết luận. */
+/** null khi không biết phiên của thị trường: không kết luận. */
 export const stoppedOn = (o: SymbolOverview | undefined, market: string | null): string | null =>
     o?.quote && market && stale(o.quote.tradingDate, Date.parse(market))
         ? o.quote.tradingDate
@@ -103,7 +106,7 @@ export const stoppedOn = (o: SymbolOverview | undefined, market: string | null):
 /** Máy chủ giữ câu trả lời chừng này (`core/api/cache.ts`). */
 export const CACHED_MS = 60_000;
 
-/** Thay nội dung mà không đánh rơi tiêu điểm: thứ đang giữ nó mất thì nó về `home`, không về đầu trang. */
+/** Thay nội dung mà không đánh rơi tiêu điểm: phần tử đang giữ nó mất thì nó về `home`. */
 export function replaceHtml(el: HTMLElement, html: string, home: HTMLElement): void {
     const held = el.contains(document.activeElement);
     el.innerHTML = html;
@@ -149,8 +152,8 @@ export function createSymbolAbout(
         askedAt = Date.now();
         forecast.reload();
     };
-    // Giá còn của phiên trước ngay sau lần nạp ngày mới có thể là câu trả lời máy chủ đang giữ: hỏi lại
-    // khi nó đã hết hạn. Vẫn cũ thì mã không giao dịch phiên này, mỗi phiên chỉ hỏi lại một lần.
+    // Giá còn của phiên trước ngay sau lần nạp ngày mới có thể là câu trả lời máy chủ đang giữ: hỏi
+    // lại khi nó đã hết hạn, mỗi phiên một lần.
     let asked = '';
     createEffect(() => {
         const quote = overview.current()?.quote;

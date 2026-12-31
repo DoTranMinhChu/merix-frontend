@@ -1,16 +1,7 @@
 /**
- * Hộp cài đặt của một chỉ báo trên một ô, luôn nạp chậm (`lazy`) từ `ChartCell`. Dựa trên
- * broker_intelligence `components/IndicatorSettings.tsx` (`750b1eb`); đã sửa:
- * - viết lại bằng Solid; là hộp thoại không chặn trong ô như bảng thuộc tính hình vẽ (tiêu điểm
- *   vào hộp khi mở, về chỗ mở khi đóng, Esc hay × đóng và giữ thay đổi); dạng `sheet` ở đáy màn
- *   hình cho điện thoại;
- * - bỏ tên tự đặt, thang, số lẻ, kiểu vẽ và nguồn là chỉ báo khác; thêm nút Huỷ (trả tham số và kiểu
- *   về lúc mở; ẩn, khung, chiều cao đổi ở chỗ khác thì giữ) và Xong;
- * - kiểu theo chỉ số đường và vùng tô; mức có nét và ô hiện; màu là `ColourField` dùng chung (PF11).
- *
- * Writes overrides, never a resolved copy, so an untouched field keeps
- * inheriting from the indicator's definition and "reset" can delete a field
- * rather than re-write its default. Changes apply immediately.
+ * Ghi phần khác mặc định, không ghi bản đã gộp: trường không đụng tới vẫn theo định nghĩa của chỉ
+ * báo, và "về mặc định" chỉ cần xoá trường. Thay đổi áp ngay; Esc hay × giữ thay đổi, chỉ nút Huỷ
+ * trả tham số và kiểu về lúc mở.
  */
 import {
     createEffect,
@@ -63,9 +54,9 @@ import { InputControl } from './InputControl';
 
 const WIDTHS = [1, 2, 3, 4];
 const DASHES = ['solid', 'dashed', 'dotted'] as const;
-/** Các trường hộp cài đặt sửa: Về mặc định xoá chúng, Huỷ trả chúng về lúc mở. */
+/** Về mặc định xoá các trường này, Huỷ trả chúng về lúc mở. */
 const FIELDS = ['params', 'plots', 'levels', 'fills', 'colors'] as const;
-/** `rgb()`/`rgba()` của engine thành `#rrggbb` (ô màu chỉ nhận màu đục); dạng khác giữ nguyên. */
+/** `rgb()`/`rgba()` thành `#rrggbb` (ô màu chỉ nhận màu đục); dạng khác giữ nguyên. */
 export const opaque = (colour: string): string => {
     const rgb = /^rgba?\(\s*(\d+)\s*,\s*(\d+)\s*,\s*(\d+)/.exec(colour);
     if (!rgb) return colour;
@@ -78,9 +69,9 @@ export const opaque = (colour: string): string => {
     );
 };
 /**
- * Màu trong công thức của người dùng có thể là tên CSS hay hex 3, 4, 8 chữ số, còn kho chỉ giữ
- * `#rrggbb`. Để trình duyệt đọc giúp: canvas trả màu đục ở dạng `#rrggbb`, màu có alpha ở dạng
- * `rgba()` (phần trong suốt mất ở đây), và giữ màu đặt trước khi chuỗi không phải màu.
+ * Màu trong công thức có thể là tên CSS hay hex 3, 4, 8 chữ số, còn kho chỉ giữ `#rrggbb`. Để trình
+ * duyệt đọc giúp: canvas trả màu đục ở dạng `#rrggbb`, màu có alpha ở dạng `rgba()`, và giữ màu đặt
+ * trước khi chuỗi không phải màu.
  */
 function hexOf(colour: string): string {
     if (HEX_COLOUR.test(colour)) return colour;
@@ -90,7 +81,7 @@ function hexOf(colour: string): string {
     ctx.fillStyle = colour;
     return opaque(ctx.fillStyle);
 }
-/** Tên ô màu và màu mặc định của engine (đục hẳn) theo công thức và khoá của `COLOUR_KEYS`. */
+/** Theo công thức và khoá của `COLOUR_KEYS`. */
 function coloursOf(theme: ChartTheme): {
     [Id in ColouredId]: Record<(typeof COLOUR_KEYS)[Id][number], [TerminalKey, string]>;
 } {
@@ -110,10 +101,10 @@ function coloursOf(theme: ChartTheme): {
     };
 }
 type Fields = Pick<IndicatorInstance, (typeof FIELDS)[number]>;
-/** Đủ bốn khoá, `undefined` khi thiếu: dùng làm bản vá thì trường thiếu được xoá. */
+/** Đủ mọi khoá, `undefined` khi thiếu: dùng làm bản vá thì trường thiếu được xoá. */
 const fieldsOf = (inst: Fields): IndicatorPatch =>
     Object.fromEntries(FIELDS.map((key) => [key, inst[key]]));
-/** Ô giá trị mức: số thực trong miền kho đọc được. */
+/** Số thực trong miền kho đọc được. */
 const LEVEL_INPUT: InputDeclaration = {
     name: 'level',
     type: { kind: 'number' },
@@ -127,20 +118,19 @@ export interface IndicatorSettingsProps {
     onPatch(patch: IndicatorPatch): void;
     onClose(): void;
     /**
-     * Giá trị chỉ báo (không thì giá) đang đọc trên ô: mức đầu tiên thêm vào bắt đầu ở đó, trong
-     * khoảng giá đang xem, thay vì 0 ép trục của chỉ báo vẽ trên khung giá.
+     * Giá trị chỉ báo (không thì giá) đang đọc trên ô: mức đầu tiên thêm vào bắt đầu ở đó, thay vì
+     * 0 ép trục của chỉ báo vẽ trên khung giá.
      */
     latest?: number;
     /**
-     * `IndicatorReading.output` của chỉ báo trên ô: thẻ kiểu liệt kê các đường nó vừa vẽ. Thiếu thì
-     * theo lần chạy mẫu, không có những đường chỉ hiện với tham số hay dữ liệu khác.
+     * Các đường ô vừa vẽ, cho thẻ kiểu. Thiếu thì theo lần chạy mẫu, không có những đường chỉ hiện
+     * với tham số hay dữ liệu khác.
      */
     output?: RealOutput;
-    /** `sheet`: tấm ở đáy màn hình cho điện thoại; cùng nội dung, cùng hộp thoại. */
+    /** `sheet`: tấm ở đáy màn hình cho điện thoại. */
     variant: 'panel' | 'sheet';
-    /** Chỗ đặt hộp trong ô (dạng `panel`). */
     style?: JSX.CSSProperties;
-    /** Trả tiêu điểm khi hộp đóng; mặc định về phần tử có tiêu điểm lúc hộp dựng. */
+    /** Mặc định về phần tử có tiêu điểm lúc hộp dựng. */
     restoreFocus?(): void;
     t: TerminalT;
     locale: Locale;
@@ -152,8 +142,7 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
     const [tab, setTab] = createSignal<'inputs' | 'style'>('inputs');
     // Về mặc định dựng lại các ô: chữ bị từ chối còn trong ô số không ở lại khi giá trị không đổi.
     const [generation, setGeneration] = createSignal(1);
-    // Bản chụp giá trị lúc mở cho nút Huỷ: store sửa đối tượng tại chỗ, không giữ tham chiếu. Chỉ
-    // các trường của hộp: ẩn, khung, chiều cao đổi ở chỗ khác trong lúc hộp mở thì giữ nguyên.
+    // Bản chụp cho nút Huỷ: store sửa đối tượng tại chỗ, không giữ tham chiếu.
     const opened = fieldsOf(JSON.parse(JSON.stringify(fieldsOf(props.instance))) as Fields);
     const inst = () => props.instance;
     const def = () => builtinById(inst().defId);
@@ -165,12 +154,11 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
             ? Object.entries<[TerminalKey, string]>(coloursOf(theme())[id])
             : undefined;
     });
-    // VPVR trên nến ngày: tuỳ chọn bỏ phiên ATO/ATC không có nghĩa, luôn tắt (ràng buộc chung).
+    // VPVR trên nến ngày: tuỳ chọn bỏ phiên ATO/ATC không có tác dụng.
     const inputs = () =>
         definitionInputs(inst().defId).filter(
             (input) => !(def()?.volumeProfile === true && input.name === 'excludeAuction'),
         );
-    /** Tên đầy đủ kèm tên tắt; chỉ báo của người dùng chỉ có một tên. */
     const title = () => {
         const key = def()?.labelKey;
         return key === undefined ? indicatorName(inst(), props.locale, t) : t(key);
@@ -183,7 +171,7 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
     };
     let el: HTMLDivElement | undefined;
     let held = false;
-    /** Chưa có công thức để mà sửa: chỉ nói vì sao. */
+    /** Chưa có công thức để sửa: chỉ nói vì sao. */
     const status = createMemo(() => {
         // Đọc ở đây, trước khi các ô bị gỡ cùng tiêu điểm của chúng.
         held = el?.contains(document.activeElement) === true;
@@ -191,7 +179,7 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
         if (info?.state === 'loading') return t('indicator.user.loading');
         return info?.state === 'failed' ? failureText(info.reason, t, inst().defId) : null;
     });
-    // Ô đang gõ nhường chỗ cho dòng trạng thái: tiêu điểm về hộp, kẻo Esc không đóng được nó.
+    // Ô đang gõ nhường chỗ cho dòng trạng thái: tiêu điểm về hộp, nếu không Esc không đóng được nó.
     createEffect(
         on(
             status,
@@ -226,7 +214,7 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
         props.onClose();
     };
 
-    /** Giá trị bằng mặc định của công thức thì bỏ khỏi `params`: chỉ lưu phần người dùng đổi. */
+    /** Bằng mặc định của công thức thì bỏ khỏi `params`: chỉ lưu phần người dùng đổi. */
     const setParam = (input: InputDeclaration, value: ParameterValue) => {
         const kept = Object.entries({ ...inst().params, [input.name]: value }).filter(
             ([name, v]) => name !== input.name || v !== input.defaultValue,
@@ -369,7 +357,8 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
                                     {(input) => (
                                         <InputControl
                                             input={input}
-                                            // Chữ của tác giả, không tra từ điển của chỉ báo dựng sẵn.
+                                            // Chữ của tác giả, không tra từ điển của chỉ báo dựng
+                                            // sẵn.
                                             label={user() ? (input.title ?? input.name) : undefined}
                                             value={effectiveParams(inst())[input.name] ?? ''}
                                             onValue={(value) => setParam(input, value)}
@@ -411,7 +400,7 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
                         type="button"
                         class="btn btn-secondary"
                         onClick={() => {
-                            // Không sửa gì thì không ghi gì: kho chỉ được ghi khi người dùng đổi.
+                            // Không sửa gì thì không ghi gì.
                             if (JSON.stringify(fieldsOf(inst())) !== JSON.stringify(opened))
                                 props.onPatch(opened);
                             props.onClose();
@@ -428,7 +417,6 @@ export function IndicatorSettings(props: IndicatorSettingsProps): JSX.Element {
     }
 }
 
-/** Đường, mức và vùng tô. Mỗi lần sửa ghi đúng phần nó chạm, theo khoá; mức thì cả danh sách. */
 function StyleTab(props: {
     instance: IndicatorInstance;
     onPatch(patch: IndicatorPatch): void;
@@ -439,8 +427,8 @@ function StyleTab(props: {
 }): JSX.Element {
     const t = (...args: Parameters<TerminalT>) => props.t(...args);
     const inst = () => props.instance;
-    // Mức mới: cạnh mức cuối nếu có, không thì ở giá trị mới nhất (bốn chữ số có nghĩa), rồi mức
-    // đầu của công thức, để mức hiện ngay trong khoảng đang xem.
+    // Cạnh mức cuối nếu có, không thì ở giá trị mới nhất (bốn chữ số có nghĩa), rồi mức đầu của
+    // công thức, để mức hiện ngay trong khoảng đang xem.
     const newLevel = () =>
         levels().at(-1)?.value ??
         (props.latest === undefined
@@ -454,7 +442,7 @@ function StyleTab(props: {
         props.onPatch({ fills: { ...inst().fills, [key]: { ...inst().fills?.[key], ...patch } } });
     // Danh sách người dùng khi đã có, không thì của công thức; sửa là ghi cả danh sách.
     const levels = () => inst().levels ?? defaultLevels(inst(), props.output);
-    // Màu của các mức không sửa cũng phải ở dạng kho giữ được, kẻo chúng mất màu theo.
+    // Màu của các mức không sửa cũng phải ở dạng kho giữ được, nếu không chúng mất màu theo.
     const setLevels = (next: readonly LevelStyle[]) =>
         props.onPatch({
             levels: next.map((level) =>

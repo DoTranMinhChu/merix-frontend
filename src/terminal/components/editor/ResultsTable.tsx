@@ -1,4 +1,4 @@
-/** Thẻ "Kết quả": giá trị của công thức ở các nến gần nhất của mã đang mở, mới trước. */
+/** Các nến gần nhất, mới trước. */
 import { createMemo, For, type JSX } from 'solid-js';
 import type { ColumnOutput } from '@merix/formula';
 import type { Locale } from '@core/i18n';

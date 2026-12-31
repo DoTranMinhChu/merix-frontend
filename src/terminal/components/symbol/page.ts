@@ -1,6 +1,6 @@
 /**
- * Phần của trang mã nằm ngoài terminal, do máy chủ dựng: tiêu đề, dãy số, nút theo dõi và hàng thẻ của
- * điện thoại. Hàm này giữ chúng khớp với ô đang chọn, và gỡ ngăn dựng sẵn khi ngăn thật đã tới.
+ * Phần của trang mã do máy chủ dựng, nằm ngoài terminal: giữ nó khớp với ô đang chọn, và gỡ ngăn
+ * dựng sẵn khi ngăn thật đã tới.
  */
 import { createEffect, createSignal, onCleanup } from 'solid-js';
 import { PUBLIC_APP_NAME } from 'astro:env/client';
@@ -54,7 +54,7 @@ export function bindSymbolPage(ctx: PageContext): void {
         if ((event.target as HTMLElement).closest('[data-retry]')) about.reload();
     });
 
-    // Nút theo dõi: danh mục đang mở, cũng là danh mục thẻ "Đang theo dõi" của trang chủ hiện.
+    // Theo danh mục đang mở.
     const star = $<HTMLButtonElement>('.watch');
     const { state: lists, actions } = ctx.lists;
     const open = () => lists.lists[lists.active]!;
@@ -84,7 +84,6 @@ export function bindSymbolPage(ctx: PageContext): void {
         else if (refused) ctx.notices.push('watchlist.notSaved');
     });
 
-    // Hàng thẻ của điện thoại.
     const tabs = [...page.querySelectorAll<HTMLButtonElement>('.symbol-tabs [data-view]')];
     const bar = $('.symbol-tabs');
     const usable = () => tabs.filter((tab) => !tab.hidden);
@@ -99,7 +98,7 @@ export function bindSymbolPage(ctx: PageContext): void {
             tab.hidden = about.lacks(viewOf(tab));
             const on = viewOf(tab) === view;
             tab.setAttribute('aria-selected', String(on));
-            // Trang khác đang mở (danh mục theo dõi): thẻ đầu vẫn vào được bằng bàn phím.
+            // Trang khác đang mở: thẻ đầu vẫn vào được bằng bàn phím.
             tab.tabIndex = on || (view === null && tab === tabs[0]) ? 0 : -1;
         }
     });

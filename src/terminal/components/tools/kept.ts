@@ -11,8 +11,8 @@ function setOwner(): void {
 }
 
 /**
- * Như `createSignal`, nhưng bảng gỡ rồi mở lại thì còn giá trị cũ: trên điện thoại, mở một mã là đóng
- * bảng. Chỉ nhớ trong trang, và người khác đăng nhập thì quên hết.
+ * Như `createSignal`, nhưng bảng gỡ rồi mở lại thì còn giá trị cũ. Chỉ nhớ trong trang, và người
+ * khác đăng nhập thì quên hết.
  */
 export function createKept<T>(key: string, initial: T): Signal<T> {
     setOwner();
@@ -29,7 +29,7 @@ const VERSION = 1;
 /** Bản để lại chỉ đọc được ở đúng bản ứng dụng và ngôn ngữ này: tên điều kiện là chữ đã dịch. */
 const stamp = () => `${VERSION} ${document.documentElement.lang}`;
 
-/** Kho của thẻ, đọc một lần mỗi trang. Hỏng hay của người khác thì như chưa có gì. */
+/** Đọc một lần mỗi trang. Hỏng hay của người khác thì như chưa có gì. */
 function readBack(): void {
     if (live.size > 0) return;
     addEventListener('pagehide', leave);
@@ -44,7 +44,7 @@ function readBack(): void {
 }
 function leave(): void {
     try {
-        // Bỏ bản cũ trước: bản mới không vừa kho thì thà không có gì còn hơn kết quả của lượt trước.
+        // Bỏ bản cũ trước: bản mới không vừa kho thì để trống, không để kết quả của lượt trước.
         sessionStorage.removeItem(SCAN_KEY);
         const values = Object.fromEntries([...live].map(([key, now]) => [key, now()]));
         sessionStorage.setItem(
@@ -57,8 +57,8 @@ function leave(): void {
 }
 
 /**
- * Như `createKept`, và còn khi rời trang rồi quay lại trong cùng thẻ: mở một mã từ kết quả là rời trang.
- * Giá trị phải là dữ liệu JSON. Đăng xuất hay đổi người thì `editorBuffer.ts` xoá.
+ * Như `createKept`, và còn cả khi rời trang rồi quay lại trong cùng thẻ. Giá trị phải là dữ liệu
+ * JSON. Đăng xuất hay đổi người thì `editorBuffer.ts` xoá.
  */
 export function createLasting<T>(key: string, initial: T): Signal<T> {
     readBack();

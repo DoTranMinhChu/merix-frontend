@@ -1,7 +1,4 @@
-/**
- * Kiểm chữ của một ô số theo miền của nó, dùng chung cho ô tham số chỉ báo (`InputControl`) và ô
- * tham số kiểu biểu đồ (`ChartTypeFields`): trả số khi hợp lệ, không thì câu báo để hiện dưới ô.
- */
+/** Trả số khi hợp lệ, không thì câu báo để hiện dưới ô. */
 import type { Locale } from '@core/i18n';
 import type { TerminalT } from '../i18n';
 import { formatNumber } from '../i18n/numbers';
@@ -9,7 +6,7 @@ import '../i18n/vi-panels';
 
 export interface NumberBounds {
     readonly min?: number;
-    /** Cận dưới không lấy: giá trị phải lớn hơn hẳn (hộp cố định > 0). */
+    /** Cận dưới không lấy: giá trị phải lớn hơn hẳn. */
     readonly above?: number;
     readonly max?: number;
     readonly whole?: boolean;

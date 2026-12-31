@@ -1,8 +1,6 @@
 /**
- * Trình soạn công thức: gõ, xem trước, gỡ lỗi, lưu nháp, đăng, và thẻ "Kết quả". Dựa trên
- * broker_intelligence `ide/{IndicatorIDE,IndicatorEditor}.tsx` (`750b1eb`); đã sửa: viết lại bằng
- * Solid, công thức chỉ biên dịch và chạy trong worker, không `confirm()`, nháp sửa ở nơi khác không bị
- * ghi đè lặng lẽ. Luôn nạp chậm (`lazy`), nên nơi khác chỉ được `import type` từ đây.
+ * Công thức chỉ biên dịch và chạy trong worker; nháp sửa ở nơi khác không bị ghi đè lặng lẽ. Luôn
+ * nạp chậm, nên nơi khác chỉ được `import type` từ đây.
  */
 import '../../styles/editor.css';
 import {
@@ -92,15 +90,13 @@ export interface EditorPanelProps {
     storage: Storage | null;
     view: 'editor' | 'results';
     loadHost(): Promise<Workbench>;
-    /** Ô đang chọn. */
     chart: EditorChart | null;
     request: EditorRequest | null;
     addToChart(defId: UserDefId): 'added' | 'present' | 'limit';
-    /** Tải lại nến của ô đang chọn. */
     reloadBars(): Promise<void>;
-    /** Đưa công thức đang soạn sang bảng khác; không có thì không có ba nút ấy. */
+    /** Không có thì không có các nút đưa công thức sang bảng khác. */
     onTool?: OpenTool;
-    /** Lọc mã bằng công thức đang soạn; luôn đi cùng `onTool`. */
+    /** Luôn đi cùng `onTool`. */
     onScan?(target: HandedTarget): void;
 }
 
@@ -111,7 +107,6 @@ const PREVIEW_INSTANCE = 'custom:preview:editor';
 const TABS = ['preview', 'params', 'reference', 'debug'] as const;
 type Tab = (typeof TABS)[number];
 
-/** Câu hỏi đang chờ trả lời, ngay trong trình soạn. */
 type Ask = { readonly after?: () => void } & (
     | { readonly kind: 'discard'; readonly go: () => void }
     | { readonly kind: 'changed' }
@@ -130,15 +125,15 @@ function initialBuffer(locale: Locale): EditorBuffer {
     try {
         session = sessionStorage;
     } catch {
-        // Bị chặn: chữ chỉ còn trong trang.
+        // Kho bị chặn: chữ chỉ còn trong trang.
     }
     const kept = loadBuffer(session) ?? newBuffer(STARTERS[locale]);
     return isDirty(kept) ? kept : (takeSetAsideBuffer() ?? kept);
 }
 
 /**
- * Nơi nhận câu trả lời của lần đăng: trình soạn gắn gần nhất, vì bảng có thể đã đóng hay mở lại trong
- * lúc chờ.
+ * Nơi nhận câu trả lời của lần đăng: trình soạn gắn gần nhất, vì bảng có thể đã đóng hay mở lại
+ * trong lúc chờ.
  */
 let latest: Pick<PublishDialogProps, 'onPublished' | 'onLost' | 'onLevel'>;
 
@@ -168,19 +163,17 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
         // Màn cảm ứng: lấy tiêu điểm là bàn phím ảo che mất nửa màn hình.
         if (!window.matchMedia?.('(pointer: coarse)').matches) code.focus();
     };
-    // Trả lời xong thì nút vừa bấm bị gỡ: tiêu điểm về ô mã, kẻo rơi xuống `body`.
+    // Trả lời xong thì nút vừa bấm bị gỡ: tiêu điểm về ô mã, không rơi xuống `body`.
     createEffect(on(ask, (now, before) => before && !now && focusCode()));
 
     const [kept, setKept] = createSignal(true);
     createEffect(() => setKept(storeBuffer(buffer())));
 
-    // --- Kiểm, xem trước và chạy -------------------------------------------------------------------
-
     const [hostFailed, setHostFailed] = createSignal(false);
     /** Lần kiểm gần nhất, và lần hỏng gần nhất của bước sau nó; mỗi thứ kèm mã mà nó nói về. */
     const [checked, setChecked] = createSignal<{ source: string; found: Checked } | null>(null);
     const [failure, setFailure] = createSignal<{ source: string; why: Failure } | null>(null);
-    /** Công thức đang vẽ ở khung xem trước: bản chạy được gần nhất của tài liệu đang mở. */
+    /** Đang vẽ ở khung xem trước: bản chạy được gần nhất của tài liệu đang mở. */
     const [accepted, setAccepted] = createSignal<{ source: string; host: Workbench } | null>(null);
     const [result, setResult] = createSignal<Result | null>(null);
     let turn = 0;
@@ -284,7 +277,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
         ['compile', 'removed', 'argument'].includes(failure()?.why.reason ?? '');
     const canRetry = () => hostFailed() || (failure() !== null && !codeFault());
     const retry = async () => {
-        // Nến đã đổi thì hỏi lại với nến cũ vẫn lệch, như nút của chú giải.
+        // Nến đã đổi thì hỏi lại với nến cũ vẫn lệch.
         if (failure()?.why.reason === 'barsChanged') await props.reloadBars();
         void check();
     };
@@ -302,7 +295,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
     });
     const can = (signal: Signal) =>
         props.onTool !== undefined && shownInfo()?.signals.includes(signal);
-    /** Công thức đang soạn, chụp lúc bấm: tên không bao giờ là của bản khác với mã. */
+    /** Chụp lúc bấm, để tên không phải của bản khác với mã. */
     const toolTarget = (): HandedTarget => ({
         defId: PREVIEW_ID,
         params: runParams(),
@@ -321,8 +314,6 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
         current() ? problems().flatMap(({ at }) => (at ? [at] : [])) : [],
     );
     const errorLines = createMemo(() => new Set(marks().map(({ line }) => line)));
-
-    // --- Mở, lưu -----------------------------------------------------------------------------------
 
     /** Đang đăng thì chưa mở bản khác: câu trả lời phải về đúng bản đã gửi. */
     const locked = () => {
@@ -398,12 +389,12 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
 
     /** Đang tự ghi: thông báo đổi nháp là của chính mình. */
     let writing = false;
-    /** Bản đang mở vừa lưu hay vừa mất nháp: lần đăng chưa rõ kết quả của nó đi theo. */
+    /** Lần đăng chưa rõ kết quả của bản đang mở đi theo khi nó vừa lưu hay vừa mất nháp. */
     const become = (next: EditorBuffer) => {
         const { draftId, lost, level, published } = buffer();
         const kept = draftId === null || next.draftId === null;
         const moved = lost?.draftId === draftId && kept;
-        // Sang nháp hay chỉ báo khác thì phải chọn lại "mở": đã đăng mở là không rút lại được.
+        // Sang nháp hay chỉ báo khác thì phải chọn lại "mở": đăng mở không rút lại được.
         const elsewhere =
             (!kept && next.draftId !== draftId) ||
             next.published?.indicatorId !== published?.indicatorId;
@@ -514,7 +505,8 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
 
     const link = ({ indicatorId, slug }: Published, name: string, sent: EditorBuffer) => {
         const published = { indicatorId, slug };
-        // Lưu lần đầu trong lúc chờ thì nháp vừa có là của bản đã gửi; lưu thành bản khác thì không.
+        // Lưu lần đầu trong lúc chờ thì nháp vừa có là của bản đã gửi; lưu thành bản khác thì
+        // không.
         const target = sent.draftId ?? buffer().draftId;
         if (buffer().lost?.draftId === target) setBuffer({ ...buffer(), lost: null });
         const now = buffer();
@@ -568,7 +560,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
             event.preventDefault();
             if (!event.repeat) save();
         }
-        // Esc đóng ngăn kéo điện thoại, Ctrl+K mở bảng lệnh; phím khác không được tới biểu đồ.
+        // Esc đóng ngăn kéo, Ctrl+K mở bảng lệnh; phím khác không được tới biểu đồ.
         if (key !== 'escape' && !(mod && key === 'k')) event.stopPropagation();
     };
     const onTabKey = (event: KeyboardEvent) => {
@@ -579,8 +571,6 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
         setTab(next);
         document.getElementById(`${id}-${next}`)?.focus();
     };
-
-    // --- Dựng --------------------------------------------------------------------------------------
 
     const Action = (own: {
         text: string;
@@ -679,7 +669,7 @@ export function EditorPanel(props: EditorPanelProps): JSX.Element {
             <strong class="editor-name">
                 <bdi>{buffer().name || t('editor.new')}</bdi>
             </strong>
-            {/* Bản sửa vừa mở và nháp bị xoá ở nơi khác cũng chưa có ở đâu cả. */}
+            {/* Bản sửa vừa mở và nháp bị xoá ở nơi khác cũng chưa được lưu ở đâu. */}
             <Show when={isDirty(buffer())}>
                 <span class="editor-unsaved">{t('editor.unsaved')}</span>
             </Show>

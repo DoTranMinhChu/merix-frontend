@@ -1,7 +1,4 @@
-/**
- * Biểu đồ nhỏ vẽ công thức đang gõ trên nến của ô đang chọn, bằng chính lớp chỉ báo của biểu đồ lớn.
- * Không đụng chỉ báo đã lưu của ô.
- */
+/** Vẽ bằng chính lớp chỉ báo của biểu đồ lớn. Không đụng chỉ báo đã lưu của ô. */
 import { createEffect, on, onCleanup, onMount, type JSX } from 'solid-js';
 import { createChart, type Bar } from '@merix/chart';
 import type { Locale } from '@core/i18n';
@@ -14,7 +11,7 @@ const NO_BARS: readonly Bar[] = [];
 
 export function PreviewChart(props: {
     locale: Locale;
-    /** Phiên bản mang `PREVIEW_ID` cùng tham số đang thử; `null` khi chưa có công thức chạy được. */
+    /** Mang `PREVIEW_ID` cùng tham số đang thử; `null` khi chưa có công thức chạy được. */
     instance: IndicatorInstance | null;
     bars: readonly Bar[] | undefined;
     /** `bars` là khoảng nào của mã nào. */

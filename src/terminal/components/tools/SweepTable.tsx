@@ -1,4 +1,3 @@
-/** Dò tham số: các dòng chọn khoảng dò, rồi bảng kết quả và bản đồ của hai tham số. */
 import { createSignal, createUniqueId, For, Index, Show, type JSX } from 'solid-js';
 import { LIMITS, type Axis, type Cell, type Report } from '@merix/analysis';
 import { numberFormat } from '@merix/chart';
@@ -23,7 +22,7 @@ export const axisOf = ({ name, from, to, step }: AxisDraft): Axis => {
     return { name, from: read(from), to: read(to), step: read(step) };
 };
 
-/** Khoảng gợi ý: sáu giá trị quanh giá trị đang dùng, trong giới hạn đã khai. */
+/** Sáu giá trị quanh giá trị đang dùng, trong giới hạn đã khai. */
 export function suggest(input: InputDeclaration, value: ParameterValue | undefined): AxisDraft {
     const { min, max = Infinity, step: unit } = controlBounds(input);
     const now = typeof value === 'number' ? value : (min ?? 1);
@@ -202,7 +201,7 @@ export function SweepTable(props: {
     const text = (cell: Cell) => paramsText(cell.params, props.labels, props.locale);
     const names = () => Object.keys(props.result.cells[0]?.params ?? {});
     const hold = () => props.result.cells.find((cell) => cell.failure === null);
-    // Khung hẹp thì CSS bày mỗi dòng thành một thẻ hai cột, như danh sách lệnh của `TestReport`.
+    // Khung hẹp thì CSS bày mỗi dòng thành một thẻ hai cột.
     const Numbers = (own: { part: TesterKey; report: Report | null }) => (
         <Show
             when={own.report}
@@ -325,7 +324,8 @@ export function SweepTable(props: {
                                             <Show
                                                 when={cell.failure}
                                                 fallback={
-                                                    // Bấm chỗ nào của dòng cũng được; nút cho bàn phím.
+                                                    // Bấm chỗ nào của dòng cũng được; nút cho bàn
+                                                    // phím.
                                                     <tr
                                                         role="row"
                                                         classList={{ pickable: !!props.onPick }}
@@ -386,7 +386,7 @@ export function SweepTable(props: {
     );
 }
 
-/** Lãi của phần dò theo hai tham số. Màu chỉ phụ: ô nào cũng có số và dấu. */
+/** Màu chỉ phụ: ô nào cũng có số và dấu. */
 function HeatMap(props: {
     locale: Locale;
     t: TesterT;

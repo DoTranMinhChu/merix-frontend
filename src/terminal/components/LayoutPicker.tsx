@@ -1,8 +1,3 @@
-/**
- * Chọn lưới biểu đồ: sáu lưới, mỗi lưới vẽ bằng chính các ô của nó. Dựa trên `layoutChoices` của
- * broker_intelligence `components/TopBar.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid, phần
- * liên kết biểu đồ tách ra menu riêng, mục là `menuitemradio` trong menu của `MenuButton`.
- */
 import { For, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { terminalT } from '../i18n';

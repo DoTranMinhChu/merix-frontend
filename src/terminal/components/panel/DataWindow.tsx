@@ -1,9 +1,3 @@
-/**
- * Cửa sổ dữ liệu: mọi số của nến đang đọc. Dựa trên broker_intelligence
- * `components/DataWindow.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid, giá theo chú giải MERIX,
- * thêm giá gốc, ghi chú phiên chỉ có giá đóng cửa, giá thực và mã so sánh; bỏ giờ trong phiên, số
- * phiên đã tải và dòng dữ liệu mô phỏng.
- */
 import '../../styles/panel.css';
 import { Show, type JSX } from 'solid-js';
 import { useTranslations, type Locale } from '@core/i18n';
@@ -29,7 +23,7 @@ export interface DataWindowProps {
     readonly unit: 'VND' | 'POINT' | null;
     readonly locale: Locale;
     readonly chartType: ChartDataType;
-    /** Chỉ báo của ô: `readout.indicators` chỉ mang id và tên đường. */
+    /** `readout.indicators` chỉ mang id và tên đường. */
     readonly indicators: readonly IndicatorInstance[];
 }
 
@@ -53,7 +47,7 @@ export function DataWindow(props: DataWindowProps): JSX.Element {
             <span class={`data-value ${tone}`}>{value}</span>
         </div>
     );
-    // Mọi dòng của một lượt đọc; dựng lại cả khối mỗi lượt (nhiều nhất một lần mỗi khung hình).
+    // Dựng lại cả khối mỗi lượt đọc (nhiều nhất một lần mỗi khung hình).
     const rows = (readout: CellReadout, b: MerixBar) => {
         const points = readout.prevClose ? b.close - readout.prevClose : null;
         const rawDiffers = OHLC.some((key) => {
@@ -64,7 +58,7 @@ export function DataWindow(props: DataWindowProps): JSX.Element {
         return (
             <div class="data-rows">
                 {row(tt('chart.time'), writeDate(dayOf(b.time), props.locale))}
-                {/* Phiên chỉ có giá đóng cửa: không bày O, H, L bịa, như chú giải. */}
+                {/* Phiên chỉ có giá đóng cửa: không hiện O, H, L suy ra. */}
                 {(b.ohlcFilled ? (['close'] as const) : OHLC).map((key) =>
                     row(
                         tt(`chart.${key}`),

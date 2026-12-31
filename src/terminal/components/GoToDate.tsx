@@ -1,13 +1,6 @@
 /**
- * Dựa trên broker_intelligence `components/GoToDate.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid,
- * bỏ ô giờ (chỉ giá ngày), múi giờ cố định UTC+7 (`dateTime`), Esc ở pha capture thay cho
- * `escape.ts`, không portal (hộp `position: fixed` của ô). Luôn nạp chậm (`LazyPanel`).
- *
- * Jump the chart to a date (K-38). The date is typed in the reader's own
- * order — `dd/mm/yyyy` in Vietnamese, `mm/dd/yyyy` in English — with the
- * browser's picker one button away. The chart may have to fetch years of
- * history to get there, so the dialog stays open with a progress line until
- * it has, rather than closing on a chart that has not moved yet.
+ * Ngày gõ theo thứ tự của ngôn ngữ đang dùng (`dd/mm/yyyy` hay `mm/dd/yyyy`). Tới một ngày xa có
+ * thể phải tải nhiều năm lịch sử, nên hộp ở lại với dòng tiến độ tới khi biểu đồ đã tới.
  */
 import { createSignal, createUniqueId, onCleanup, onMount, Show, type JSX } from 'solid-js';
 import type { NavigationResult } from '@merix/chart';
@@ -21,7 +14,7 @@ import { Icon } from './icons';
 
 export function GoToDate(props: {
     locale: Locale;
-    /** Tới đó; xong khi biểu đồ đã tới. */
+    /** Xong khi biểu đồ đã tới. */
     onGo(time: number): Promise<NavigationResult>;
     onClose(): void;
     /** Đọc một lần lúc dựng: phím gõ trong lúc chunk này còn tải. */
@@ -38,7 +31,6 @@ export function GoToDate(props: {
     let form: HTMLFormElement | undefined;
     let input: HTMLInputElement | undefined;
     let picker: HTMLInputElement | undefined;
-    // Tiêu điểm vào ô ngày; đóng thì về nút đã mở.
     holdDialogFocus(() => input);
 
     // Pha capture: Esc đóng hộp trước khi tới biểu đồ khuất sau nền tối.
@@ -73,7 +65,7 @@ export function GoToDate(props: {
         props.onClose();
     };
 
-    /** The browser's own calendar, for whoever would rather click than type. */
+    /** Lịch của trình duyệt. */
     const openPicker = () => {
         if (!picker) return;
         const typed = parseDate(text(), props.locale);
@@ -81,7 +73,7 @@ export function GoToDate(props: {
         try {
             picker.showPicker();
         } catch {
-            // No picker on this browser, or not from here: the field still takes typing.
+            // Trình duyệt không mở được lịch từ đây: ô vẫn gõ được.
             picker.focus();
         }
     };
@@ -97,7 +89,7 @@ export function GoToDate(props: {
                 aria-label={t('nav.goToDate')}
                 aria-busy={busy() ? 'true' : 'false'}
                 onSubmit={(event) => void submit(event)}
-                // Hộp modal: Tab đi vòng trong hộp, không lọt ra biểu đồ khuất sau nền tối.
+                // Tab đi vòng trong hộp, không lọt ra biểu đồ khuất sau.
                 onKeyDown={(event) =>
                     event.key === 'Tab' &&
                     trapTab(event, form!, 'input[type="text"], button:not([disabled])')

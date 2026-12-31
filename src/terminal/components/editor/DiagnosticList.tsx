@@ -1,4 +1,3 @@
-/** Mọi lỗi của công thức cùng lúc; bấm một lỗi thì con trỏ tới đúng chỗ. */
 import { For, Show, type JSX } from 'solid-js';
 import { positionAt } from '@merix/formula';
 import { diagnosticText } from '../../editor/diagnostics';
@@ -15,7 +14,9 @@ export interface Problem {
     readonly warning?: boolean;
 }
 
-/** Lỗi của lần kiểm gần nhất `last` và của bước hỏng gần nhất sau nó, mỗi thứ kèm mã mà nó nói về. */
+/**
+ * Lỗi của lần kiểm gần nhất `last` và của bước hỏng gần nhất sau nó, mỗi thứ kèm mã mà nó nói về.
+ */
 export function listProblems(
     last: { readonly source: string; readonly found: Checked } | null,
     failed: { readonly source: string; readonly why: Failure } | null,
@@ -63,7 +64,7 @@ export function listProblems(
         if (diagnostics.length + problems.length === 0) whole(reason, code);
     }
     if (hostFailed) whole('offline');
-    // Vài lỗi chỉ khác nhau ở câu tiếng Anh của bộ biên dịch: dịch xong thì đọc y hệt.
+    // Vài lỗi chỉ khác nhau ở câu tiếng Anh của bộ biên dịch: dịch xong thì trùng.
     const keyOf = ({ text, at }: Problem) => `${at?.start} ${text}`;
     return [...new Map(out.map((each) => [keyOf(each), each])).values()];
 }

@@ -1,4 +1,3 @@
-/** Kết quả một lần kiểm thử: các con số chính, điều cần biết về chúng, rồi danh sách lệnh. */
 import { For, Show, type JSX } from 'solid-js';
 import { LIMITS, type Trade } from '@merix/analysis';
 import type { Locale } from '@core/i18n';
@@ -9,7 +8,7 @@ import { writeDate } from '../../i18n/dates';
 import { formatNumber } from '../../i18n/numbers';
 import type { TesterKey, TesterT } from '../../i18n/tester';
 
-/** Số có dấu cộng hay trừ, để lãi và lỗ không chỉ khác nhau ở màu. */
+/** Có dấu cộng hay trừ, để lãi và lỗ không chỉ khác nhau ở màu. */
 export function signedNumber(value: number, locale: Locale, precision: number): string {
     // Làm tròn trước khi xét dấu: −0,001 không được thành "−0,00".
     const shown = Number(value.toFixed(precision));

@@ -1,7 +1,4 @@
-/**
- * Dòng chú giải của mã so sánh: chấm màu, mã, giá đóng của chính mã ở nến đang đọc, phần trăm từ đầu
- * khung nhìn, nút mắt và nút ×. Nạp chậm (`Legend`), chỉ khi ô có mã so sánh.
- */
+/** Giá đóng là của chính mã so sánh ở nến đang đọc, phần trăm tính từ đầu khung nhìn. */
 import { For, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { NO_VALUE } from '@core/i18n/format';
@@ -22,11 +19,11 @@ export interface CompareRowsProps {
 export function CompareRows(props: CompareRowsProps): JSX.Element {
     const tt = terminalT(props.locale);
     const price = (v: number) => formatNumber(v, props.locale, { precision: 2 });
-    // Theo mã (chuỗi), không theo chỗ: gỡ dòng giữa thì nút của dòng ấy mất hẳn, tiêu điểm không lặng
-    // lẽ nằm lại trên nút × của mã sau.
+    // Theo mã, không theo chỗ: gỡ dòng giữa thì nút của dòng ấy mất hẳn, tiêu điểm không lặng lẽ
+    // nằm lại trên nút × của mã sau.
     const symbols = () => props.rows.map((row) => row.symbol);
     let root: HTMLDivElement | undefined;
-    /** Như `LegendRow`: tiêu điểm rơi khỏi chú giải thì về `selector` trong lớp phủ, không thì biểu đồ. */
+    /** Tiêu điểm rơi khỏi chú giải thì về `selector` trong lớp phủ, không thì biểu đồ. */
     const keepFocus = (fn: () => void, selector: string) => {
         const scope = root?.closest<HTMLElement>('.chart-overlay');
         const had = root?.contains(document.activeElement) === true;

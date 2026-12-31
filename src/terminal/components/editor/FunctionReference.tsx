@@ -1,4 +1,4 @@
-/** Mọi hàm mà công thức gọi được, đọc thẳng từ bảng của ngôn ngữ nên không lệch với bộ kiểm lỗi. */
+/** Đọc thẳng từ bảng của ngôn ngữ nên không lệch với bộ kiểm lỗi. */
 import { For, type JSX } from 'solid-js';
 import { REFERENCE } from '@merix/formula';
 import { signatureOf } from '../../editor/completion';

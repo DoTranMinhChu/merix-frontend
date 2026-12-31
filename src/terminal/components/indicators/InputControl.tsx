@@ -1,8 +1,4 @@
-/**
- * Một ô cho một `input` của công thức. Dựa trên broker_intelligence `indicators/input-control.tsx`
- * (`750b1eb`); đã sửa: Solid, nhãn là `indicator.input.<tên>`, không thì tên (chỉ báo của người
- * dùng thì người gọi đưa `label`), nguồn chỉ là năm trường nến, ô số là `NumberInput`.
- */
+/** Nhãn là `indicator.input.<tên>`, không thì tên của input. */
 import { createMemo, createUniqueId, For, Show, type JSX } from 'solid-js';
 import { controlBounds, type InputDeclaration, type ParameterValue } from '@merix/formula';
 import type { Locale } from '@core/i18n';
@@ -10,7 +6,6 @@ import { vi, type TerminalKey, type TerminalT } from '../../i18n';
 import { MAX_PARAM_TEXT } from '../../indicators/instance';
 import { NumberInput } from '../NumberInput';
 
-/** What a `source` input may be set to. Volume is a series like any other. */
 const FIELDS = {
     open: 'settings.fieldOpen',
     high: 'settings.fieldHigh',
@@ -37,8 +32,7 @@ export function InputControl(props: InputControlProps): JSX.Element {
         return key in vi ? props.t(key as TerminalKey) : props.input.name;
     };
     const kind = () => props.input.type.kind;
-    // Prop báo đổi mà giá trị vẫn thế (chỉ báo khác vừa tải xong, rê chuột trên biểu đồ) thì không
-    // ghi lại vào ô: chữ đang gõ dở còn nguyên.
+    // Prop báo đổi mà giá trị vẫn thế thì không ghi lại vào ô: chữ đang gõ dở còn nguyên.
     const current = createMemo(() => props.value);
     return (
         <Show

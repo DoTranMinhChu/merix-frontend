@@ -1,7 +1,4 @@
-/**
- * Các ngăn của mã đang xem trong thanh bên: dự báo kèm phiên gần đây, tin mới, cùng ngành. Nạp chậm.
- * Đổi mã thì số cũ mờ đi tới khi số mới về; hỏng thì một câu và nút thử lại.
- */
+/** Nạp chậm. Đổi mã thì số cũ mờ đi tới khi số mới về; hỏng thì một câu và nút thử lại. */
 import { createEffect, createMemo, createRenderEffect, on, Show, type JSX } from 'solid-js';
 import { PUBLIC_APP_NAME } from 'astro:env/client';
 import type { MarketBoard } from '@core/api/marketBoard';
@@ -16,7 +13,7 @@ export function SymbolPanels(props: {
     page: SymbolPage;
     about: SymbolAbout;
     locale: Locale;
-    /** Điện thoại: phiên gần đây có thẻ riêng, tiêu đề đã nằm ở thẻ. */
+    /** Phiên gần đây có thẻ riêng, tiêu đề đã nằm ở thẻ. */
     phone: boolean;
     onSymbol(symbol: string): void;
 }): JSX.Element {
@@ -60,14 +57,17 @@ export function SymbolPanels(props: {
         });
 
     let pane!: HTMLDivElement;
-    /** Một khối dựng bằng chuỗi; mờ đi khi `busy`. */
+    /** Mờ đi khi `busy`. */
     const Html = (block: { of: string; busy: boolean }): JSX.Element => (
         <div
             ref={(el) => createRenderEffect(() => replaceHtml(el, block.of, pane))}
             classList={{ busy: block.busy }}
         />
     );
-    /** Điện thoại: tên công ty và phiên chưa có ở đâu khác. Dãy số đã nói phiên khi nó cũ hơn thị trường. */
+    /**
+     * Tên công ty và phiên chưa có ở đâu khác trên điện thoại. Dãy số đã nói phiên khi nó cũ hơn
+     * thị trường.
+     */
     const who = () => {
         const o = about.overview.current();
         const date = o?.quote?.tradingDate;

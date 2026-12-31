@@ -1,7 +1,4 @@
-/**
- * Đăng công thức đang soạn thành chỉ báo mới, hay thành phiên bản kế tiếp của chỉ báo đã đăng từ đúng
- * nháp này; kèm danh sách bài đã đăng. Nằm trong trình soạn, không phải hộp thoại.
- */
+/** Nằm trong trình soạn, không phải hộp thoại. */
 import {
     createMemo,
     createSignal,
@@ -52,7 +49,7 @@ export interface PublishDialogProps {
     onPublished(published: Published, name: string, sent: EditorBuffer): void;
     /** Ghi vào `buffer.lost`, để đóng form hay tải lại trang vẫn nhớ. */
     onLost(lost: LostTry | null): void;
-    /** Ghi vào `buffer.level`, cùng lý do: form che ô mã nên phải đóng nó mới sửa được công thức. */
+    /** Ghi vào `buffer.level`: form che ô mã nên phải đóng nó mới sửa được công thức. */
     onLevel(level: Visibility | null): void;
     /** Mở mã ẩn của mình thay cho bản đang soạn. */
     onOpen(next: EditorBuffer): void;
@@ -62,7 +59,7 @@ export interface PublishDialogProps {
 /** Lần đăng chưa rõ kết quả của chính bản này. */
 const lostOf = ({ lost, draftId }: EditorBuffer) => (lost?.draftId === draftId ? lost : null);
 
-/** Đang chờ câu trả lời của một lần đăng. Ở ngoài form: đóng mở bảng cũng không được gửi lần hai. */
+/** Ở ngoài form: đóng mở bảng cũng không được gửi lần hai. */
 const [sending, setSending] = createSignal(false);
 export { sending };
 
@@ -88,7 +85,7 @@ const VERSION = new RegExp(`^${NUMBER}\\.${NUMBER}\\.${NUMBER}$`);
 /** Giới hạn của backend, theo điểm mã. */
 const MAX = { name: 60, description: 2000, notes: 500 } as const;
 
-/** Tên viết theo luật của mã định danh; `''` khi tên không có chữ nào dùng được. */
+/** `''` khi tên không có chữ nào dùng được. */
 const slugFrom = (name: string) =>
     foldVi(name)
         .replace(/[^a-z0-9]+/g, '_')
@@ -133,8 +130,8 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
     const [done, setDone] = createSignal<Published | null>(null);
 
     /**
-     * Lần đăng chưa rõ kết quả của chính bản này mà có trong danh sách: đã đăng xong. `wanted`: mức
-     * người viết đang muốn.
+     * Lần đăng chưa rõ kết quả mà có trong danh sách: đã đăng xong. `wanted`: mức người viết đang
+     * muốn.
      */
     const recover = (
         list: readonly OwnIndicator[],
@@ -153,8 +150,8 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
         };
         const same = sent.source === lost.source && card.visibility === wanted;
         props.onPublished(published, card.name, sent);
-        // Đã sửa tiếp hay đổi mức từ đó thì thứ vừa sửa chưa đăng: form ở lại, cho phiên bản kế tiếp,
-        // vẫn ở mức đã chọn chứ không theo bản vừa thấy.
+        // Đã sửa tiếp hay đổi mức từ đó thì thứ vừa sửa chưa đăng: form ở lại cho phiên bản kế
+        // tiếp, ở mức đã chọn.
         if (same) setDone(published);
         else props.onLevel(wanted);
         return true;
@@ -170,7 +167,7 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
     const signedIn = signedInUserId() !== null;
     if (signedIn) onMount(() => void loadMine());
 
-    /** `null`: chưa biết, vì danh sách bài đã đăng chưa tới. */
+    /** `null`: danh sách bài đã đăng chưa tới. */
     const target = createMemo(() =>
         props.buffer.published
             ? mine() && publishTarget(props.buffer, mine()!)
@@ -261,11 +258,12 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
         const visibility = level()!;
         const now = { slug: ownCard()?.slug ?? slug(), version: version() };
         const earlier = lostOf(sent);
-        // Gửi lại đúng số ấy sau khi sửa: nhớ mã của lần đầu, kẻo báo nhầm là bản sửa đã đăng.
+        // Gửi lại đúng số ấy sau khi sửa: nhớ mã của lần đầu, nếu không sẽ báo nhầm là bản sửa đã
+        // đăng.
         const again = earlier?.slug === now.slug && earlier.version === now.version;
         const request = send();
-        // Ghi trước khi có câu trả lời: tải lại trang giữa chừng cũng là mất nó. Có sẵn từ trước khi
-        // gửi thì không phải do lần gửi này.
+        // Ghi trước khi có câu trả lời: tải lại trang giữa chừng cũng là mất nó. Có sẵn từ trước
+        // khi gửi thì không phải do lần gửi này.
         if (again) props.onLost({ ...earlier, visibility });
         else if (!findOwn(mine()!, now.slug, now.version))
             props.onLost({ ...now, source, draftId, visibility });
@@ -363,7 +361,7 @@ export function PublishDialog(props: PublishDialogProps): JSX.Element {
             )}
         </Show>
     );
-    // Viết từng thuộc tính: `{...}` trên một phần tử kéo thêm 1,5 kB của Solid vào lần tải đầu của `/chart`.
+    // Viết từng thuộc tính: `{...}` trên một phần tử kéo thêm mã của Solid vào lần tải đầu.
     const fieldId = (field: Field | 'category') => `${id}-${field}`;
     const isWrong = (field: Field) => refusal()?.at === field;
     const Labelled = (own: { field: Field | 'category'; label: string; children: JSX.Element }) => (

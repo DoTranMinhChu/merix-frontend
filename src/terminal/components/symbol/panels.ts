@@ -1,6 +1,6 @@
 /**
- * Nội dung các ngăn của mã: dự báo, phiên gần đây, tin mới, cùng ngành. Thuần chuỗi để máy chủ và
- * trình duyệt dựng bằng cùng một hàm. Mọi chữ từ dữ liệu đều qua `escapeHtml`.
+ * Thuần chuỗi để máy chủ và trình duyệt dựng bằng cùng một hàm. Mọi chữ từ dữ liệu đều qua
+ * `escapeHtml`.
  */
 import type { M0Forecasts } from '@core/api/m0';
 import { escapeHtml as e } from '@core/api/market';
@@ -28,7 +28,10 @@ import { loadErrorHtml } from './facts';
 
 const empty = (text: string) => `<p class="empty">${e(text)}</p>`;
 
-/** Lỗi `FORECAST_NOT_READY`: mã có thật nhưng chưa có dự báo. Loại mã, còn giá hay không thì lý do khác nhau. */
+/**
+ * Lỗi `FORECAST_NOT_READY`: mã có thật nhưng chưa có dự báo; lý do tuỳ loại mã và còn giá hay
+ * không.
+ */
 export function forecastHtml(
     t: Translate,
     forecast: M0Forecasts | undefined,
@@ -51,7 +54,7 @@ export function forecastHtml(
     );
 }
 
-/** Bắt đầu từ phiên TRƯỚC phiên mới nhất: phiên ấy đã nằm ở dãy số và trên biểu đồ. */
+/** Bắt đầu từ phiên TRƯỚC phiên mới nhất: phiên ấy đã nằm ở dãy số. */
 export function sessionsHtml(t: Translate, o: SymbolOverview, limit?: number): string {
     const rows = o.sessions.slice(1, limit && limit + 1);
     if (!rows.length) return empty(t('symbol.noSessions'));
@@ -99,7 +102,7 @@ const time = new Intl.DateTimeFormat('en-GB', {
 });
 const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Ho_Chi_Minh' });
 
-/** `14:20 30/12`, giờ Việt Nam; nguồn chỉ cho ngày thì bỏ giờ, khác năm nay thì ghi cả năm. */
+/** Dạng `14:20 30/12`, giờ Việt Nam; nguồn chỉ cho ngày thì bỏ giờ, khác năm nay thì ghi cả năm. */
 function newsTime(t: Translate, item: SymbolNews, now: Date): string {
     const at = item.publishedAt === null ? NaN : Date.parse(item.publishedAt);
     if (Number.isNaN(at)) return '';
@@ -112,7 +115,7 @@ function newsTime(t: Translate, item: SymbolNews, now: Date): string {
 }
 
 export function newsHtml(t: Translate, o: SymbolOverview, now = new Date()): string {
-    // Địa chỉ đến từ nguồn ngoài: chỉ nhận http(s), kẻo `javascript:` chạy trong trang.
+    // Địa chỉ đến từ nguồn ngoài: chỉ nhận http(s), để `javascript:` không chạy trong trang.
     const news = o.news.filter((n) => /^https?:\/\//i.test(n.url));
     if (!news.length) return empty(t('symbol.noNews', o.level === 'STOCK' ? o.symbol : o.name));
     return `<ul class="news">${news
@@ -124,7 +127,7 @@ export function newsHtml(t: Translate, o: SymbolOverview, now = new Date()): str
         .join('')}</ul>`;
 }
 
-/** Các mã cùng ngành, nhiều tiền nhất trước. Bấm dòng là đổi mã ngay trong trang (`data-s`). */
+/** Bấm dòng là đổi mã ngay trong trang (`data-s`). */
 export function peersHtml(
     t: Translate,
     board: MarketBoard,

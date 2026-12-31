@@ -1,8 +1,3 @@
-/**
- * Menu "Thao tác danh mục": tạo, đổi tên, nhân bản, xoá danh mục; nhập, xuất tệp; chọn cột; và ô
- * đặt tên mà menu mở ra. Tách từ `Watchlist.tsx` (dựa trên broker_intelligence
- * `components/Watchlist.tsx`, `750b1eb`).
- */
 import { For, Show, type JSX } from 'solid-js';
 import { errorMessage, useTranslations, type Locale } from '@core/i18n';
 import { terminalT } from '../i18n';
@@ -25,15 +20,14 @@ import { columnValue, heading } from './WatchlistRow';
 export interface WatchlistMenuProps {
     lists: WatchlistStore;
     quotes: Pick<QuoteStore, 'quote'>;
-    /** Các cột đang hiện và các mã theo thứ tự đang hiện: tệp xuất giống bảng. */
+    /** Theo thứ tự đang hiện: tệp xuất giống bảng. */
     columns: readonly WatchColumn[];
     shown: readonly string[];
-    /** Tên hiện của danh mục đang mở (danh mục mặc định có tên của giao diện). */
+    /** Danh mục mặc định có tên của giao diện. */
     listName: string;
     locale: Locale;
-    /** Mở ô đặt tên cho danh mục mới, đổi tên hay nhân bản. */
     onNaming(kind: 'new' | 'rename' | 'duplicate'): void;
-    /** Còn chỗ cho một danh mục nữa; hết chỗ thì tự báo. */
+    /** Hết chỗ thì tự báo. */
     roomForList(): boolean;
     onNotice(text: string): void;
     buttonRef(el: HTMLButtonElement): void;
@@ -64,7 +58,7 @@ export function WatchlistMenu(props: WatchlistMenuProps): JSX.Element {
         const file = input.files?.[0];
         input.value = '';
         if (!file) return;
-        // Không đọc tệp quá lớn để là một danh mục: tệp nhầm sẽ làm treo thẻ.
+        // Tệp quá lớn sẽ làm treo thẻ.
         if (file.size > MAX_IMPORT_BYTES) return props.onNotice(tt('watchlist.importTooLarge'));
         file.text()
             .then((text) => act().importFile(file.name, text))
@@ -200,7 +194,6 @@ export function WatchlistMenu(props: WatchlistMenuProps): JSX.Element {
     );
 }
 
-/** Ô đặt tên tại chỗ cho danh mục mới, đổi tên hay nhân bản (mở từ menu trên). */
 export function ListNameForm(props: {
     initial: string;
     error: NameError | null;
