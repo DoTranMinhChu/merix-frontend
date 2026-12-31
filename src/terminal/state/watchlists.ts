@@ -1,13 +1,7 @@
 /**
- * Store danh mục theo dõi của terminal (`solid-js/store`) và store giá nhanh cho thanh bên.
- *
- * Mỗi action tính trạng thái mới bằng hàm thuần của `workspace/watchlists.ts`, đưa vào store
- * bằng `reconcile`, ghi `merix.watchlists` rồi phát `merix-watchlist` (thanh điều hướng đếm lại).
- * Tab khác ghi khoá đó thì store đọc theo qua sự kiện `storage`, không ghi lại; tab này vẫn giữ
- * danh mục đang mở (theo `id`) và cột của nó.
- *
- * "Xoá hết mã" và "Xoá danh mục" có một lượt hoàn tác: mất sau vài giây, ở thay đổi kế tiếp, hoặc
- * khi tab khác ghi danh mục.
+ * Mỗi action tính trạng thái mới bằng hàm thuần của `workspace/watchlists.ts`, đưa vào store bằng
+ * `reconcile`, ghi kho rồi phát `merix-watchlist`. Tab khác ghi thì store đọc theo qua sự kiện
+ * `storage`, không ghi lại; tab này giữ danh mục đang mở (theo `id`) và cột của nó.
  */
 import { createEffect, createSignal, getOwner, on, onCleanup, type Accessor } from 'solid-js';
 import { createStore, reconcile, unwrap } from 'solid-js/store';
@@ -58,13 +52,13 @@ export interface WatchlistActions {
     move(symbol: string, delta: number): void;
     newList(name: string): NameError | null;
     rename(index: number, name: string): NameError | null;
-    /** Trả lỗi tên như `newList`; bên gọi coi là `void` cũng được. */
+    /** Trả lỗi tên như `newList`. */
     duplicate(index: number, name: string): NameError | null;
     clear(): void;
     removeList(index: number): void;
     setSort(sort: WatchlistSort | null): void;
     setColumns(columns: readonly WatchColumn[]): void;
-    /** Từ chối bằng lỗi có `code`: `TOO_LARGE` (quá `MAX_IMPORT_BYTES`), `LISTS_FULL` (đủ 20 danh mục). */
+    /** Từ chối bằng lỗi có `code`: `TOO_LARGE` (quá `MAX_IMPORT_BYTES`), `LISTS_FULL`. */
     importFile(
         fileName: string,
         text: string,
@@ -76,7 +70,7 @@ export interface WatchlistActions {
 export interface WatchlistStore {
     state: WatchlistState;
     actions: WatchlistActions;
-    /** Câu báo của lần xoá có thể hoàn tác, hoặc null. */
+    /** Câu báo của lần xoá có thể hoàn tác, hoặc `null`. */
     undoNotice: Accessor<string | null>;
     /** Vì sao lần ghi gần nhất không vào được kho trình duyệt. */
     notSaved: Accessor<false | Exclude<SaveOutcome, 'saved'>>;
@@ -140,7 +134,8 @@ export function createWatchlistStore(
     const onStorage = (event: StorageEvent) => {
         if (event.key === WATCHLISTS_KEY) takeOver(event.newValue);
     };
-    // Trang trở lại từ bfcache đã lỡ các sự kiện `storage`: đọc lại, kẻo lần sửa sau ghi đè trang khác.
+    // Trang trở lại từ bfcache đã lỡ các sự kiện `storage`: đọc lại, kẻo lần sửa sau ghi đè trang
+    // khác.
     const onShow = (event: PageTransitionEvent) => {
         try {
             if (event.persisted) takeOver(storage?.getItem(WATCHLISTS_KEY) ?? null);
@@ -219,8 +214,8 @@ export function createWatchlistStore(
             const truncated = parsed.symbols.length - symbols.length;
             const added: string[] = [];
             const unknown: string[] = [];
-            // Hỏi từng lô `BATCH` mã (một lượt gọi mỗi level), dừng khi đủ 100 mã có thật: tệp cả
-            // sàn không thành vài chục lượt gọi.
+            // Hỏi từng lô `BATCH` mã, dừng khi đủ số mã có thật: tệp cả sàn không thành vài chục
+            // lượt gọi.
             let at = 0;
             for (; at < symbols.length && added.length < MAX_LIST_SYMBOLS; at += BATCH) {
                 const chunk = symbols.slice(at, at + BATCH);
@@ -253,9 +248,8 @@ export function createWatchlistStore(
 export interface QuoteStore {
     quote(symbol: string): MarketAsset | undefined;
     /**
-     * Tải giá các mã chưa có, khi tập mã đổi (đổi thứ tự thì không) và chỉ lúc `active()` đúng
-     * (thanh bên đang mở); lượt cũ bị huỷ. Giá cũ hơn `QUOTES_STALE_MS` thì hỏi lại cả tập khi
-     * trang hiện lại, và trong vòng một phút sau khi cũ lúc trang đang hiện. Gọi trong một owner của Solid.
+     * Tải giá các mã chưa có khi tập mã đổi (đổi thứ tự thì không) và `active()` đúng; lượt cũ bị
+     * huỷ. Gọi trong một owner của Solid.
      */
     watch(symbols: Accessor<readonly string[]>, active?: Accessor<boolean>): void;
 }
@@ -286,7 +280,7 @@ export function createQuoteStore(): QuoteStore {
             createEffect(
                 on(key, (key) => {
                     if (key === null) return;
-                    // Giá ngày ít đổi: mã đã có giá thì không hỏi lại, trừ khi đã cũ (`refresh`).
+                    // Mã đã có giá thì không hỏi lại, trừ khi đã cũ (`refresh`).
                     const all = key.split(',').filter(Boolean);
                     const missing = all.filter((s) => !quotes().has(s));
                     if (missing.length === 0) return;
@@ -302,7 +296,7 @@ export function createQuoteStore(): QuoteStore {
                 load(all);
             };
             document.addEventListener('visibilitychange', refresh);
-            // Nhịp một phút, `refresh` tự xét độ cũ: giá được làm mới chậm nhất một phút sau khi cũ.
+            // `refresh` tự xét độ cũ: giá được làm mới chậm nhất một phút sau khi cũ.
             const timer = setInterval(refresh, 60_000);
             onCleanup(() => {
                 controller?.abort();

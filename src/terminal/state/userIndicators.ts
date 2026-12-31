@@ -1,7 +1,4 @@
-/**
- * Host của chỉ báo do người dùng viết, một cái cho cả trang. Nạp chậm: host kéo theo worker và client
- * thư viện, nên chỉ tải khi có chỉ báo cần nó hay khi mở trình soạn.
- */
+/** Một host cho cả trang. Nạp chậm vì host kéo theo worker và client thư viện. */
 import { createSignal, untrack } from 'solid-js';
 import type { Failure, UserHost, Workbench } from '../formula/protocol';
 import { onUserInfo, setUserHost, setUserTracker, userHost } from '../indicators/user';
@@ -31,8 +28,8 @@ export function createUserIndicators(storage: Storage | null): {
     };
 
     /**
-     * Gọi được từ một effect: đổi host làm biểu đồ đọc `userInfo` ngay trong lượt này, và effect theo
-     * dõi lần đọc ấy thì mỗi lần tải hỏng lại tự tải tiếp, không dừng.
+     * `untrack` vì gọi được từ một effect: effect theo dõi lần đọc `userInfo` trong lượt này thì
+     * mỗi lần tải hỏng lại tự tải tiếp, không dừng.
      */
     const load = () => untrack(begin);
     function begin(): Promise<Workbench> {

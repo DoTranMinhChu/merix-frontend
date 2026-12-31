@@ -1,7 +1,6 @@
 /**
- * Câu báo trong terminal cho từng sự kiện đồng bộ tài khoản (`SyncEvent`). Luôn nạp bằng `import()`:
- * chỉ người đã đăng nhập mới cần. Mọi câu đều nói về dữ liệu của người dùng, nên ở lại tới khi đóng
- * hay tới khi hết đúng (`SOLVED`); riêng `late` tự tắt vì không mất gì.
+ * Luôn nạp bằng `import()`: chỉ người đã đăng nhập mới cần. Câu báo ở lại tới khi đóng hay hết đúng
+ * (`SOLVED`); riêng `late` tự tắt vì không mất gì.
  */
 import type { Locale } from '@core/i18n';
 import { reloadPage } from '../../account/boot';
@@ -51,8 +50,7 @@ const shown = new WeakMap<NoticeStore, Map<AccountSyncKey, { id: number; keys: S
 
 export function showSyncEvent(event: SyncEvent, notices: NoticeStore, locale: Locale): void {
     if (event.type === 'offline') return;
-    // Thẻ đang ẩn (thường là khi thẻ khác đăng nhập): đợi tới lúc có người đọc. `synced` cũng đợi, để
-    // đóng được câu báo tới trước nó.
+    // Đợi tới lúc có người đọc. `synced` cũng đợi, để đóng được câu báo tới trước nó.
     if (document.hidden) {
         const later = () => showSyncEvent(event, notices, locale);
         document.addEventListener('visibilitychange', later, { once: true });
@@ -72,7 +70,7 @@ export function showSyncEvent(event: SyncEvent, notices: NoticeStore, locale: Lo
         const isDrawing = (key: string) => docRefOf(key)?.kind === 'drawings';
         const parts: [AccountSyncKey, string[]][] = [
             ['keptDamaged', keys.filter(isKeptKey)],
-            // Nháp thì hai bản cùng ở lại (`splitConflict`), không bản nào bị thay.
+            // Nháp thì hai bản cùng ở lại (`splitConflict`).
             ['draftConflict', keys.filter(isDraft)],
             // Hình thì hai bản được gộp, không có bản sao.
             ['conflict', keys.filter(isDrawing)],

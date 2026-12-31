@@ -1,8 +1,7 @@
 /**
- * Store không gian làm việc của terminal (`solid-js/store`). Mỗi action tính trạng thái mới bằng
- * hàm thuần của `workspace/storage.ts`, đưa vào store bằng `reconcile`, rồi ghi `merix.workspace`.
- * Mã của ô đang chọn đổi thì URL và tiêu đề trang đổi theo. Trang khác ghi khoá đó thì store đọc theo
- * mà không ghi lại; mã, ô đang chọn, thứ đang hiện tạm và ô đang phát lại vẫn là của trang này.
+ * Mỗi action tính trạng thái mới bằng hàm thuần của `workspace/storage.ts`, đưa vào store bằng
+ * `reconcile`, rồi ghi kho. Trang khác ghi thì store đọc theo mà không ghi lại; mã, ô đang chọn,
+ * thứ đang hiện tạm và ô đang phát lại vẫn là của trang này.
  */
 import { createSignal, onCleanup } from 'solid-js';
 import { createStore, reconcile, unwrap } from 'solid-js/store';
@@ -74,7 +73,7 @@ export interface WorkspaceActions {
             >
         >,
     ): void;
-    /** `false` khi bị từ chối (trùng, đủ 5, sai mẫu): không ghi gì. */
+    /** `false` khi bị từ chối (trùng, đầy, sai mẫu): không ghi gì. */
     addComparison(index: number, symbol: string, at?: number): boolean;
     removeComparison(index: number, symbol: string): void;
     toggleComparisonHidden(index: number, symbol: string): void;
@@ -83,37 +82,37 @@ export interface WorkspaceActions {
     resetChartSettings(): void;
     /** `persist=false`: mở/đóng tạm, không được lưu (như `setSidebar`). */
     setPanel(patch: Partial<TerminalWorkspace['panel']>, persist?: boolean): void;
-    /** Thay cả không gian làm việc trong một lần ghi (liên kết chia sẻ, hoàn tác). */
+    /** Thay cả không gian làm việc trong một lần ghi. */
     replaceWorkspace(next: TerminalWorkspace): void;
-    /** Bị từ chối (đủ 12, Khối lượng hay VPVR thứ hai) thì không ghi gì. */
+    /** Bị từ chối thì không ghi gì. */
     addIndicator(index: number, defId: DefId): AddOutcome;
     updateIndicator(index: number, id: string, patch: IndicatorPatch): void;
     /**
-     * Đổi một chỉ báo thư viện sang phiên bản khác, giữ chỗ trong danh sách. Trả phiên bản mới (id
-     * mới); `null` khi không có gì để đổi, kể cả khi nó là chỉ báo dựng sẵn hay bản nháp.
+     * Giữ chỗ trong danh sách. Trả phiên bản mới (id mới); `null` khi không có gì để đổi, kể cả khi
+     * nó là chỉ báo dựng sẵn hay bản nháp.
      */
     upgradeIndicator(index: number, id: string, versionId: number): IndicatorInstance | null;
     /** Phiên bản đã gỡ và chỗ của nó, cho hoàn tác; `null` khi không có. */
     removeIndicator(index: number, id: string): { removed: IndicatorInstance; at: number } | null;
-    /** Đổi chỗ với phiên bản liền trước hay liền sau có khung riêng (PF14); ở đầu hay cuối thì thôi. */
+    /** Đổi chỗ với phiên bản liền trước hay liền sau có khung riêng; ở đầu hay cuối thì thôi. */
     moveIndicator(index: number, id: string, delta: -1 | 1): void;
-    /** Thay cả danh sách (bộ chỉ báo, hoàn tác), qua `fitList`. */
+    /** Thay cả danh sách, qua `fitList`. */
     setIndicators(index: number, list: readonly IndicatorInstance[]): void;
     /** Tỉ lệ chiều cao sau một lần kéo, theo id phiên bản: một lần ghi. */
     setIndicatorHeights(index: number, heights: Readonly<Record<string, number>>): void;
     setSync(axis: SyncAxis, on: boolean): void;
     toggleMaximize(index: number): void;
     setUiScale(scale: UiScale): void;
-    /** `persist=false`: chế độ ngăn kéo (task 10), mở/đóng không được lưu. */
+    /** `persist=false`: chế độ ngăn kéo, mở/đóng không được lưu. */
     setSidebar(patch: Partial<SidebarState>, persist?: boolean): void;
     /** Hết chế độ ngăn kéo: thanh bên về trạng thái đã lưu, ở trang đang xem. */
     dockSidebar(): void;
     toggleFavourite(symbol: string): void;
     setTools(patch: Partial<ToolState>): void;
     /**
-     * Thay các chỉ báo hiện tạm ở ô đang chọn: thấy trên màn hình, không được lưu cho tới khi người dùng
-     * chỉnh nó, tự thêm nó, hay `keepTransient`. Ẩn hay hiện nó thì chưa phải là giữ. `added` là những
-     * cái ô chưa cho thấy; `full` khi thiếu chỗ.
+     * Thấy trên màn hình nhưng không được lưu cho tới khi người dùng chỉnh nó, tự thêm nó, hay
+     * `keepTransient`; ẩn hay hiện thì chưa phải là giữ. `added` là những cái ô chưa cho thấy;
+     * `full` khi thiếu chỗ.
      */
     setTransient(wanted: readonly IndicatorInstance[]): {
         added: readonly IndicatorInstance[];
@@ -141,9 +140,8 @@ function recolour(each: IndicatorInstance, list: readonly IndicatorInstance[]): 
 }
 
 /**
- * Bản sao không còn tham chiếu chung nào. `reconcile` sửa tại chỗ: một đối tượng hai ô cùng trỏ tới
- * (hay của `DEFAULT_WORKSPACE`) sẽ đổi theo ô kia. `structuredClone` giữ tham chiếu chung, JSON thì
- * không, và kho vốn chỉ chứa dữ liệu JSON.
+ * `reconcile` sửa tại chỗ nên không được còn tham chiếu chung giữa hai ô. `structuredClone` giữ
+ * tham chiếu chung, JSON thì không.
  */
 const detach = (value: TerminalWorkspace): TerminalWorkspace =>
     JSON.parse(JSON.stringify(value)) as TerminalWorkspace;
@@ -152,7 +150,9 @@ export function createWorkspaceStore(opts: {
     initial: TerminalWorkspace;
     storage: Storage | null;
     locale: Locale;
-    /** `false` khi terminal nằm trong một trang khác: không đụng địa chỉ và tiêu đề của trang ấy. */
+    /**
+     * `false` khi terminal nằm trong một trang khác: không đụng địa chỉ và tiêu đề của trang ấy.
+     */
     address?: boolean;
     /** Ô đang phát lại: đổi nến của nó thì mất lượt phát. */
     replaying?(index: number): boolean;
@@ -169,13 +169,13 @@ export function createWorkspaceStore(opts: {
     let savedPanel = opts.initial.panel;
 
     const chartUrl = (symbol: string) => localePath(locale, '/asset/' + symbol);
-    // Store giữ URL. Terminal không đẩy mục lịch sử nào cho mã, nên mỗi `popstate` trong trang (đóng
-    // ngăn "Thêm" sau khi mã đổi trong ngăn) phải quay về đúng mã đang xem, không về mã cũ.
+    // Terminal không đẩy mục lịch sử nào cho mã, nên mỗi `popstate` trong trang phải quay về đúng
+    // mã đang xem, không về mã cũ.
     const onPop = () => {
         const symbol = activeSymbol(unwrap(ws));
         if (symbol === undefined) return;
-        // Dán liên kết vào tab đang mở: trình duyệt phát `popstate` trước `hashchange`, nên giữ hash
-        // lại cho `Terminal` đọc (đọc xong nó tự xoá).
+        // Dán liên kết vào tab đang mở: trình duyệt phát `popstate` trước `hashchange`, nên giữ
+        // hash lại cho `Terminal` đọc (đọc xong nó tự xoá).
         const link = /^#(view|add|fork|scan|indicator)=/.test(location.hash) ? location.hash : '';
         history.replaceState(history.state, '', chartUrl(symbol) + link);
     };
@@ -184,8 +184,8 @@ export function createWorkspaceStore(opts: {
         onCleanup(() => window.removeEventListener('popstate', onPop));
     }
 
-    // Id của chỉ báo hiện tạm → thứ được ghi thay nó: không gì cả, hay Khối lượng (VPVR) người dùng đã ẩn mà
-    // nó đứng thay, vì mỗi biểu đồ chỉ có một. Cái đã gỡ vẫn ở đây: hoàn tác đưa nó về là đồ tạm.
+    // Id của chỉ báo hiện tạm → thứ được ghi thay nó: không gì cả, hay chỉ báo `ONE_PER_CHART`
+    // người dùng đã ẩn mà nó đứng thay. Cái đã gỡ vẫn ở đây: hoàn tác đưa nó về là đồ tạm.
     const transient = new Map<string, IndicatorInstance | null>();
     const [marks, touchMarks] = createSignal(undefined, { equals: false });
     /** Từ đây là chỉ báo của người dùng, như đang thấy. */
@@ -204,7 +204,7 @@ export function createWorkspaceStore(opts: {
         failing = outcome !== 'saved';
     };
     let { onUnsaved } = opts;
-    /** Mã, ngăn, ô đang chọn và kiểu con trỏ vẽ thì không ai coi là việc đã làm trên biểu đồ. */
+    /** Mã, ngăn, ô đang chọn và kiểu con trỏ vẽ không tính là việc đã làm trên biểu đồ. */
     const work = ({
         layout,
         sync,
@@ -328,8 +328,9 @@ export function createWorkspaceStore(opts: {
             }
         };
         const onStorage = (event: StorageEvent) => {
-            // Bộ đồng bộ tự phát sự kiện này khi kéo về bản của tài khoản, và tự mời tải lại trang. Đọc kho
-            // chứ không đọc `newValue`: hai trang ghi cùng lúc thì bản trong kho mới là bản sau cùng.
+            // Bộ đồng bộ tự phát sự kiện này (`isTrusted` là `false`) và tự mời tải lại trang. Đọc
+            // kho chứ không đọc `newValue`: hai trang ghi cùng lúc thì bản trong kho mới là bản sau
+            // cùng.
             if (event.isTrusted && event.key === WORKSPACE_KEY) follow();
         };
         // Trang trở lại từ bfcache đã lỡ các sự kiện `storage`.
@@ -345,7 +346,7 @@ export function createWorkspaceStore(opts: {
     }
     const shown = (index: number) => index >= 0 && index < SLOTS_PER_LAYOUT[cur().layout];
     const indicatorsOf = (index: number) => cur().slots[index]?.indicators;
-    /** Ghi danh sách như đưa vào, không qua `fitList`: chỉ cho thao tác vốn giữ giới hạn. */
+    /** Không qua `fitList`: chỉ cho thao tác vốn giữ giới hạn. */
     const writeIndicators = (index: number, indicators: readonly IndicatorInstance[]) =>
         commit(setSlot(cur(), index, { indicators }));
 
@@ -384,7 +385,7 @@ export function createWorkspaceStore(opts: {
         updateIndicator: (index, id, patch) => {
             const list = indicatorsOf(index);
             if (!list?.some((each) => each.id === id)) return;
-            // Người dùng đã chỉnh nó: từ đây là chỉ báo của họ. Con mắt chỉ cất một thứ tạm đi.
+            // Người dùng đã chỉnh nó nên từ đây là chỉ báo của họ; chỉ ẩn hay hiện thì chưa.
             if (transient.get(id) || Object.keys(patch).some((key) => key !== 'hidden'))
                 makeOwn(id);
             writeIndicators(
@@ -443,7 +444,7 @@ export function createWorkspaceStore(opts: {
                 index,
                 list.map((each) => {
                     const height = heightOf(each.id);
-                    // Kẹp vào miền lưu được (0,05–0,9), kẻo lần đọc sau bỏ tỉ lệ này.
+                    // Kẹp vào miền lưu được, kẻo lần đọc sau bỏ tỉ lệ này.
                     return height === undefined
                         ? each
                         : patchInstance(each, { height: Math.min(0.9, Math.max(0.05, height)) });
@@ -462,7 +463,8 @@ export function createWorkspaceStore(opts: {
         },
         setUiScale: (uiScale) => commit({ ...cur(), uiScale }),
         setSidebar: (patch, persist = true) => {
-            // Bản lưu dựng từ bản đã lưu, không từ màn hình: lần mở/đóng ngăn kéo không được lưu kèm.
+            // Bản lưu dựng từ bản đã lưu, không từ màn hình: lần mở/đóng ngăn kéo không được lưu
+            // kèm.
             if (persist) savedSidebar = { ...savedSidebar, ...patch };
             commit({ ...cur(), sidebar: { ...cur().sidebar, ...patch } }, persist);
         },
@@ -482,7 +484,7 @@ export function createWorkspaceStore(opts: {
         setChartSettings: (patch) => commit(setChartSettings(cur(), patch)),
         resetChartSettings: () => commit(resetChartSettings(cur())),
         setPanel: (patch, persist = true) => {
-            // Bản lưu dựng từ bản đã lưu, giống `setSidebar`: lần mở/đóng tạm không được lưu kèm.
+            // Bản lưu dựng từ bản đã lưu, giống `setSidebar`.
             const savedBefore = savedPanel;
             if (persist) savedPanel = setPanel({ ...cur(), panel: savedPanel }, patch).panel;
             const next = setPanel(cur(), patch);
@@ -520,7 +522,6 @@ export function createWorkspaceStore(opts: {
 export const noticeNewer = (notices: Pick<NoticeStore, 'push'>) =>
     notices.push('notice.newerData', undefined, { labelKey: 'notice.reload', run: reloadPage });
 
-/** Gỡ mã so sánh kèm "Đã bỏ so sánh {symbol}" có nút hoàn tác; dùng chung cho chú giải và cây đối tượng. */
 export function removeComparisonWithUndo(
     actions: Pick<
         WorkspaceActions,
