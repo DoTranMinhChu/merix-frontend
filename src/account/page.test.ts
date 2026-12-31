@@ -20,8 +20,7 @@ vi.mock('../terminal/watchlist/io', () => ({ download: fake.download }));
 
 const vn = usePageTranslations('vi');
 const en = usePageTranslations('en');
-/** 14:05 theo giờ của máy chạy test, ở múi giờ nào cũng vậy. */
-const AT = new Date(2026, 11, 29, 14, 5).toISOString();
+const AT = '2026-12-29T14:05:00+07:00';
 const state = (s: Partial<SyncStatus>): SyncStatus => ({
     state: 'idle',
     dirty: 0,

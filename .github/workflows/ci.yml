@@ -2,14 +2,16 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, audit-fixes]
   pull_request:
-  # Lệch hợp đồng có thể do một thay đổi CHỈ ở backend — khi đó không có push nào vào repo này để
-  # kích hoạt CI. Chạy định kỳ để bản chụp lệch vẫn hiện ra trong một lần chạy có người nhìn thấy.
-  schedule:
-    - cron: '17 3 * * *'
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+
+# contracts/openapi.json is compared with the backend source in the CI of merix-backend: that
+# repository is private and cannot be checked out from here.
 jobs:
   frontend:
     name: Frontend
@@ -21,47 +23,17 @@ jobs:
         with:
           node-version: '22'
           cache: npm
-
       - run: npm ci
-      # Cổng định dạng, đối xứng với `cargo fmt --all --check` của backend. Trước khi có bước
-      # này, frontend không có formatter nào: 108 dòng vượt 200 ký tự và một dòng dài 6.474 ký
-      # tự, nên diff của những file ấy gần như không review được (ADR-033 §tooling).
       - run: npm run format:check
       - run: npm run lint
-      # Chạy test TRƯỚC build. Các test này giữ các ràng buộc nghiệp vụ: `formatProbability`
-      # không bao giờ trả 0.5 thay cho `null`, `duongDanAnToan` chặn open redirect,
-      # `nguonGocHopLe` chặn CSRF, và enum viết tay khớp `contracts/openapi.json`.
-      #
-      # `contracts/openapi.json` là bản chụp hợp đồng sinh từ backend, được commit nên bước này
-      # không cần dựng backend. Việc bản chụp còn KHỚP code backend do job `contract` bên dưới kiểm.
-      - run: npm test
-      # `build` đã gồm `astro check`, tức là type-check đầy đủ.
+      - run: npm run check:packages
+      # Includes the type check. Before the tests: a type error must show even when a test fails.
       - run: npm run build
-
-  # Bản chụp hợp đồng phải khớp CODE NGUỒN backend. Một bản chụp cũ làm test kiểu ở trên xanh mà
-  # vô nghĩa (chúng so với chính bản chụp), nên đây là chỗ duy nhất bắt được lệch — và nó phải ĐỎ,
-  # không được bỏ qua. Hai repo đều công khai nên không cần token.
-  contract:
-    name: Hợp đồng khớp backend
-    runs-on: ubuntu-latest
-
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/checkout@v4
-        with:
-          repository: DoTranMinhChu/merix-backend
-          path: merix-backend
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      # rust-toolchain.toml của backend ghim compiler; chạy cargo trong thư mục đó là đủ.
-      - uses: dtolnay/rust-toolchain@stable
-      - uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: merix-backend
-      # Dựng example print_openapi từ code nguồn backend rồi so từng giá trị với
-      # contracts/openapi.json. Lệch thì thoát mã 1 và liệt kê path/schema nào khác.
-      - name: Kiểm bản chụp hợp đồng
-        env:
-          BACKEND_DIR: merix-backend
-        run: npm run check:contract
+      - run: npm run build:runner
+      - run: npm test
+      - name: Smoke test of the built server
+        if: ${{ !cancelled() }}
+        run: npm run smoke:ssr
+      - name: Bundle budget
+        if: ${{ !cancelled() }}
+        run: npm run budget
