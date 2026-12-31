@@ -51,7 +51,6 @@ export const pageEn: PageCatalog = {
     'board.head.quarter': '3 months',
 
     'admin.jobsAndAlerts': 'Jobs & alerts',
-    'admin.modelValidation': 'Model validation',
     'admin.dataSources': 'Data sources',
     'admin.internal': 'Internal',
     'admin.signOut': 'Sign out',
@@ -243,10 +242,6 @@ export const pageEn: PageCatalog = {
         'Snapshot Asian indices and US futures at 08:40 (KOSPI, Nikkei, HSI, ES, NQ)',
     'jobType.REBUILD_CALENDAR': 'Rebuild the session calendar from price data',
     'jobType.BUILD_SECTOR_INDEX': 'Build sector indices (equal weighted)',
-    'jobType.COMPUTE_FEATURE': 'Compute model inputs',
-    'jobType.COMPUTE_FORECAST': 'Run forecasts',
-    'jobType.EVALUATE_FORECAST': 'Score matured forecasts against what happened',
-    'jobType.RUN_VALIDATION': 'Aggregate model validation scores',
     'jobType.REFIT_M0': 'Refit the M0 model',
     'jobType.PUBLISH_M0': 'Publish the M0 forecasts before the open',
     'jobType.EVALUATE_M0': 'Record the outcomes of the M0 forecasts',
@@ -260,7 +255,6 @@ export const pageEn: PageCatalog = {
     'admin.alerts.kind': 'Alert',
     'admin.alerts.actions': 'Actions',
     'admin.jobs.needAttention': (n: number) => `${n.toLocaleString('en-US')} runs to look at`,
-    'admin.validation.howToRead': 'How to read these numbers',
     'admin.sources.list': 'Sources',
     'severity.CRITICAL': 'Critical',
     'severity.ERROR': 'Error',
@@ -421,8 +415,6 @@ export const pageEn: PageCatalog = {
     'jobWarning.failed': (n: number) => `${n.toLocaleString('en-US')} symbols failed`,
     'jobWarning.empty': (n: number) => `${n.toLocaleString('en-US')} symbols came back empty`,
     'jobWarning.skipped': (n: number) => `${n.toLocaleString('en-US')} symbols skipped`,
-    'jobWarning.allAbstained': (n: number) =>
-        `${n.toLocaleString('en-US')} rows without a forecast, 0 issued`,
 
     'jobTable.empty': 'No job has run yet.',
     'jobTable.caption':
@@ -434,62 +426,6 @@ export const pageEn: PageCatalog = {
     'jobTable.result': 'Result',
     'jobTable.attempts': (n: number) => `·${n} attempts`,
 
-    'admin.validation.intro1':
-        'Positive skill means the model beats the climatological forecast (the historical rate of going up); negative skill means it is <strong>worse</strong> than climatology. This number decides which model reaches the user-facing page, so it is shown even when it is bad.',
-    'admin.validation.intro2':
-        '<strong>Read the confidence interval first, the skill second.</strong> A model is only marked <code>VALIDATED_EXPLORATORY</code> when the <strong>lower bound</strong> of the interval is positive — not when the point estimate is. An interval containing 0 means it is indistinguishable from climatology, however positive the skill looks.',
-    'admin.validation.intro3':
-        'The interval is computed on the <strong>paired</strong> Brier difference against the baseline, and the denominator is the <strong>number of independent decision points</strong> <code>S/h</code> — not the number of forecasts. Two reasons compound: horizon-<code>h</code> labels overlap in time, and hundreds of symbols forecast at the <em>same decision point</em> share one market shock, so they are not hundreds of independent observations. Adding symbols to one decision point therefore <strong>does not raise the denominator</strong>; only adding decision points does.',
-    'admin.validation.intro4':
-        '<code>S</code> takes the <strong>smaller</strong> of the number of decision points and the number of data sessions. Neither is an upper bound: one decision point can produce several sessions when illiquid symbols end on different days, and one session can serve several decision points around a holiday — on the current data, 70 groups lean each way.',
-    'admin.validation.intro5':
-        'The interval uses the <code>t</code> distribution with <code>S/h − 1</code> degrees of freedom. At <code>S/h = 1</code> the system issues <strong>no interval at all</strong>: a single independent block cannot carry a claim.',
-    'admin.validation.intro6':
-        'The interval <strong>may</strong> be widened for the number of configurations tried (Holm) — the more you try, the stronger the evidence has to be. But widening does <em>not</em> apply to every row: a configuration that is <strong>no better than the baseline</strong> claims nothing, so it spends no shot and its interval stays as measured. The <strong>Widened</strong> column below says, row by row, whether it actually was.',
-    'admin.validation.byFamily': 'By model family',
-    'admin.validation.noFamilyRuns': 'No validation run could be matched to a model version yet.',
-    'admin.validation.familyCaption':
-        'Skill by model family: mean skill, worst skill, number of validation runs and horizons',
-    'admin.validation.family': 'Model family',
-    'admin.validation.meanSkill': 'Mean skill',
-    'admin.validation.worstSkill': 'Worst skill',
-    'admin.validation.runCount': 'Validation runs',
-    'admin.validation.rawN': 'raw n',
-    'admin.validation.rawNHelpFamily':
-        'Total raw forecasts, before pairing with the baseline. NOT a measure of evidence: summing only makes it larger than the truth. The real denominator is the next column.',
-    'admin.validation.independentMax': 'Independent points (max)',
-    'admin.validation.independentMaxHelp':
-        'Independent decision points of the LARGEST run in the family, not the sum. The denominator belongs to each run; summing counts the same session several times, and no confidence interval has that denominator.',
-    'admin.validation.horizon': 'Horizon',
-    'admin.validation.notMeasured': 'not measured',
-    'admin.validation.someNotMeasured': (n: number) => ` (${n} not measured)`,
-    'admin.validation.someRunsNotMeasured': ' (some runs not measured)',
-    'admin.validation.eachRun': 'Individual validation runs',
-    'admin.validation.rowCount': (n: number) => `${n} rows`,
-    'admin.validation.noRuns': 'No validation run yet.',
-    'admin.validation.runCaption':
-        'Individual validation runs: model, horizon, period, raw forecast count and independent decision points, configurations tried, Brier, and skill with a 95% confidence interval corrected for multiple testing',
-    'admin.validation.model': 'Model',
-    'admin.validation.period': 'Period',
-    'admin.validation.rawNHelpRun':
-        'RAW scored forecasts, before pairing. NOT evidence: a whole basket of symbols at one decision point shares a single market shock. Used only for the NOT_VALIDATED threshold.',
-    'admin.validation.independent': 'Independent points',
-    'admin.validation.independentHelp':
-        "Independent decision points (S/h) — the TRUE denominator of the confidence interval. S is the smaller of the number of decision points and the number of data sessions, because neither is an upper bound. This is the number that answers 'how much evidence is there'.",
-    'admin.validation.trials': 'Tried',
-    'admin.validation.trialsHelp':
-        'Configurations tried within the same hypothesis family. The confidence interval is widened by this number (Holm correction).',
-    'admin.validation.brier': 'Brier',
-    'admin.validation.skill': 'Skill',
-    'admin.validation.confidenceInterval': '95% confidence interval',
-    'admin.validation.logLoss': 'Log loss',
-    'admin.validation.accuracy': 'Accuracy',
-    'admin.validation.inferredSector': 'Inferred sector',
-    'admin.validation.status': 'Status',
-    'admin.validation.widened': 'widened',
-    'admin.validation.widenedHelp':
-        'The confidence interval on this row HAS been widened for the number of configurations tried.',
-    'admin.validation.containsZero': ' · contains 0',
 
     'admin.footerNote': 'Administration page. These numbers are operational state, not forecasts.',
 

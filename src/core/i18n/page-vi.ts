@@ -57,7 +57,6 @@ export const pageVi = {
 
     // ── Khu vực quản trị ───────────────────────────────────────────────────────────────────
     'admin.jobsAndAlerts': 'Việc chạy & cảnh báo',
-    'admin.modelValidation': 'Thẩm định mô hình',
     'admin.dataSources': 'Nguồn dữ liệu',
     'admin.internal': 'Nội bộ',
     'admin.signOut': 'Đăng xuất',
@@ -252,10 +251,6 @@ export const pageVi = {
         'Chụp giá châu Á và hợp đồng tương lai Mỹ lúc 08:40 (KOSPI, Nikkei, HSI, ES, NQ)',
     'jobType.REBUILD_CALENDAR': 'Dựng lại lịch phiên từ dữ liệu giá',
     'jobType.BUILD_SECTOR_INDEX': 'Dựng chỉ số ngành (bình quân đều)',
-    'jobType.COMPUTE_FEATURE': 'Tính dữ liệu đầu vào cho mô hình',
-    'jobType.COMPUTE_FORECAST': 'Chạy dự báo',
-    'jobType.EVALUATE_FORECAST': 'Đối chiếu dự báo đã đáo hạn với kết quả thật',
-    'jobType.RUN_VALIDATION': 'Tổng hợp điểm kiểm chứng mô hình',
     'jobType.REFIT_M0': 'Khớp lại mô hình M0',
     'jobType.PUBLISH_M0': 'Phát dự báo M0 trước giờ mở cửa',
     'jobType.EVALUATE_M0': 'Ghi kết cục của dự báo M0',
@@ -270,7 +265,6 @@ export const pageVi = {
     'admin.alerts.kind': 'Loại cảnh báo',
     'admin.alerts.actions': 'Thao tác',
     'admin.jobs.needAttention': (n: number) => `${n.toLocaleString('en-US')} lần chạy cần xem`,
-    'admin.validation.howToRead': 'Cách đọc các con số',
     'admin.sources.list': 'Nguồn',
     'severity.CRITICAL': 'Nghiêm trọng',
     'severity.ERROR': 'Lỗi',
@@ -433,8 +427,6 @@ export const pageVi = {
     'jobWarning.failed': (n: number) => `${n.toLocaleString('en-US')} mã lỗi`,
     'jobWarning.empty': (n: number) => `${n.toLocaleString('en-US')} mã nguồn trả rỗng`,
     'jobWarning.skipped': (n: number) => `${n.toLocaleString('en-US')} mã bị bỏ qua`,
-    'jobWarning.allAbstained': (n: number) =>
-        `${n.toLocaleString('en-US')} dòng chưa có dự báo, 0 dòng phát được`,
 
     // ── Admin · bảng lần chạy job ──────────────────────────────────────────────────────────
     'jobTable.empty': 'Chưa có lần chạy nào.',
@@ -448,62 +440,6 @@ export const pageVi = {
     'jobTable.attempts': (n: number) => `·${n} lần`,
 
     // ── Admin · thẩm định mô hình ──────────────────────────────────────────────────────────
-    'admin.validation.intro1':
-        'Skill dương nghĩa là mô hình tốt hơn dự báo khí hậu (tỷ lệ tăng trong quá khứ); skill âm nghĩa là <strong>tệ hơn</strong> dự báo khí hậu. Con số ở đây quyết định mô hình nào được phát ra trang người dùng, nên nó được hiển thị cả khi nó xấu.',
-    'admin.validation.intro2':
-        '<strong>Đọc khoảng tin cậy trước, đọc skill sau.</strong> Một mô hình chỉ được gán <code>VALIDATED_EXPLORATORY</code> khi <strong>biên dưới</strong> của khoảng dương — không phải khi điểm ước lượng dương. Khoảng chứa 0 nghĩa là không phân biệt được với dự báo khí hậu, dù skill có vẻ dương.',
-    'admin.validation.intro3':
-        'Khoảng được tính trên hiệu Brier <strong>ghép cặp</strong> với baseline, và mẫu số là <strong>số mốc độc lập</strong> <code>S/h</code> — không phải số dự báo. Hai lý do cộng lại: nhãn kỳ hạn <code>h</code> gối nhau theo thời gian, và hàng trăm mã dự báo ở <em>cùng một mốc</em> cùng chịu một cú sốc thị trường nên không phải hàng trăm bằng chứng độc lập. Vì vậy thêm mã vào một mốc <strong>không làm tăng mẫu số</strong>; chỉ thêm mốc mới làm được.',
-    'admin.validation.intro4':
-        '<code>S</code> lấy giá trị <strong>nhỏ hơn</strong> giữa số mốc ra quyết định và số phiên dữ liệu. Không cái nào là chặn trên: một mốc có thể sinh nhiều phiên khi mã kém thanh khoản có phiên cuối lệch nhau, và một phiên có thể phục vụ nhiều mốc khi nghỉ lễ — trên dữ liệu hiện tại, 70 nhóm nghiêng mỗi bên.',
-    'admin.validation.intro5':
-        'Khoảng dùng phân phối <code>t</code> với <code>S/h − 1</code> bậc tự do. Khi <code>S/h = 1</code> hệ thống <strong>không phát khoảng nào</strong>: một khối độc lập không đỡ nổi một phát biểu.',
-    'admin.validation.intro6':
-        'Khoảng <strong>có thể</strong> được nới thêm theo số cấu hình đã thử (Holm) — thử càng nhiều thì bằng chứng cần càng mạnh. Nhưng việc nới <em>không</em> áp dụng cho mọi dòng: một cấu hình <strong>không hơn baseline</strong> thì không tuyên bố gì, nên nó không tiêu một phát súng nào và khoảng của nó giữ nguyên. Cột <strong>Đã nới</strong> ở bảng dưới nói rõ từng dòng có thật sự bị nới hay không.',
-    'admin.validation.byFamily': 'Theo họ mô hình',
-    'admin.validation.noFamilyRuns': 'Chưa có lần thẩm định nào ghép được với phiên bản mô hình.',
-    'admin.validation.familyCaption':
-        'Kỹ năng theo họ mô hình: skill trung bình, skill xấu nhất, số lần thẩm định và kỳ hạn',
-    'admin.validation.family': 'Họ mô hình',
-    'admin.validation.meanSkill': 'Skill trung bình',
-    'admin.validation.worstSkill': 'Skill xấu nhất',
-    'admin.validation.runCount': 'Số lần thẩm định',
-    'admin.validation.rawN': 'n thô',
-    'admin.validation.rawNHelpFamily':
-        'Tổng số dự báo thô, chưa ghép cặp với baseline. KHÔNG phải lượng bằng chứng: cộng dồn chỉ làm nó to hơn sự thật. Mẫu số thật là cột bên cạnh.',
-    'admin.validation.independentMax': 'Mốc độc lập (lớn nhất)',
-    'admin.validation.independentMaxHelp':
-        'Mốc độc lập của lần chạy LỚN NHẤT trong họ, không phải tổng. Mẫu số là của từng lần chạy; cộng dồn lại thì cùng một phiên bị đếm nhiều lần và không khoảng tin cậy nào có mẫu số ấy.',
-    'admin.validation.horizon': 'Kỳ hạn',
-    'admin.validation.notMeasured': 'chưa đo được',
-    'admin.validation.someNotMeasured': (n: number) => ` (${n} chưa đo được)`,
-    'admin.validation.someRunsNotMeasured': ' (có lần chưa đo được)',
-    'admin.validation.eachRun': 'Từng lần thẩm định',
-    'admin.validation.rowCount': (n: number) => `${n} dòng`,
-    'admin.validation.noRuns': 'Chưa có lần thẩm định nào.',
-    'admin.validation.runCaption':
-        'Từng lần thẩm định: mô hình, kỳ hạn, giai đoạn, số dự báo thô và số mốc độc lập, số cấu hình đã thử, Brier, skill kèm khoảng tin cậy 95% đã hiệu chỉnh đa phép thử',
-    'admin.validation.model': 'Mô hình',
-    'admin.validation.period': 'Giai đoạn',
-    'admin.validation.rawNHelpRun':
-        'Số dự báo THÔ đã chấm, chưa ghép cặp. KHÔNG phải bằng chứng: cả rổ mã ở một mốc chia nhau một cú sốc thị trường. Chỉ dùng cho ngưỡng NOT_VALIDATED.',
-    'admin.validation.independent': 'Mốc độc lập',
-    'admin.validation.independentHelp':
-        "Số mốc độc lập (S/h) — mẫu số THẬT của khoảng tin cậy. S là giá trị nhỏ hơn giữa số mốc ra quyết định và số phiên dữ liệu, vì không cái nào là chặn trên. Đây là con số trả lời 'có bao nhiêu bằng chứng'.",
-    'admin.validation.trials': 'Đã thử',
-    'admin.validation.trialsHelp':
-        'Số cấu hình đã thử trong cùng họ giả thuyết. Khoảng tin cậy được nới ra theo con số này (hiệu chỉnh Holm).',
-    'admin.validation.brier': 'Brier',
-    'admin.validation.skill': 'Skill',
-    'admin.validation.confidenceInterval': 'Khoảng tin cậy 95%',
-    'admin.validation.logLoss': 'Log loss',
-    'admin.validation.accuracy': 'Chính xác',
-    'admin.validation.inferredSector': 'Suy đoán ngành',
-    'admin.validation.status': 'Trạng thái',
-    'admin.validation.widened': 'đã nới',
-    'admin.validation.widenedHelp':
-        'Khoảng tin cậy ở hàng này ĐÃ được nới ra theo số cấu hình đã thử.',
-    'admin.validation.containsZero': ' · chứa 0',
 
     'asset.metaDescription': (symbol: string) =>
         `Giá điều chỉnh và khả năng tăng, đi ngang, giảm của ${symbol} trong 1 phiên, 1 tuần và 1 tháng tới, kèm biểu đồ và tin mới.`,

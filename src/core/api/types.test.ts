@@ -17,12 +17,6 @@ import {
     type ChartEventDto,
     type ChartEvents,
 } from './types';
-import { LOCALES } from '@core/i18n';
-import { vi } from '@core/i18n/vi';
-import { en } from '@core/i18n/en';
-
-/** Catalog của từng locale, để kiểm "mọi giá trị enum đều có nhãn **ở mọi ngôn ngữ**". */
-const CATALOGS: Record<(typeof LOCALES)[number], Record<string, unknown>> = { vi, en };
 
 const openapi = JSON.parse(
     readFileSync(
@@ -48,32 +42,6 @@ function enumValues(name: string): string[] {
 }
 
 describe('đối chiếu với contracts/openapi.json', () => {
-    /**
-     * Mọi giá trị enum của hợp đồng phải có nhãn **ở mọi ngôn ngữ**.
-     *
-     * Trước ADR-035 phép kiểm này đọc một bảng `Record<Status, string>` trong TypeScript, nên nó
-     * chỉ chứng minh được *một* ngôn ngữ có nhãn. Giờ nhãn nằm trong catalog, và phép kiểm duyệt
-     * **từng locale** — thêm một trạng thái ở backend mà chỉ dịch tiếng Việt sẽ đỏ ở đây, thay vì
-     * hiện ra dưới dạng một ô trống trên bản tiếng Anh.
-     */
-    function expectLabelled(prefix: string, values: string[]) {
-        for (const [code, catalog] of Object.entries(CATALOGS)) {
-            for (const value of values) {
-                const key = `${prefix}.${value}`;
-                const entry = catalog[key];
-                expect(typeof entry, `${code} thiếu khoá \`${key}\``).toBe('string');
-                expect(
-                    (entry as string).trim().length,
-                    `${code}: \`${key}\` để trống`,
-                ).toBeGreaterThan(0);
-            }
-        }
-    }
-
-    it('ValidationStatus khớp hợp đồng và có nhãn ở mọi ngôn ngữ', () => {
-        expectLabelled('validation', enumValues('ValidationStatus'));
-    });
-
     it('AssetLevel khớp hợp đồng', () => {
         expect(enumValues('AssetLevel').sort()).toEqual(['MARKET', 'SECTOR', 'STOCK']);
     });

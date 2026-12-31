@@ -113,11 +113,6 @@ export const vi = {
     'error.CANNOT_CHANGE_SELF': 'Bạn không đổi vai trò hay khoá chính mình được.',
 
     // ── Trạng thái kiểm chứng ──────────────────────────────────────────────────────────────
-    'validation.NOT_VALIDATED': 'Chưa kiểm chứng',
-    'validation.BASELINE_ONLY': 'Không hơn tần suất tăng trong quá khứ',
-    'validation.VALIDATED_EXPLORATORY': 'Kiểm chứng sơ bộ',
-    'validation.VALIDATED_PROSPECTIVE': 'Đã kiểm chứng',
-    'validation.DEGRADED': 'Đang lệch so với thực tế',
 
     // ── Bảng danh sách ─────────────────────────────────────────────────────────────────────
     'table.watchAsset': (symbol: string) => `Theo dõi ${symbol}`,

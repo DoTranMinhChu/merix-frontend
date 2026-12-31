@@ -11,17 +11,8 @@
  * Doi chieu that nam o `src/core/api/types.test.ts` — no doc truc tiep
  * `contracts/openapi.json` (sinh tu backend) nen hai ben khong the lech nhau ma van xanh.
  */
-import type { Translate } from '@core/i18n';
-
 /** Cap tai san. SCREAMING_SNAKE theo ADR-019, khop enum `asset_level` cua Postgres. */
 export type AssetLevel = 'MARKET' | 'SECTOR' | 'STOCK';
-
-export type ValidationStatus =
-    | 'NOT_VALIDATED'
-    | 'BASELINE_ONLY'
-    | 'VALIDATED_EXPLORATORY'
-    | 'VALIDATED_PROSPECTIVE'
-    | 'DEGRADED';
 
 /** Tham chieu tai san trong phan hoi du bao. Gon hon ban ghi `asset` day du. */
 export interface AssetRef {
@@ -37,12 +28,8 @@ export interface DataStatus {
     lagDays: number | null;
     assetsWithPrices: number;
     priceRows: number;
-    latestForecastAt: string | null;
-    liveForecasts: number;
-    abstainedForecasts: number;
     /** Dang `"229/1754"` — ty le that, khong phai phan tram lam tron. */
     corporateActionCoverage: string;
-    featureSetVersion: string;
     /** When the counts were computed (off the request path); null if never. */
     refreshedAt: string | null;
     disclaimer: string;
@@ -119,15 +106,3 @@ export interface ChartAdjustments {
 
 /** Du lieu cu hon nguong nay thi trang phai noi ro. */
 export const STALE_LAG_DAYS = 5;
-
-/**
- * Nhãn của một trạng thái kiểm chứng.
- *
- * Khoá dịch được **dựng từ chính mã** (`validation.${s}`) chứ không tra qua một bảng trung gian.
- * Hệ quả là thêm một trạng thái ở backend sẽ làm `astro check` đỏ ngay tại đây — `ValidationStatus`
- * là union đóng, nên `validation.${s}` phải nằm trong `MessageKey` — thay vì rơi ra một chuỗi
- * rỗng lúc chạy.
- */
-export function validationLabel(t: Translate, s: ValidationStatus): string {
-    return t(`validation.${s}`);
-}

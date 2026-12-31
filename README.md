@@ -60,11 +60,10 @@ vậy không lộ URL nội bộ và user page không cần cấu hình CORS.
 
 1. **Disclaimer trên mọi trang.** Trang có dự báo phải lấy từ trường `disclaimer` trong payload
    API, không hardcode — để ràng buộc được bảo đảm bởi dữ liệu chứ không bởi trí nhớ.
-2. **`validationStatus` khác `VALIDATED_PROSPECTIVE` ⇒ cảnh báo nằm cạnh con số**, không phải ở
-   chân trang. Hàm `requiresWarning()` trong `core/api/types.ts` khớp với
-   `ValidationStatus::requires_warning` phía Rust.
-3. **`predictionStatus = UNAVAILABLE` hiển thị là "chưa đủ dữ liệu" kèm lý do — KHÔNG vẽ thanh
-   50%.** Không có đường nào để một ô trống trở thành một con số.
+2. **`state = NOT_VALIDATED` ⇒ con số là tần suất cơ sở, không phải của mô hình**, và trang nói rõ điều đó
+   cạnh con số.
+3. **`state = ABSTAIN` hiển thị là "chưa đủ dữ liệu" kèm lý do — KHÔNG vẽ thanh 50%.** Không có đường nào
+   để một ô trống trở thành một con số.
 
 ## Hợp đồng API
 

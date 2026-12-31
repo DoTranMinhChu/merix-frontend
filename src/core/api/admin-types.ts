@@ -70,70 +70,6 @@ export interface OpenGroup {
  */
 export type OpenAlertCounts = Record<'INFO' | 'WARNING' | 'ERROR' | 'CRITICAL', number>;
 
-export interface ValidationRun {
-    validationRunId: number;
-    modelVersionId: number;
-    periodFrom: string;
-    periodTo: string;
-    /**
-     * So du bao THO da cham, CHUA ghep cap voi baseline. **Khong phai bang chung.**
-     *
-     * 1.700 ma du bao trong cung mot phien chia nhau MOT cu soc thi truong, nen con so nay lon
-     * hon luong bang chung that hang nghin lan. No chi dung cho dung mot viec: no la con so ma
-     * nguong `NOT_VALIDATED` so sanh. Hien thi no mot minh la noi qua - no phai dung canh
-     * `independentSessions`.
-     */
-    nForecasts: number;
-    /**
-     * Mau so THAT cua khoang tin cay: so phien doc lap (`S/h`). `null` = khong do duoc khoang.
-     *
-     * Day la con so tra loi "co bao nhieu bang chung". Tren du lieu that no nho hon `nForecasts`
-     * hang nghin lan.
-     */
-    independentSessions: number | null;
-    /**
-     * So cau hinh da thu trong cung ho gia thuyet, dem ngay truoc khi ket luan (da gom ca cau
-     * hinh cua chinh dong nay). Khoang tin cay duoc noi ra theo con so nay (Holm).
-     */
-    trialsBefore: number;
-    /** Khoang tren dong nay DA BI NOI RA so voi khoang tho chua. */
-    ciAdjusted: boolean;
-    /**
-     * O cua dong nay co nam trong tap quyet dinh dang ky truoc khong. `false` = tham do: con so
-     * van dung duoc, nhung chon chinh no de ket luan la chon sau khi da nhin ket qua.
-     */
-    isDecisionCell: boolean;
-    brier: number | null;
-    brierSkillPercent: number | null;
-    /**
-     * Khoang tin cay 95% cua skill.
-     *
-     * Day la cot quyet dinh, khong phai cot trang tri: `validationStatus` duoc gan theo
-     * `brierSkillCiLow > 0`, khong theo `brierSkillPercent > 0`. Do duoc tren du lieu that: dung
-     * diem uoc luong thi 10 mo hinh duoc goi la da kiem chung; dung khoang thi con **1**.
-     */
-    brierSkillCiLow: number | null;
-    brierSkillCiHigh: number | null;
-    logLoss: number | null;
-    accuracy: number | null;
-    /** ADR-010: ty le lien ket nganh la suy doan. Bat buoc hien thi. */
-    inferredMembershipRatio: string | null;
-    notes: string | null;
-    createdAt: string;
-}
-
-export interface ModelVersion {
-    modelVersionId: number;
-    code: string;
-    family: string;
-    assetLevel: string;
-    horizonSessions: number;
-    featureSetVersion: string;
-    status: string;
-    validationStatus: string;
-    trainedThrough: string | null;
-}
-
 /** Mô tả một loại job, cho ô chọn ở trang admin. */
 export function jobTypeDescription(t: PageTranslate, jobType: JobType): string {
     return t(`jobType.${jobType}`);
@@ -159,14 +95,10 @@ export function jobNeedsAttention(t: PageTranslate, j: JobRun): string | null {
     const failed = countOf('failed');
     const empty = countOf('empty');
     const skipped = countOf('skipped');
-    const abstained = countOf('abstained');
-    const live = countOf('live');
 
     if (failed > 0) parts.push(t('jobWarning.failed', failed));
     if (empty > 0) parts.push(t('jobWarning.empty', empty));
     if (skipped > 0) parts.push(t('jobWarning.skipped', skipped));
-    // Toàn bộ abstain mà không có dòng nào phát được: job "thành công" mà không ra sản phẩm.
-    if (abstained > 0 && live === 0) parts.push(t('jobWarning.allAbstained', abstained));
 
     return parts.length > 0 ? parts.join(' · ') : null;
 }
@@ -195,10 +127,6 @@ export const JOB_TYPES = [
     'SNAPSHOT_DRIVERS',
     'REBUILD_CALENDAR',
     'BUILD_SECTOR_INDEX',
-    'COMPUTE_FEATURE',
-    'COMPUTE_FORECAST',
-    'EVALUATE_FORECAST',
-    'RUN_VALIDATION',
     'REFIT_M0',
     'PUBLISH_M0',
     'EVALUATE_M0',
@@ -284,18 +212,6 @@ export function routeState(r: SourceRouteHealth, now: Date = new Date()): RouteS
     if (r.consecutiveFailures > 0) return 'failing';
     if (r.lastSuccessAt === null) return 'untried';
     return 'ok';
-}
-
-/**
- * Brier skill tinh theo phan tram, so sanh voi du bao khi hau.
- *
- * Tra `null` khi chua do duoc. **Khong** tra 0: 0 co nghia "khong hon khi hau", va do la mot ket
- * luan that, khac han voi "chua biet".
- */
-export function skillLabel(v: number | null): string | null {
-    if (v === null || !Number.isFinite(v)) return null;
-    const sign = v > 0 ? '+' : '';
-    return `${sign}${v.toFixed(2).replace('-', '\u2212')}%`;
 }
 
 /** Một dòng độ phủ của một cặp (nguồn, năng lực) trong một ngày. */

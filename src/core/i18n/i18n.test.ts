@@ -168,7 +168,7 @@ describe('giải locale', () => {
     it('chỉ theo đoạn đầu của đường dẫn', () => {
         expect(resolveLocale(new URL('https://x/en/asset/FPT'))).toBe('en');
         expect(resolveLocale(new URL('https://x/en'))).toBe('en');
-        for (const path of ['/', '/asset/FPT', '/admin/validation', '/entry'])
+        for (const path of ['/', '/asset/FPT', '/admin/sources', '/entry'])
             expect(resolveLocale(new URL(path, 'https://x')), path).toBe(DEFAULT_LOCALE);
     });
 

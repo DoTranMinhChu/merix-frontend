@@ -5,7 +5,6 @@ import { afterEach, expect, it, vi } from 'vitest';
 vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
 
 import Overview from '../../pages/admin/index.astro';
-import Validation from '../../pages/admin/validation.astro';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -125,28 +124,4 @@ it('a group stays open after one of its alerts is seen', async () => {
     expect(html).toMatch(/<details[^>]*id="g-NO_PROVIDER_AVAILABLE"[^>]* open[ >]/);
     expect(html).toContain('action="?open=NO_PROVIDER_AVAILABLE#g-NO_PROVIDER_AVAILABLE"');
     expect(html).toContain('aria-label="Đã xem: failed 3520"');
-});
-
-it('a failed load on validation is not read as no runs', async () => {
-    vi.stubGlobal(
-        'fetch',
-        vi.fn(async (url: string) =>
-            url.includes('validation-runs')
-                ? Response.json({ code: 'INTERNAL' }, { status: 500 })
-                : Response.json({ edges: [], pageInfo: {} }),
-        ),
-    );
-    const request = new Request('http://localhost/admin/validation', {
-        headers: { cookie: 'merix_at=token' },
-    });
-    Reflect.set(request, Symbol.for('astro.clientAddress'), '203.0.113.7');
-    const container = await AstroContainer.create();
-    const html = await (
-        await container.renderToResponse(Validation, {
-            request,
-            locals: { locale: 'vi' } as unknown as App.Locals,
-        })
-    ).text();
-    expect(html).toContain('class="is-warn"');
-    expect(html).not.toContain('Chưa có lần thẩm định nào');
 });
