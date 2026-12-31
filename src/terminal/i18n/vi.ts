@@ -193,12 +193,10 @@ const first = {
 
     'sidebar.title': 'Các trang của bảng bên',
     'sidebar.collapse': 'Ẩn bảng bên',
-    'sidebar.expand': 'Hiện bảng bên',
     'sidebar.resize': 'Đổi rộng bảng bên',
 
     'widget.watchlist': 'Danh mục theo dõi',
     'widget.objects': 'Cây đối tượng',
-    'widget.indicators': 'Chỉ báo',
     'widget.alerts': 'Cảnh báo',
     'widget.forecast': 'Dự báo',
     'widget.news': 'Tin mới',

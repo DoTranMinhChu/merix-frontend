@@ -57,7 +57,6 @@ const PRIORITY = [
     'replay',
     'layout',
     'sync',
-    'uiScale',
     'fullscreen',
 ] as const;
 type ToolId = (typeof PRIORITY)[number];
@@ -72,10 +71,10 @@ const ACTIONS = {
     shareLink: ['share', 'toolbar.shareLink'],
     exportCsv: ['download', 'toolbar.exportCsv'],
     dataWindow: ['list', 'panel.dataWindow'],
-    formulaEditor: ['fx', 'toolbar.formulaEditor'],
+    formulaEditor: ['pencil', 'toolbar.formulaEditor'],
     scan: ['filter', 'panel.tab.scan'],
     tester: ['tester', 'panel.tab.tester'],
-    alerts: ['bell', 'widget.alerts'],
+    alerts: ['alarm', 'widget.alerts'],
     chartSettings: ['settings', 'settings.chartTitle'],
     shortcuts: ['info', 'shortcuts.title'],
 } as const satisfies Record<string, readonly [IconName, TerminalKey]>;
@@ -103,6 +102,8 @@ export const MORE_ACTIONS = [
     'shortcuts',
 ] as const satisfies readonly (keyof typeof ACTIONS)[];
 export type MoreAction = (typeof MORE_ACTIONS)[number];
+/** Màn rộng đã có nút cho hai việc này: "Lọc mã" ở thanh đầu trang, "Cảnh báo" ở cột phải. */
+const elsewhere = (id: MoreAction) => id === 'scan' || id === 'alerts';
 
 /** Các mục luôn nằm trong "Thêm" (trừ chia sẻ liên kết, đi qua `onShare`). */
 export interface BarTools {
@@ -396,12 +397,8 @@ export function UiScaleMenu(props: ToolProps): JSX.Element {
                 </For>
             )}
         >
-            <Show
-                when={props.labelled}
-                fallback={<span class="tb-text">{percent(props.ws.uiScale)}</span>}
-            >
-                <ItemText show label={tt('toolbar.uiScale')} value={percent(props.ws.uiScale)} />
-            </Show>
+            <Icon name="textSize" size={18} />
+            <ItemText show label={tt('toolbar.uiScale')} value={percent(props.ws.uiScale)} />
         </MenuButton>
     );
 }
@@ -461,7 +458,6 @@ function SyncMenu(props: ToolProps): JSX.Element {
             class={useToolClass(props.labelled)}
             label={tt('sync.title')}
             align="right"
-            disabled={props.ws.layout === 'single'}
             menu={() => (
                 <For each={SYNC_AXES}>
                     {(axis) => (
@@ -539,7 +535,9 @@ export function TopBar(props: TopBarProps): JSX.Element {
                 ? props.templates !== undefined
                 : id === 'replay'
                   ? props.onReplay !== undefined
-                  : true;
+                  : id === 'sync'
+                    ? props.ws.layout !== 'single'
+                    : true;
     const order = () => PRIORITY.filter(present);
     const [folded, setFolded] = createSignal<readonly ToolId[]>([], {
         equals: (a, b) => a.join() === b.join(),
@@ -661,8 +659,6 @@ export function TopBar(props: TopBarProps): JSX.Element {
                 return <LayoutMenu {...shared} notices={props.templates?.notices} />;
             case 'sync':
                 return <SyncMenu {...shared} />;
-            case 'uiScale':
-                return <UiScaleMenu {...shared} />;
             case 'fullscreen':
                 return (
                     <FullscreenButton root={props.root} locale={props.locale} labelled={labelled} />
@@ -708,7 +704,8 @@ export function TopBar(props: TopBarProps): JSX.Element {
                 <Show when={folded().length > 0}>
                     <MenuSeparator />
                 </Show>
-                {MORE_ACTIONS.map((id) =>
+                <UiScaleMenu ws={props.ws} actions={props.actions} locale={props.locale} labelled />
+                {MORE_ACTIONS.filter((id) => !elsewhere(id)).map((id) =>
                     id === 'shareLink'
                         ? props.onShare && entry(id, (from) => props.onShare!(from))
                         : tools &&
@@ -833,7 +830,6 @@ export function TopBar(props: TopBarProps): JSX.Element {
                     closePopover(false);
                 }}
             >
-                <Icon name="search" class="symbol-search-icon" />
                 <span class="ticker">{slot().symbol}</span>
                 <Show when={known()?.name}>
                     <span class="symbol-name">{known()!.name}</span>
@@ -925,7 +921,6 @@ export function TopBar(props: TopBarProps): JSX.Element {
 
                 {item('layout')}
                 {item('sync')}
-                {item('uiScale')}
                 {item('fullscreen')}
                 <MenuButton
                     class="tb-button"

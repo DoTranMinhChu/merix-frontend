@@ -294,12 +294,10 @@ export const en: Record<TerminalKey, string> = {
 
     'sidebar.title': 'Sidebar pages',
     'sidebar.collapse': 'Hide the side panels',
-    'sidebar.expand': 'Show the side panels',
     'sidebar.resize': 'Resize the side panels',
 
     'widget.watchlist': 'Watchlist',
     'widget.objects': 'Object tree',
-    'widget.indicators': 'Indicators',
     'widget.alerts': 'Alerts',
     'widget.forecast': 'Forecast',
     'widget.news': 'News',

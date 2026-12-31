@@ -17,7 +17,7 @@ document.addEventListener('merix:theme', (e) => seen.push((e as CustomEvent<stri
 beforeEach(() => {
     root.lang = 'vi';
     root.dataset.theme = 'dark';
-    document.body.innerHTML = '<button data-theme-toggle>Nền sáng</button>';
+    document.body.innerHTML = '<button data-theme-toggle><svg></svg></button>';
     localStorage.clear();
     seen.length = 0;
 });
@@ -35,12 +35,15 @@ describe('đổi nền', () => {
         expect(seen).toEqual(['light', 'dark']);
     });
 
-    it('ghi thuộc tính, localStorage, cookie, chữ trên nút và bắn sự kiện', () => {
+    it('ghi thuộc tính, localStorage, cookie, tên của nút và bắn sự kiện', () => {
         setTheme('light');
         expect(root.dataset.theme).toBe('light');
         expect(localStorage.getItem('merix.theme')).toBe('light');
         expect(document.cookie).toContain('merix_theme=light');
-        expect(document.querySelector('button')!.textContent).toBe('Nền tối');
+        const button = document.querySelector('button')!;
+        expect(button.getAttribute('aria-label')).toBe('Nền tối');
+        expect(button.title).toBe('Nền tối');
+        expect(button.querySelector('svg')).not.toBeNull();
         expect(seen).toEqual(['light']);
         // Đặt lại đúng nền đang có thì biểu đồ không phải vẽ lại.
         setTheme('light');

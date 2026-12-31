@@ -101,12 +101,13 @@ export function factsHtml(t: Translate, { overview: o, ...x }: FactsInput): stri
         const net = netFlow(q.foreignNetVnd);
         const unit = e(t('symbol.billion'));
         // Số khối ngoại về muộn hơn giá: của phiên khác thì nhãn nói ngày của nó.
-        const label = (key: 'symbol.foreign' | 'symbol.foreignShort') =>
-            e(
-                q.foreignDate && q.foreignDate !== q.tradingDate
-                    ? t('symbol.foreignOn', t(key), formatBoardDate(t.locale, q.foreignDate))
-                    : t(key),
-            );
+        const late =
+            q.foreignDate && q.foreignDate !== q.tradingDate
+                ? formatBoardDate(t.locale, q.foreignDate)
+                : null;
+        const label = late ? t('symbol.foreignOn', t('symbol.foreign'), late) : t('symbol.foreign');
+        // Màn hẹp: ngày thay chỗ chữ "ròng", kẻo số tràn mép phải.
+        const short = late ? t('symbol.foreignShortOn', late) : t('symbol.foreignShort');
         groups.push([
             item(
                 'value',
@@ -115,7 +116,7 @@ export function factsHtml(t: Translate, { overview: o, ...x }: FactsInput): stri
             ),
             item(
                 'foreign',
-                `<span class="wide">${label('symbol.foreign')}</span><span class="narrow">${label('symbol.foreignShort')}</span>`,
+                `<span class="wide">${e(label)}</span><span class="narrow">${e(short)}</span>`,
                 q.foreignNetVnd === null
                     ? net.text
                     : `<span class="${net.tone}">${net.text}</span> ${unit}`,

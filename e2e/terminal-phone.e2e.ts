@@ -11,7 +11,8 @@ test('one chart and a tab bar', async ({ page }) => {
     await page.goto('/asset/FPT');
     await expect(page.locator('[data-slot][data-ready="true"]')).toHaveCount(1);
     await expect(page.locator('[data-slot]')).toHaveCount(1);
-    await expect(page.locator(`${tabBar} button`)).toHaveCount(4);
+    // Theo dõi, Chỉ báo, Thêm; "Biểu đồ" chỉ có ở hàng thẻ của trang mã.
+    await expect(page.locator(`${tabBar} button`)).toHaveCount(3);
     expect(await scrollWidth(page)).toBeLessThanOrEqual(390);
     // `scrollWidth` không thấy phần bị `.chart-main` cắt: soi từng phần tử của ô và thanh thẻ.
     expect(await horizontalOverflow(page, '[data-slot]')).toEqual([]);

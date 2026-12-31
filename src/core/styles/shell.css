@@ -331,7 +331,7 @@
     flex: none;
 }
 
-:is(.back, .search, .bell, .tabbar) svg {
+:is(.back, .search, .theme, .bell, .account, .tabbar) svg {
     fill: none;
     stroke: currentColor;
     stroke-width: 1.5;
@@ -484,15 +484,51 @@
     text-align: right;
 }
 
-/* ── Chuông và ô tài khoản ───────────────────────────────────────────────────────────────── */
-.bell {
+/* ── Đổi nền, chuông và tài khoản: chỉ có hình ───────────────────────────────────────────── */
+.theme,
+.bell,
+.account {
     position: relative;
     display: grid;
     flex: none;
     place-items: center;
     width: 28px;
     height: 100%;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: var(--color-ink2);
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.theme:hover,
+.bell:hover,
+.account:hover {
     color: var(--color-ink);
+}
+
+:is(.theme, .account) svg {
+    stroke-linecap: round;
+    stroke-linejoin: round;
+    stroke-width: 1.8;
+}
+
+[data-theme='light'] .sun,
+:root:not([data-theme='light']) .moon {
+    display: none;
+}
+
+.account b {
+    display: grid;
+    place-items: center;
+    width: 24px;
+    height: 24px;
+    border-radius: 50%;
+    background: var(--color-panel2);
+    color: var(--color-ink);
+    font-size: var(--fs-1);
+    font-weight: 600;
 }
 
 .unread {
@@ -509,16 +545,6 @@
     font-weight: 600;
     line-height: 16px;
     text-align: center;
-}
-
-.account {
-    max-width: 24ch;
-    overflow: hidden;
-}
-
-.handle {
-    overflow: hidden;
-    text-overflow: ellipsis;
 }
 
 /* ── Thanh dưới của điện thoại ───────────────────────────────────────────────────────────── */
@@ -599,13 +625,6 @@
     }
 }
 
-/* Máy tính hẹp: tên tài khoản dài nhường chỗ cho ô tìm. */
-@media (min-width: 1024px) and (max-width: 1279px) {
-    .account {
-        max-width: 14ch;
-    }
-}
-
 @media (max-width: 1023px) {
     .top {
         gap: var(--sp-2);
@@ -667,6 +686,7 @@
         height: 44px;
     }
 
+    .theme,
     .bell {
         width: 40px;
     }

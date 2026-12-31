@@ -47,7 +47,6 @@ export type UiScale = (typeof UI_SCALES)[number];
 export const SIDEBAR_PAGES = [
     'watchlist',
     'objects',
-    'indicators',
     'alerts',
     'forecast',
     'news',

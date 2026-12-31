@@ -1084,13 +1084,10 @@ describe('phone command palette', () => {
         },
     );
 
-    it.each([
-        ['widget.watchlist', 'phone.tab.watchlist'],
-        ['widget.indicators', 'phone.tab.indicators'],
-    ] as const)('%s goes to its own tab', async (page, at) => {
+    it('the watch list goes to its own tab', async () => {
         open();
-        await runCommand(tt(page));
-        expect(tab(tt(at)).getAttribute('aria-current')).toBe('page');
+        await runCommand(tt('widget.watchlist'));
+        expect(tab(tt('phone.tab.watchlist')).getAttribute('aria-current')).toBe('page');
     });
 });
 

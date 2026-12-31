@@ -390,12 +390,9 @@ describe('TopBar', () => {
         expect(screen.queryByRole('menu')).toBeNull();
     });
 
-    it('the link menu is off for a single chart', () => {
+    it('the link menu is there only with more than one chart', () => {
         setup({ layout: 'single' });
-        expect(
-            (screen.getByRole('button', { name: 'Liên kết biểu đồ' }) as HTMLButtonElement)
-                .disabled,
-        ).toBe(true);
+        expect(screen.queryByRole('button', { name: 'Liên kết biểu đồ' })).toBeNull();
         cleanup();
         const actions = setup({ layout: 'quad' });
         fireEvent.click(screen.getByRole('button', { name: 'Liên kết biểu đồ' }));
@@ -511,7 +508,8 @@ describe('TopBar in the terminal', () => {
             setItem: (k: string, v: string) => void data.set(k, v),
         });
         render(() => <Terminal symbol="FPT" locale="vi" />);
-        fireEvent.click(screen.getByRole('button', { name: 'Cỡ giao diện' }));
+        fireEvent.click(screen.getByRole('button', { name: 'Thao tác khác' }));
+        fireEvent.click(screen.getByRole('menuitem', { name: 'Cỡ giao diện' }));
         fireEvent.click(screen.getByRole('menuitemradio', { name: '115%' }));
         expect(document.querySelector('.terminal')!.getAttribute('style')).toContain(
             '--ui-scale: 1.15',
@@ -600,6 +598,7 @@ describe('TopBar folds into "More"', () => {
                 b.getAttribute('aria-label') ?? b.querySelector('.phone-more-label')?.textContent,
         );
     const extras = () => [
+        tt('toolbar.uiScale'),
         tt('shortcuts.commandPalette'),
         tt('toolbar.screenshot'),
         tt('toolbar.copyImage'),
@@ -607,28 +606,20 @@ describe('TopBar folds into "More"', () => {
         tt('toolbar.exportCsv'),
         tt('panel.dataWindow'),
         tt('toolbar.formulaEditor'),
-        tt('panel.tab.scan'),
         tt('panel.tab.tester'),
-        tt('widget.alerts'),
         tt('settings.chartTitle'),
         tt('shortcuts.title'),
     ];
 
     it('at 768 px the lowest priority controls fold into More in order', () => {
         sized(768);
-        expect(new Set(folded())).toEqual(new Set(['layout', 'sync', 'uiScale', 'fullscreen']));
+        expect(new Set(folded())).toEqual(new Set(['layout', 'fullscreen']));
         expect(more().getAttribute('aria-expanded')).toBe('false');
         // Nút đã gập rời khỏi cây truy cập.
         expect(screen.queryByRole('button', { name: tt('toolbar.layout') })).toBeNull();
         fireEvent.click(more());
         expect(more().getAttribute('aria-expanded')).toBe('true');
-        expect(menuNames()).toEqual([
-            tt('toolbar.layout'),
-            tt('sync.title'),
-            tt('toolbar.uiScale'),
-            tt('toolbar.fullscreen'),
-            ...extras(),
-        ]);
+        expect(menuNames()).toEqual([tt('toolbar.layout'), tt('toolbar.fullscreen'), ...extras()]);
     });
 
     it('nothing folds at 1440 px', () => {
@@ -666,7 +657,7 @@ describe('TopBar folds into "More"', () => {
         fireEvent.click(scale);
         fireEvent.keyDown(screen.getByRole('menuitemradio', { name: '115%' }), { key: 'Escape' });
         expect(document.activeElement).toBe(scale);
-        fireEvent.keyDown(scale, { key: 'ArrowDown' });
+        fireEvent.keyDown(scale, { key: 'ArrowUp' });
         expect(document.activeElement).toBe(
             screen.getByRole('menuitemcheckbox', { name: tt('toolbar.fullscreen') }),
         );

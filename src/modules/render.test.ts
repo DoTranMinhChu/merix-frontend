@@ -151,7 +151,7 @@ describe('khung trang công khai', () => {
         for (const href of ['/', '/scan', '/methodology']) expect(html).toContain(`href="${href}"`);
         expect(html).toContain('id="main-content"');
         expect(html).toContain('id="app-toast"');
-        expect(html).toContain('Phiên 15/01/2026');
+        expect(html).toMatch(/<time[^>]*title="Phiên 15\/01\/2026"[^>]*>\s*15\/01\/2026\s*</);
         expect(html).toMatch(/<html[^>]*data-theme="dark"/);
         expect(html).toContain('data-frame="page"');
         // Chân trang nằm trong khung cuộn duy nhất, có mục mà thanh dưới của điện thoại không có:
@@ -159,7 +159,8 @@ describe('khung trang công khai', () => {
         expect(html).toMatch(/<footer class="foot"[\s\S]*href="\/methodology"[\s\S]*<\/footer>/);
         expect(html).toMatch(/<footer class="foot"[\s\S]*<\/footer>[\s\S]*<\/main>/);
         expect(html).not.toContain('app-sidebar');
-        expect(html).toMatch(/data-theme-toggle[^>]*>\s*Nền sáng\s*</);
+        expect(html).toMatch(/<button[^>]*aria-label="Nền sáng"[^>]*data-theme-toggle/);
+        expect(html).toMatch(/<a class="account"[^>]*title="Đăng nhập"/);
         expect(html).not.toContain('href="/admin"');
     });
 

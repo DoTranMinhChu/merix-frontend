@@ -37,6 +37,12 @@ if (through === undefined) {
 const { user, profile, theme } = Astro.locals;
 // Thiếu cookie `merix_me` thì vẫn có ô tài khoản, gọi theo phần đầu email (không phải `handle`).
 const name = profile?.handle ?? user?.email.split('@')[0] ?? '';
+const otherTheme = t(theme === 'light' ? 'theme.dark' : 'theme.light');
+const accountName = !user
+    ? t('auth.signIn')
+    : profile
+      ? t('account.menu', name)
+      : `${t('account.title')}: ${name}`;
 
 const tabs = [
     { key: 'market', href: '/', label: t('shell.market') },
@@ -117,9 +123,31 @@ const tabs = [
             <ul id="suggest-list" role="listbox" aria-label={t('search.results')}></ul>
         </div>
     </form>
-    {through && <span class="clock">{t('shell.session', formatSessionDate(locale, through))}</span>}
-    <button type="button" class="btn btn-text" data-theme-toggle>
-        {t(theme === 'light' ? 'theme.dark' : 'theme.light')}
+    {/* Góc phải chỉ có ngày và hình; tên của mỗi hình ở `title`. */}
+    {through && (
+        <time
+            class="clock"
+            datetime={through}
+            title={t('shell.session', formatSessionDate(locale, through))}
+        >
+            {formatSessionDate(locale, through)}
+        </time>
+    )}
+    {/* Hai hình đều có sẵn, `shell.css` hiện hình của nền sẽ đổi sang. */}
+    <button
+        type="button"
+        class="theme"
+        aria-label={otherTheme}
+        title={otherTheme}
+        data-theme-toggle
+    >
+        <svg class="sun" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6 7 7M17 17l1.4 1.4M5.6 18.4 7 17M17 7l1.4-1.4"></path>
+        </svg>
+        <svg class="moon" width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M20 14.5A8.5 8.5 0 0 1 9.5 4a8.5 8.5 0 1 0 10.5 10.5z"></path>
+        </svg>
     </button>
     {user && (
         // `community/bell.ts` điền số; `data-bell` là tên của liên kết khi có số.
@@ -127,6 +155,7 @@ const tabs = [
             class="bell"
             href={localePath(locale, '/notifications')}
             aria-label={c('bell.label')}
+            title={c('bell.label')}
             data-bell={c('bell.unread')}
         >
             <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
@@ -139,17 +168,26 @@ const tabs = [
             <span class="unread" data-count hidden />
         </a>
     )}
-    {user ? (
-        <a
-            class="btn btn-secondary account"
-            href={localePath(locale, '/account')}
-            aria-label={profile ? t('account.menu', name) : `${t('account.title')}: ${name}`}
-        >
-            <span class="handle">{profile ? `@${name}` : name}</span>
-        </a>
-    ) : (
-        <a class="btn btn-secondary account" href={signInUrl(Astro.url, locale)} rel="nofollow">
-            {t('auth.signIn')}
-        </a>
-    )}
+    <a
+        class="account"
+        href={user ? localePath(locale, '/account') : signInUrl(Astro.url, locale)}
+        rel={user ? undefined : 'nofollow'}
+        aria-label={user ? accountName : undefined}
+        title={accountName}
+    >
+        {user ? (
+            <>
+                <b aria-hidden="true">{[...name][0]?.toUpperCase()}</b>
+                <span class="sr-only">{profile ? `@${name}` : name}</span>
+            </>
+        ) : (
+            <>
+                <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="8" r="4"></circle>
+                    <path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"></path>
+                </svg>
+                <span class="sr-only">{accountName}</span>
+            </>
+        )}
+    </a>
 </header>

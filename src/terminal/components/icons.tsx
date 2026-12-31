@@ -86,21 +86,22 @@ const PATHS = {
         </>
     ),
     // Các trang của mã đang xem: dự báo, tin mới, cùng ngành.
-    percent: () => (
-        <>
-            <path d="M12.5 3.5l-9 9" />
-            <circle cx="4.7" cy="4.7" r="1.7" />
-            <circle cx="11.3" cy="11.3" r="1.7" />
-        </>
-    ),
+    trend: () => <path d="M1.5 12l4.5-4.5 3 3L14.5 5M10.5 5h4v4" />,
     news: () => (
         <path d="M2.5 3H11v10H3.5a1 1 0 0 1-1-1zM11 6h2.5v6a1 1 0 0 1-1 1H11M4.5 5.5H9M4.5 8H9M4.5 10.5h3" />
     ),
     tiles: () => <path d="M2.5 2.5H7V7H2.5zM9 2.5h4.5V7H9zM2.5 9H7v4.5H2.5zM9 9h4.5v4.5H9z" />,
     // Cảnh báo, lọc mã và kiểm thử.
-    bell: () => <path d="M3 11.5c1-1 1.5-2 1.5-5a3.5 3.5 0 017 0c0 3 .5 4 1.5 5zM6.8 13.8h2.4" />,
+    // Đồng hồ hẹn giờ: cái chuông là thông báo ở thanh đầu trang.
+    alarm: () => (
+        <>
+            <circle cx="8" cy="8.8" r="5" />
+            <path d="M8 6v3l2 1.2M1.8 4.2l2.4-2M14.2 4.2l-2.4-2" />
+        </>
+    ),
     filter: () => <path d="M2 3h12L9.5 8.5v4l-3 1.5V8.5z" />,
     tester: () => <path d="M2 2v12h12M5 11V8M8.5 11V5M12 11V7" />,
+    textSize: () => <path d="M1.5 13l3.2-9h.6l3.2 9M2.6 10h4.8M10 13l2-5.5h.4l2 5.5M10.7 11.2h3" />,
     plus: () => <path d="M8 3v10M3 8h10" />,
     template: () => (
         <>

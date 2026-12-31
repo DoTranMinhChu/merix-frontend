@@ -29,8 +29,7 @@
     padding: 0 4px;
 }
 
-.terminal[data-layout='phone'] .top-bar-divider,
-.terminal[data-layout='phone'] .symbol-search-icon {
+.terminal[data-layout='phone'] .top-bar-divider {
     display: none;
 }
 
