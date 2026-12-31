@@ -14,7 +14,7 @@ COPY . .
 #   docker build --build-arg PUBLIC_SITE_URL=https://your-domain.example .
 ARG PUBLIC_SITE_URL=
 ENV PUBLIC_SITE_URL=$PUBLIC_SITE_URL
-RUN npm run build
+RUN npm run build && npm run build:runner
 
 # Tang rieng chi de lay node_modules khong co devDependencies.
 #
@@ -25,6 +25,16 @@ FROM node:22-slim AS deps
 WORKDIR /deps
 COPY package.json package-lock.json ./
 RUN npm ci --omit=dev --no-audit --no-fund
+
+# Dịch vụ chạy công thức: bản build gói đủ mọi thứ, không cần `node_modules`.
+FROM node:22-slim AS formula-runner
+RUN useradd --system --uid 10001 merix
+WORKDIR /app
+COPY --from=builder /build/package.json ./
+COPY --from=builder /build/dist-runner ./dist-runner
+USER merix
+EXPOSE 8090
+CMD ["node", "dist-runner/main.js"]
 
 FROM node:22-slim AS runtime
 RUN useradd --system --uid 10001 merix

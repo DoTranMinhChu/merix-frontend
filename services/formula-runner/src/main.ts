@@ -55,7 +55,9 @@ if (key.length < 32) {
         scan: (body, signal) => batches.run('scan', body, signal),
         alerts: (body, signal) => batches.run('alerts', body, signal),
     });
-    server.listen(Number(process.env.FORMULA_RUNNER_PORT || 8090), '127.0.0.1', () => {
+    // Trong container thì main-service gọi từ container khác, nên phải nghe ngoài loopback.
+    const host = process.env.FORMULA_RUNNER_HOST || '127.0.0.1';
+    server.listen(Number(process.env.FORMULA_RUNNER_PORT || 8090), host, () => {
         const { address, port } = server.address() as AddressInfo;
         console.log(JSON.stringify({ listening: `${address}:${port}` }));
     });
