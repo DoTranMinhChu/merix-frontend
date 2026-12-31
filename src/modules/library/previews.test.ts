@@ -3,10 +3,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
 
 import { compile } from '@merix/formula';
-import { clearApiCache } from '@core/api/cache';
+import type { MarketBoard } from '@core/api/marketBoard';
 import type { ChartBarDto } from '@core/api/types';
 import { builtinById, isBuiltinId } from '../../terminal/indicators/registry';
-import { drawAll, previews, TILES, tileSource, VIEW } from './previews';
+import { busiest, drawAll, previews, TILES, tileSource, VIEW } from './previews';
 
 const bars = (n: number): ChartBarDto[] =>
     Array.from({ length: n }, (_, i) => {
@@ -28,7 +28,6 @@ const numbers = (d: string) => (d.match(/-?[\d.]+/g) ?? []).map(Number);
 
 afterEach(() => {
     vi.unstubAllGlobals();
-    clearApiCache();
 });
 
 describe('indicator pictures', () => {
@@ -73,18 +72,40 @@ describe('indicator pictures', () => {
             for (const { d } of strokes) expect(d).not.toMatch(/NaN|null|undefined|Infinity/);
     });
 
-    it('prices are asked for once, and no price is no picture', async () => {
-        vi.stubGlobal('fetch', async () => Response.json({}, { status: 503 }));
-        expect((await previews('203.0.113.7')).size).toBe(0);
-        const asked = vi.fn(async () => Response.json({ bars: bars(250) }));
-        vi.stubGlobal('fetch', asked);
-        const first = await previews('203.0.113.7');
+    it('prices of a symbol are asked for once an hour, and no price is no picture', async () => {
+        vi.useFakeTimers();
+        const answer = (status: number, body: unknown = {}) => {
+            const asked = vi.fn(async () => Response.json(body, { status }));
+            vi.stubGlobal('fetch', asked);
+            return asked;
+        };
+        const ip = '203.0.113.7';
+        answer(503);
+        expect((await previews('SHB', ip))!.size).toBe(0);
+        const asked = answer(200, { bars: bars(250) });
+        const first = (await previews('SHB', ip))!;
         expect(first.size).toBe(9);
-        expect(await previews('203.0.113.8')).toBe(first);
+        expect(await previews('SHB', '203.0.113.8')).toBe(first);
         expect(asked).toHaveBeenCalledOnce();
+        expect(await previews('VIC', ip)).not.toBe(first);
         // Backend hỏng sau khi hết hạn nhớ: giữ hình cũ.
-        clearApiCache();
-        vi.stubGlobal('fetch', async () => Response.json({}, { status: 503 }));
-        expect(await previews('203.0.113.7')).toBe(first);
+        vi.advanceTimersByTime(3_600_001);
+        answer(503);
+        expect(await previews('SHB', ip)).toBe(first);
+        // Không có mã, hay mã mới một phiên.
+        answer(404);
+        expect(await previews('ZZZ', ip)).toBeNull();
+        answer(200, { bars: bars(1) });
+        expect(await previews('NEW', ip)).toBeNull();
+        vi.useRealTimers();
+    });
+
+    it('the busiest symbol has the largest volume, not the largest value', () => {
+        const item = (symbol: string, volume: number | null) => ({ symbol, volume });
+        const board = {
+            items: [item('VIC', 2), item('NEW', null), item('SHB', 33), item('HDB', 25)],
+        };
+        expect(busiest(board as unknown as MarketBoard)).toBe('SHB');
+        expect(busiest(null)).toBe('FPT');
     });
 });

@@ -671,7 +671,8 @@ describe('Terminal lazy panels', () => {
         Object.assign(shareLoads, { fail: false, wait: shut });
         paste();
         // Trong lúc chờ, biểu đồ đang có vẫn dùng được.
-        fireEvent.click(screen.getByRole('button', { name: 'Nến tuần' }));
+        fireEvent.click(screen.getByRole('button', { name: /^Khung nến/ }));
+        fireEvent.click(screen.getByRole('menuitemradio', { name: 'Nến tuần' }));
         paste();
         open();
         await vi.waitFor(() => expect(stored().layout).toBe('two'));

@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { cell, focusChart, frames, open, seed, stored, workspace } from './chart';
+import { cell, focusChart, frames, open, seed, stored, workspace, intervalButton } from './chart';
 
 // Phím tắt (project `desktop`). Dựa trên broker_intelligence `e2e/keyboard.e2e.ts` (`750b1eb`);
 // viết lại cho MERIX: bảng phím của MERIX, đổi phím lưu ở `merix.shortcuts`.
@@ -81,9 +81,7 @@ test('Alt+2 switches to weekly bars', async ({ page }) => {
     await open(page);
     await focusChart(page);
     await page.keyboard.press('Alt+2');
-    await expect(
-        page.locator('.top-bar').getByRole('button', { name: 'Nến tuần' }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    await expect(intervalButton(page)).toHaveText('Nến tuần');
     await expect.poll(async () => (await stored(page)).slots[0]!['timeframe']).toBe('1W');
     await expect(cell(page)).toHaveAttribute('data-ready', 'true');
 });

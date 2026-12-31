@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-import { cell, open, ready, seed, stored } from './chart';
+import { cell, open, ready, seed, stored, intervalButton, pickInterval } from './chart';
 
 // Liên kết chia sẻ và mẫu biểu đồ (project `desktop`). Dựa trên broker_intelligence
 // `e2e/layouts.e2e.ts` và `e2e/library.e2e.ts` (`750b1eb`); viết lại cho MERIX: liên kết
@@ -152,7 +152,7 @@ test('a saved template applies timeframe, type and indicators but keeps the symb
     await input.fill('HPG');
     await input.press('Enter');
     await expect(cell(page)).toHaveAttribute('data-symbol', 'HPG');
-    await bar.getByRole('button', { name: 'Nến ngày' }).click();
+    await pickInterval(page, 'Nến ngày');
     await bar.getByRole('button', { name: 'Kiểu biểu đồ' }).click();
     await page.getByRole('menuitemradio', { name: 'Thường', exact: true }).click();
     await expect(page.getByRole('menu')).toHaveCount(0);
@@ -162,10 +162,7 @@ test('a saved template applies timeframe, type and indicators but keeps the symb
     await bar.getByRole('button', { name: 'Mẫu biểu đồ' }).click();
     await page.getByRole('menuitem', { name: 'Tuần HA', exact: true }).click();
     await expect(cell(page)).toHaveAttribute('data-symbol', 'HPG');
-    await expect(bar.getByRole('button', { name: 'Nến tuần' })).toHaveAttribute(
-        'aria-pressed',
-        'true',
-    );
+    await expect(intervalButton(page)).toHaveText('Nến tuần');
     await expect(
         cell(page).locator('.chart-header .chart-meta', { hasText: 'Heikin Ashi' }),
     ).toHaveCount(1);

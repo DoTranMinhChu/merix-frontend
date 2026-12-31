@@ -24,6 +24,7 @@ import {
     seed,
     visibleCsv,
     workspace,
+    pickInterval,
 } from './chart';
 import {
     addToChart,
@@ -146,7 +147,7 @@ test('the source of a hidden indicator reaches nobody but its author', async ({ 
     await searchSymbol(visitor, 'HPG');
     await expect(cell(visitor)).toHaveAttribute('data-symbol', 'HPG');
     await hasNumber(visitor, name);
-    await visitor.getByRole('button', { name: t('chart.tfName.1W') }).click();
+    await pickInterval(visitor, t('chart.tfName.1W'));
     await expect.poll(async () => (await visibleCsv(visitor)).length).toBeLessThan(60);
     await hasNumber(visitor, name);
     expect(await lastOffset(visitor)).toBe(7);
@@ -438,7 +439,7 @@ test('formulas that call nothing hidden never go to the server', async ({ page }
     await open(page);
     for (const name of ['SMA 20', slug, 'Gọi bản mở']) await hasNumber(page, name);
     expect(await lastOffset(page)).toBe(5);
-    await page.getByRole('button', { name: t('chart.tfName.1W') }).click();
+    await pickInterval(page, t('chart.tfName.1W'));
     await drag(page, 400);
     for (const name of ['SMA 20', slug, 'Gọi bản mở']) await hasNumber(page, name);
     await openEditor(page);

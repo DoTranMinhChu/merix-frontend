@@ -8,6 +8,7 @@ import Library from '../../pages/library.astro';
 import Indicator from '../../pages/indicator/[slug].astro';
 import LineageTrail from './LineageTrail.astro';
 import { usePageTranslations } from '@core/i18n/page';
+import { clearApiCache } from '@core/api/cache';
 import type { ChartBarDto } from '@core/api/types';
 import { CATEGORIES } from '../../library/types';
 import type { IndicatorCard, IndicatorDetail, VersionRef } from '../../library/types';
@@ -93,6 +94,8 @@ let calls: string[] = [];
 let reply: () => Response;
 /** Nến FPT cho hình của phần có sẵn; `null` là backend không trả. */
 let fpt: ChartBarDto[] | null = null;
+/** Bảng giá, nơi trang lấy mã có khối lượng lớn nhất; `null` là backend không trả. */
+let board: unknown = null;
 function stub(body: unknown, status = 200) {
     calls = [];
     reply = () => Response.json(body, { status });
@@ -103,7 +106,10 @@ function stub(body: unknown, status = 200) {
             if (url.includes('/indicator-social/')) return Response.json({}, { status: 503 });
             // Ngày phiên trên thanh đầu trang: trang nào cũng hỏi, không phải lời gọi của trang này.
             // Giá FPT cho hình của phần có sẵn cũng vậy.
-            if (url.includes('/chart/FPT/bars'))
+            if (url.endsWith('/market-board'))
+                return board ? Response.json(board) : Response.json({}, { status: 503 });
+            if (url.includes('/chart/ZZZ/bars')) return Response.json({}, { status: 404 });
+            if (/\/chart\/\w+\/bars/.test(url))
                 return fpt ? Response.json({ bars: fpt }) : Response.json({}, { status: 503 });
             if (!url.endsWith('/data-status')) calls.push(url.replace('http://backend.test', ''));
             return reply();
@@ -172,6 +178,47 @@ describe('/library', () => {
         // Chưa lấy được giá: ô vẫn đứng đó, chỉ thiếu hình.
         expect(main).not.toContain('class="pv-price"');
         expect((await page(Library, '/en/library', 'en')).main).toContain('"/en/asset/FPT#');
+    });
+
+    it('the pictures are of the busiest symbol, or the one the reader types', async () => {
+        const item = (symbol: string, volume: number | null) => ({
+            symbol,
+            volume,
+            name: `Tên ${symbol}`,
+        });
+        board = {
+            tradingDate: '2026-12-31',
+            items: [item('HDB', 25), item('SHB', 33), item('VIC', null)],
+        };
+        clearApiCache();
+        stub({ items: [], nextCursor: null });
+        const drawnOn = async (path: string) => {
+            const { main } = await page(Library, path);
+            return {
+                main,
+                box: /<input id="preview-symbol"[^>]*value="([^"]*)"/.exec(main)![1],
+                links: new Set([...main.matchAll(/class="tile" href="([^#]*)#/g)].map((m) => m[1])),
+            };
+        };
+        const usual = await drawnOn('/library');
+        expect([usual.box, ...usual.links]).toEqual(['SHB', '/asset/SHB']);
+        expect(usual.main).toMatch(/<option value="HDB">\s*Tên HDB/);
+        const own = await drawnOn('/library?symbol=vic');
+        expect([own.box, ...own.links]).toEqual(['VIC', '/asset/VIC']);
+        // Mã không có, hay chữ không phải mã: nói ra, và vẽ mã thường lệ.
+        for (const [typed, shown] of [
+            ['ZZZ', 'ZZZ'],
+            ['<b>', '&lt;B&gt;'],
+        ])
+            expect(await drawnOn(`/library?symbol=${encodeURIComponent(typed!)}`)).toMatchObject({
+                box: 'SHB',
+                main: expect.stringContaining(`Không có giá của mã ${shown}.`),
+            });
+        // Xoá trống là về mã thường lệ.
+        const empty = await drawnOn('/library?symbol=');
+        expect([empty.box, empty.main.includes('Không có giá')]).toEqual(['SHB', false]);
+        board = null;
+        clearApiCache();
     });
 
     it('with prices every built-in indicator has its picture', async () => {
