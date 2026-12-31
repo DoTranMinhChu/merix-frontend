@@ -1,4 +1,3 @@
-/** Ai đọc được công thức sắp đăng: hai nút chọn, và điều cần biết trước khi ẩn. */
 import { createMemo, createUniqueId, For, Show, type JSX } from 'solid-js';
 import { tokenize, TokenKind, type Signal } from '@merix/formula';
 import type { Visibility } from '../../../library/types';
@@ -6,7 +5,7 @@ import type { Checked, Described } from '../../formula/protocol';
 import type { TerminalT } from '../../i18n';
 import type { EditorT } from '../../i18n/editor';
 
-/** Những tên mà người dùng một bản ẩn vẫn thấy, và những gì họ làm được với nó. */
+/** Những gì người dùng một bản ẩn vẫn thấy, và làm được với nó. */
 export interface Exposed {
     readonly inputs: readonly string[];
     readonly plots: readonly string[];

@@ -1,6 +1,6 @@
 /**
- * Hộp nhỏ khi không ghi được clipboard: ô chỉ đọc chọn sẵn liên kết để chép tay (luôn nạp chậm).
- * Esc bắt ở pha capture, như các hộp khác của terminal.
+ * Khi không ghi được clipboard: ô chỉ đọc chọn sẵn liên kết để chép tay. Esc bắt ở pha capture, như
+ * các hộp khác.
  */
 import { onCleanup, type JSX } from 'solid-js';
 import type { TerminalT } from '../i18n';

@@ -1,7 +1,6 @@
 /**
- * Cửa giữa lõi biểu đồ và chỉ báo do người dùng viết. Host thật nạp chậm (nó kéo worker theo) rồi
- * gắn vào đây; trước lúc ấy mọi chỉ báo của người dùng là "đang tải".
- * Trang mã cũng nạp file này: không Solid, không `import()`.
+ * Host thật nạp chậm (nó kéo worker theo) rồi gắn vào đây; trước đó mọi chỉ báo của người dùng là
+ * "đang tải". Gói nhẹ của trang mã cũng nạp file này: không Solid, không `import()`.
  */
 import type { UserDefId, UserHost, UserInfo } from '../formula/protocol';
 import { isBuiltinId, type BuiltinId } from './registry';

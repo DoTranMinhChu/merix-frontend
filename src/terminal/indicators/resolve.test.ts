@@ -1,6 +1,3 @@
-// Dựa trên broker_intelligence `frontend/test/resolve-indicator.test.ts` và
-// `frontend/test/legend-label.test.ts` (`750b1eb`); đã sửa: chỉ chỉ báo dựng sẵn, kiểu theo chỉ số
-// đường, chạy công thức thật (`run` chỉ được bọc để một test giả lỗi lúc chạy).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Bar } from '@merix/chart';
 import type { RunOutcome } from '@merix/formula';
@@ -196,7 +193,7 @@ describe('resolveInstance', () => {
     });
 
     it('close-only bars give gaps, never NaN', () => {
-        // Phiên chỉ có giá đóng (mở = cao = thấp = đóng), cùng một giá: cao – thấp bằng 0 (PF4).
+        // Phiên chỉ có giá đóng (mở = cao = thấp = đóng), cùng một giá: cao – thấp bằng 0.
         const flat = BARS.map((bar) => ({ ...bar, open: 120, high: 120, low: 120, close: 120 }));
         const finiteOrNull = (value: number | null) => value === null || Number.isFinite(value);
         for (const defId of ['willr', 'cmf'] as const) {
@@ -211,7 +208,7 @@ describe('resolveInstance', () => {
     });
 
     it('pivots come from the prior month through resolveInstance', () => {
-        // Nến từ 2/1 đến 31/3/2026: tháng Một chưa có mốc, từ tháng Hai có (PF2: phải gửi `time`).
+        // Nến từ 2/1 đến 31/3/2026: tháng Một chưa có mốc, từ tháng Hai có.
         const bars = barsOf(89);
         const pivots = resolveInstance(of('pivots'), bars);
         expect(pivots.error).toBe(false);
@@ -256,7 +253,7 @@ describe('user indicators', () => {
         ]);
         expect(defaultLevels(user)).toEqual([{ value: 70, color: '#445566' }]);
         expect(levelTitle(user, 0)).toBe('Overbought');
-        // Không bao giờ chạy đồng bộ ở luồng chính.
+        // Không chạy đồng bộ ở luồng chính.
         expect(resolveInstance(user, BARS)).toMatchObject({ plots: [], error: false });
     });
 

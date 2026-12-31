@@ -1,12 +1,6 @@
 /**
- * Mép kéo đổi rộng thanh bên hay cao bảng dưới. Dựa trên broker_intelligence `components/Resizer.tsx` (`750b1eb`);
- * đã sửa: viết lại bằng Solid, thanh bên phải (`vertical`) và bảng dưới (`horizontal`), kẹp trong
- * `[min, max]` (mặc định của thanh bên), có `aria-valuenow/min/max`.
- *
- * Listens on the document rather than on itself once the drag starts: a
- * pointer moving faster than the browser repaints leaves the handle behind.
- * Arrow keys move it too: a pane that can only be resized by dragging cannot
- * be resized by anyone who does not use a mouse.
+ * Bắt đầu kéo thì nghe trên document: con trỏ đi nhanh hơn nhịp vẽ sẽ rời khỏi thanh kéo. Phím mũi
+ * tên cũng đổi cỡ, cho người không dùng chuột.
  */
 import { onCleanup, type JSX } from 'solid-js';
 import { MAX_SIDEBAR_WIDTH, MIN_SIDEBAR_WIDTH } from '../workspace/storage';
@@ -16,7 +10,7 @@ export const RESIZE_STEP = 16;
 export interface ResizerProps {
     size: number;
     label: string;
-    /** Hướng của thanh kéo: `vertical` đổi rộng (kéo trái là rộng), `horizontal` đổi cao. */
+    /** `vertical` đổi rộng (kéo trái là rộng), `horizontal` đổi cao. */
     orientation?: 'horizontal' | 'vertical';
     min?: number;
     max?: number;

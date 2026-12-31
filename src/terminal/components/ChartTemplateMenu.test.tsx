@@ -67,7 +67,6 @@ describe('ChartTemplateMenu', () => {
         const [old] = loadChartTemplates(storage);
         saveAs(open, 'Ngắn hạn');
         expect(push).toHaveBeenLastCalledWith('template.saved', { name: 'Ngắn hạn' });
-        // Cùng tên khác hoa thường: thay mẫu cũ, có hoàn tác.
         saveAs(open, 'swing');
         const [key, params, action] = push.mock.lastCall as unknown as [
             string,

@@ -1,4 +1,3 @@
-/** Hai danh sách của trang cảnh báo: cảnh báo đang có, và những lần đã báo. */
 import { createUniqueId, For, Show, type JSX } from 'solid-js';
 import { sessionDate } from '@merix/market';
 import type { Locale } from '@core/i18n';
@@ -19,14 +18,14 @@ export interface AlertListProps {
     onEdit(alert: AlertView): void;
     onDelete(alert: AlertView): void;
     onUndo(alert: AlertView): void;
-    /** Biểu mẫu sửa, khi nó đang mở cho dòng này: đứng thay nội dung của dòng. */
+    /** Biểu mẫu sửa, đứng thay nội dung của dòng. */
     editor(id: string): JSX.Element;
     /** Phiên đã xét mà đầu danh sách nói rồi. */
     said: string | null;
     openSymbol(symbol: string): void;
 }
 
-/** Nút chính của một dòng; `null` khi không còn làm gì được ngoài xoá. `edit`: phải chọn hạn mới. */
+/** `null` khi chỉ còn xoá được. `edit`: phải chọn hạn mới. */
 function mainAction(alert: AlertView): { key: AlertsKey; to: 'ACTIVE' | 'PAUSED' | 'edit' } | null {
     const { state, stopReason, expiresOn, checkedSession } = alert;
     if (state === 'ACTIVE') return { key: 'alerts.pause', to: 'PAUSED' };

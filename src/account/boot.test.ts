@@ -5,14 +5,13 @@ import { EDITOR_BUFFER_KEY } from './editorBuffer';
 import { KEPT_MAX_AGE_MS, keptKeyOf } from './keptAge';
 import type { SyncEvent } from './sync';
 
-/** `loads` đếm số lần phần đồng bộ được nạp trong một ca. */
 const fake = vi.hoisted(() => ({
     loads: 0,
     fail: false,
     start: vi.fn(async (_id: number, _deps: { pageConsumed: () => boolean }) => {}),
     cleanupSignedOut: vi.fn(),
 }));
-/** Gọi trước mỗi ca: `resetModules` giữ lại bản giả đã nạp, nên `vi.mock` chỉ đếm được lần đầu của cả file. */
+/** Gọi trước mỗi ca: `resetModules` giữ lại bản giả đã nạp. */
 const mockSync = () =>
     vi.doMock('./sync', () => {
         fake.loads += 1;
@@ -23,7 +22,7 @@ const mockSync = () =>
 
 const root = document.documentElement;
 const listeners: [EventTarget, string, EventListenerOrEventListenerObject][] = [];
-/** Tải lại luôn là một GET: `reload()` gửi lại form nếu trang là câu trả lời của một POST. */
+/** `reload()` gửi lại form nếu trang là câu trả lời của một POST. */
 const replace = vi.fn();
 const reload = vi.fn();
 const events: SyncEvent[] = [];
@@ -41,7 +40,6 @@ const eventually = (check: () => void) => vi.waitFor(check, { timeout: 5000 });
 const say = (detail: SyncEvent) => window.dispatchEvent(new CustomEvent(SYNC_EVENT, { detail }));
 const mark = (userId: number, lastSyncAt: string | null = null) =>
     JSON.stringify({ version: 1, userId, docs: {}, lists: {}, lastSyncAt });
-/** Như trình duyệt báo khi một thẻ khác ghi. */
 const elsewhere = (oldValue: string | null, newValue: string | null) =>
     window.dispatchEvent(new StorageEvent('storage', { key: SYNC_META_KEY, oldValue, newValue }));
 const terminal = () => (document.body.innerHTML = '<div id="terminal-root"></div>');
@@ -143,7 +141,7 @@ describe('accountReady', () => {
         expect(fake.start).not.toHaveBeenCalled();
     });
 
-    // Người mở trang này sắp đăng nhập: dọn trước thì thẻ kia của chính họ dừng đồng bộ.
+    // Dọn trước thì thẻ kia của chính người sắp đăng nhập dừng đồng bộ.
     it.each(['/account/sign-in', '/en/account/sign-up', '/account'])(
         '%s signed out leaves the clean-up to the next page',
         async (path) => {
@@ -195,7 +193,6 @@ describe('clean-up on a signed-out chart', () => {
         await waited;
         await boot.accountReady();
         expect(replace).toHaveBeenCalledOnce();
-        // Trang đang rời đi không được ghi bố cục cũ trở lại.
         expect(write).toThrow(DOMException);
     });
 
@@ -317,7 +314,6 @@ describe('a page whose server could not ask who is signed in', () => {
 
 describe('text the editor has not saved yet', () => {
     const buffer = () => sessionStorage.getItem(EDITOR_BUFFER_KEY);
-    /** Trang của tài khoản 7 đã mở trong thẻ này, và người đó đang gõ dở. */
     const typed = async () => {
         await (await load('7')).accountReady();
         sessionStorage.setItem(EDITOR_BUFFER_KEY, 'typing');
@@ -338,7 +334,6 @@ describe('text the editor has not saved yet', () => {
         // Terminal có thể đọc kho ngay khi hết giờ chờ: phải xong trước mọi lần chờ.
         const ready = boot.accountReady();
         expect(buffer()).toBeNull();
-        // Phần đang nạp phải xong ở đây, kẻo nó chạy vào ca sau. `typed` đã gọi `start` một lần.
         if (account) await eventually(() => expect(fake.start).toHaveBeenCalledTimes(2));
         else await ready;
     });
@@ -407,7 +402,6 @@ describe('text the editor has not saved yet', () => {
                 const { storeEditorBuffer } = await import('./editorBuffer');
                 expect(storeEditorBuffer(page.signedInUserId(), 'typed')).toBe(true);
                 delete root.dataset.session;
-                // Người đó đăng xuất ở một thẻ khác.
                 localStorage.removeItem(SYNC_META_KEY);
                 expect(storeEditorBuffer(page.signedInUserId(), 'typed more')).toBe(true);
                 for (const [account, text] of [
@@ -437,7 +431,7 @@ describe('waitForAccount', () => {
         expect(done).not.toHaveBeenCalled();
         await vi.advanceTimersByTimeAsync(1);
         expect(done).toHaveBeenCalledOnce();
-        // Catalog tiếng Anh còn đang tải: bản kéo về lúc này vẫn hiện được ngay.
+        // Catalog tiếng Anh còn đang tải.
         await vi.advanceTimersByTimeAsync(5000);
         expect(boot.pageConsumed()).toBe(false);
         boot.takeEarlyEvents();
@@ -450,7 +444,6 @@ describe('waitForAccount', () => {
         const boot = await load('7');
         expect(boot.pageConsumed()).toBe(true);
         const waiting = boot.waitForAccount(800);
-        // Ngay lúc gọi, không đợi lượt kế.
         expect(boot.pageConsumed()).toBe(false);
         await waiting;
     });
@@ -471,9 +464,8 @@ describe('what a page without a chart cannot show', () => {
     const conflict: SyncEvent = { type: 'conflict', keys: ['merix.watchlists'] };
     const tooLarge: SyncEvent = { type: 'tooLarge', key: 'merix.workspace' };
     const refused: SyncEvent = { type: 'rejected', key: 'merix.shortcuts', code: 'X' };
-    /** Ngay lúc đăng nhập, thường là ở `/account`: việc của khách đã được cất cho người trước. */
+    /** Việc của khách đã được cất cho người trước. */
     const dropped: SyncEvent = { type: 'dropped', keys: ['merix.workspace', 'merix.watchlists'] };
-    /** Trang trước đã đi: bộ nghe của nó cũng vậy. */
     const nextPage = async (account?: string) => {
         for (const [target, name, fn] of listeners.splice(0)) target.removeEventListener(name, fn);
         vi.resetModules();
@@ -553,7 +545,6 @@ describe('a tab left behind by another tab', () => {
         setHidden(true);
         expect(replace).toHaveBeenCalledOnce();
 
-        // Đang ẩn sẵn thì tải lại ngay, khỏi mời.
         vi.resetModules();
         document.body.innerHTML = '';
         replace.mockClear();
@@ -590,7 +581,7 @@ describe('a tab left behind by another tab', () => {
         );
         // Hộp nổi ở đáy: cuối trang phải cuộn lên trên được nó.
         expect(document.body.style.paddingBottom).not.toBe('');
-        // Báo lại thì không chồng thêm, và trang có form thì không bao giờ tự tải lại.
+        // Báo lại thì không chồng thêm; trang có form thì không tự tải lại.
         elsewhere(before, after);
         setHidden(true);
         await settle();
@@ -687,7 +678,6 @@ describe('a tab left behind by another tab', () => {
         setHidden(false);
         setHidden(true);
         expect(replace).not.toHaveBeenCalled();
-        // Đã gửi hay bỏ đi thì lần ẩn sau tải lại.
         type(old);
         setHidden(true);
         expect(replace).toHaveBeenCalledOnce();
@@ -719,7 +709,6 @@ describe('a tab left behind by another tab', () => {
 });
 
 describe('the same person signs in again in another tab', () => {
-    /** A đăng xuất (hay hết phiên và bị dọn) ở thẻ khác, rồi `next` đăng nhập ở đó. */
     const back = async (next: number) => {
         const boot = await load('7', mark(7));
         await boot.accountReady();

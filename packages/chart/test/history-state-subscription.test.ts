@@ -22,7 +22,7 @@ describe('history state subscription', () => {
     let release: (bars: readonly { time: number }[]) => void;
     let fail: (error: Error) => void;
 
-    /** A source nothing answers until the test says so. */
+    /** Nguồn chỉ trả lời khi test cho phép. */
     const source: ChartDataSource = {
         loadHistory: (request) =>
             new Promise((resolve, reject) => {

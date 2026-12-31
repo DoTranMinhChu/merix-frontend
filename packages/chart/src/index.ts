@@ -1,6 +1,4 @@
-// Public API barrel — the only entry point consumers may import from.
-// Everything not re-exported here is internal and may change without a major
-// version. Deep imports into src/ are not supported.
+// Nơi duy nhất được import từ ngoài gói; phần không xuất ở đây là nội bộ.
 
 export { createChart, INDICATOR_HEIGHT_RATIO, VOLUME_HEIGHT_RATIO } from './core/chart.js';
 
@@ -80,8 +78,7 @@ export type {
     DrawingKind,
     DrawingStyle,
     FibLevel,
-    // Exported under its own name: LineStyle already means the chart line
-    // series' style, and two meanings for one name is a bug waiting to happen.
+    // Đổi tên vì `LineStyle` đã là kiểu của series đường.
     LineStyle as DrawingLineStyle,
     PatternBar,
     TextAlong,

@@ -1,7 +1,4 @@
 // @vitest-environment happy-dom
-//
-// A chart told about a dividend on a day draws a marker at that day's bar,
-// and moves it when the viewport scrolls.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createChart } from '../src/index.js';
 import type { IChart } from '../src/core/chart.js';
@@ -21,10 +18,9 @@ describe('corporate events', () => {
     let recordings: RecordingContext[];
     let chart: IChart;
 
-    /** The series layer, where the markers land beside the bars. */
+    /** Dấu sự kiện nằm ở lớp series. */
     const overlay = (): RecordingContext => recordings[1]!;
 
-    /** Where each marker with this label was drawn, in pane pixels. */
     function markersFor(label: string): number[] {
         return overlay()
             .callsTo('fillText')
@@ -32,7 +28,7 @@ describe('corporate events', () => {
             .map((call) => call.args[1] as number);
     }
 
-    /** Forces one full repaint by resizing, which marks every layer dirty. */
+    /** Đổi cỡ đánh dấu bẩn mọi lớp. */
     function repaint(): void {
         chart.resize(WIDTH, HEIGHT - 1);
         raf.tick();
@@ -75,7 +71,7 @@ describe('corporate events', () => {
     });
 
     it('leaves out an event from before the history it has', () => {
-        // An event dated before the loaded bars has no on-screen bar to draw at.
+        // Sự kiện trước nến đầu không có nến để vẽ.
         chart.setEvents([
             { time: chart.bars()[0]!.time - 5_000_000_000, label: 'D', color: '#22c55e' },
         ]);

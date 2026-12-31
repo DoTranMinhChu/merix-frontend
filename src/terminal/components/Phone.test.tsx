@@ -33,9 +33,8 @@ beforeAll(async () => {
     ]);
 }, 30_000);
 
-// Bảng công cụ nạp chậm: bật `fail` thì bảng hỏng khi dựng, đi cùng đường lỗi của `LazyPanel` như
-// chunk không tải được. Hỏng lúc dựng chứ không lúc import: module đã nằm trong cache sau ca đầu,
-// nên ca hỏng không phải chạy trước mọi ca khác (chunk hỏng thật có test riêng ở `LazyPanel.test`).
+// Bật `fail` thì bảng hỏng khi dựng, đi cùng đường lỗi của `LazyPanel`. Hỏng lúc dựng chứ không lúc
+// import: module đã nằm trong cache sau ca đầu, nên ca hỏng không phải chạy trước mọi ca khác.
 const paletteLoad = vi.hoisted(() => ({ fail: false }));
 vi.mock('./drawing/DrawingPalette', async (importOriginal) => {
     const real = await importOriginal<typeof import('./drawing/DrawingPalette')>();
@@ -356,7 +355,7 @@ describe('phone layout', () => {
             fireEvent.click(tab(tt('phone.tab.more')));
             fireEvent.click(within(drawer()!).getByRole('button', { name: tt(item) }));
             await screen.findByRole('dialog', { name: tt(title) });
-            // Nút Back của điện thoại: trình duyệt đã bỏ mục lịch sử rồi mới báo.
+            // Trình duyệt đã bỏ mục lịch sử rồi mới báo.
             stack.pop();
             window.dispatchEvent(new PopStateEvent('popstate'));
             await vi.waitFor(() =>

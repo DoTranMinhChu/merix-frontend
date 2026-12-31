@@ -1,9 +1,4 @@
 // @vitest-environment happy-dom
-//
-// WP-12: what the drawing toolbar, properties panel and object tree need of
-// the engine — readable text notes (14px, the theme's foreground, bold,
-// italic, a background and a border), a drawing's own name, a highlight that
-// is not a selection, and a whole selection deleted as one step.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createChart } from '../src/index.js';
 import type { IChart } from '../src/core/chart.js';
@@ -76,7 +71,7 @@ describe("a text note's style (K-90)", () => {
         expect(recording.assignmentsTo('fillStyle')).toContain('#FBBF24');
         expect(recording.assignmentsTo('globalAlpha')).toContain(0.5);
         expect(recording.callsTo('strokeRect')).toHaveLength(1);
-        // The box is behind the words, not over them.
+        // Nền vẽ trước chữ.
         const order = recording.calls.map((call) => call.method);
         expect(order.indexOf('fillRect')).toBeLessThan(order.indexOf('fillText'));
     });
@@ -269,10 +264,10 @@ describe('on a chart', () => {
         click(300, 250);
         const note = chart.drawings().all()[0]!.id;
         chart.drawings().update(note, { text: 'Hỗ trợ' });
-        // Hoàn tác chữ: ghi chú trống trở lại, bước "đặt chữ" chờ làm lại.
+        // Hoàn tác chữ: ghi chú trống trở lại, bước đặt chữ chờ làm lại.
         chart.drawings().undo();
         expect(chart.drawings().takeBack(note)).toBe(false);
-        // Người gọi xoá như thường: hoàn tác đem ghi chú lại, làm lại không dựng ghi chú lên lần nữa.
+        // Hoàn tác đem ghi chú lại; làm lại không dựng nó thêm lần nữa.
         chart.drawings().remove(note);
         expect(chart.drawings().canRedo()).toBe(false);
         chart.drawings().undo();
@@ -280,7 +275,6 @@ describe('on a chart', () => {
     });
 });
 
-// WP-12 review round 1.
 describe('review round 1', () => {
     let container: HTMLElement;
     let raf: FakeRaf;
@@ -317,7 +311,6 @@ describe('review round 1', () => {
         raf.tick();
     }
 
-    /** The colours the drawings layer filled with on its last paint. */
     function painted(): unknown[] {
         drawingsLayer().reset();
         chart.drawings().update(chart.drawings().all()[0]!.id, {});
@@ -368,7 +361,7 @@ describe('review round 1', () => {
         expect(painted()).toContain(inkOn('#FFFFFF', LIGHT_THEME.background, 1.8, 4.5));
         expect(JSON.stringify(chart.drawings().all())).toBe(saved);
         expect(chart.timeScale().visibleLogicalRange()).toEqual(range);
-        // On a box of its own it is read against the box, not the chart.
+        // Có nền riêng thì tương phản tính theo nền ấy.
         chart.drawings().update(id, { style: { background: '#000000' } });
         expect(painted()).toContain('#FFFFFF');
     });
@@ -444,7 +437,7 @@ describe('review round 1', () => {
         click(300, 200);
         const id = chart.drawings().all()[0]!.id;
         chart.drawings().update(id, { text: 'WWWWWWWW' });
-        // The recording context measures 7px a character.
+        // Context giả đo 7px mỗi ký tự.
         expect(chart.drawings().bounds(id)!.width).toBe(56);
     });
 

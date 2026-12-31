@@ -1,14 +1,8 @@
-// Dựa trên broker_intelligence `frontend/src/watchlist/io.ts` (`750b1eb`); đã sửa: `parseWatchlist` chỉ kiểm dạng mã (MERIX không có danh mục mã ở trình duyệt); thêm `MAX_IMPORT_SYMBOLS`; `download` huỷ URL ở lượt kế.
-
 import { SYMBOL_PATTERN } from '../workspace/watchlists';
 
 /**
- * Watchlists as files.
- *
- * `.txt` is one ticker per line, the format AmiBroker reads and writes, so a
- * list moves between the two without a converter. `.csv` carries the columns
- * the reader sees, as values, for a spreadsheet. Either comes back in: the ticker is the
- * first field of each line.
+ * `.txt` là mỗi dòng một mã, dạng AmiBroker đọc được. `.csv` có thêm các cột đang hiện. Cả hai nhập
+ * lại được vì mã là trường đầu của dòng.
  */
 
 export function exportTxt(symbols: readonly string[]): string {
@@ -16,9 +10,8 @@ export function exportTxt(symbols: readonly string[]): string {
 }
 
 /**
- * One cell: a number as a spreadsheet reads one ("1656.09" in any interface
- * language), none as a blank, and text that would start a formula ("=…")
- * kept as text.
+ * Số viết dạng "1656.09" ở mọi ngôn ngữ, `null` là ô trống, chữ có thể thành công thức ("=…") được
+ * giữ là chữ.
  */
 function csvField(value: string | number | null): string {
     if (value === null) return '';
@@ -38,19 +31,14 @@ export function exportCsv(
 }
 
 /**
- * The tickers a file names, in its order.
- *
- * Malformed tickers are skipped and reported rather than refusing the file: a
- * list exported from a desk that carries more instruments still brings over
- * every well-formed ticker. A header line ("Symbol") is just an unknown
- * ticker that is not reported.
+ * Theo thứ tự trong tệp. Mã sai dạng bị bỏ qua và báo lại chứ không từ chối cả tệp; dòng tiêu đề
+ * cũng bị bỏ nhưng không báo.
  */
 export function parseWatchlist(text: string): {
     readonly symbols: readonly string[];
     readonly skipped: readonly string[];
 } {
-    // Sets: a whole exchange's list is thousands of lines, and a scan of an
-    // array per line made a large file freeze the tab.
+    // `Set` vì tệp có thể có hàng nghìn dòng: dò mảng ở mỗi dòng làm treo tab.
     const symbols = new Set<string>();
     const skipped = new Set<string>();
     for (const line of text.split(/\r?\n/u)) {
@@ -62,28 +50,29 @@ export function parseWatchlist(text: string): {
     return { symbols: [...symbols], skipped: [...skipped] };
 }
 
-/** The biggest file an import reads: far past any exchange's whole list. */
 export const MAX_IMPORT_BYTES = 1_000_000;
 
-/** Số mã đầu tiên của tệp được hỏi giá; phần sau bị bỏ, kẻo tệp toàn mã lạ thành hàng nghìn lượt gọi. */
+/**
+ * Số mã đầu tiên của tệp được hỏi giá; phần sau bị bỏ, kẻo tệp toàn mã lạ thành hàng nghìn lượt
+ * gọi.
+ */
 export const MAX_IMPORT_SYMBOLS = 2000;
 
-/** A few of `items` for a toast, then an ellipsis: never the whole list. */
+/** Vài mục đầu, rồi dấu ba chấm. */
 export function shortList(items: readonly string[], shown = 5): string {
     return items.slice(0, shown).join(', ') + (items.length > shown ? '…' : '');
 }
 
-/** The list a file becomes: named after it, or `fallback` when its name is blank. */
+/** Theo tên tệp, hay `fallback` khi tên trống. */
 export function importListName(fileName: string, fallback: string): string {
     const base = fileName.replace(/\.[^.]*$/u, '').trim();
     return (base === '' ? fallback : base).slice(0, 40);
 }
 
-/** Mọi tệp CSV đi qua đây. Dấu UTF-8 ở đầu: thiếu nó thì Excel đọc sai chữ có dấu. */
+/** Thiếu dấu UTF-8 ở đầu thì Excel đọc sai chữ có dấu. */
 export const downloadCsv = (name: string, csv: string): void =>
     download(name, `\uFEFF${csv}`, 'text/csv;charset=utf-8');
 
-/** Hand the reader a file. */
 export function download(name: string, text: string, type: string): void {
     const url = URL.createObjectURL(new Blob([text], { type }));
     const link = globalThis.document.createElement('a');

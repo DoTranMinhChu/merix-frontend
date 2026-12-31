@@ -1,6 +1,6 @@
 /**
- * Kiểm thử một chiến lược và dò tham số của nó. Công thức mở chạy trong worker của trình duyệt, công
- * thức có phần ẩn thì gửi máy chủ một yêu cầu. Nạp chậm: chỉ `import()` file này.
+ * Công thức mở chạy trong worker của trình duyệt, công thức có phần ẩn thì gửi máy chủ một yêu cầu.
+ * Nạp chậm: chỉ `import()` file này.
  *
  * Luôn dùng nến thường và cả lịch sử của mã, dù biểu đồ mới tải một phần, đang phát lại hay đang vẽ
  * kiểu nến biến đổi: cùng cài đặt thì cùng con số.
@@ -37,7 +37,9 @@ export interface TesterInput {
     readonly params: Params;
     readonly symbol: string;
     readonly timeframe: DailyTimeframe;
-    /** Mua bán trong ngần này năm cuối; `null` là cả lịch sử. Chỉ báo luôn tính trên cả lịch sử. */
+    /**
+     * Mua bán trong chừng này năm cuối; `null` là cả lịch sử. Chỉ báo luôn tính trên cả lịch sử.
+     */
     readonly years: 1 | 3 | 5 | 10 | null;
     readonly rules: TestRules;
 }
@@ -109,8 +111,8 @@ export interface SweepResult {
     /** Số giá trị bị bỏ vì nằm ngoài giới hạn đã khai của tham số. */
     readonly skipped: number;
     /**
-     * Vì sao dừng sớm: người dùng bấm dừng, ba tổ hợp liền không chạy được, hay công thức vừa đổi.
-     * `null` là chạy hết.
+     * Vì sao dừng sớm: người dùng bấm dừng, nhiều tổ hợp liền không chạy được, hay công thức vừa
+     * đổi. `null` là chạy hết.
      */
     readonly ended: 'stopped' | 'broken' | 'changed' | null;
 }
@@ -124,7 +126,7 @@ export interface SweepPlan {
     readonly skipped: number;
 }
 
-/** Ngần này tổ hợp liền không chạy được thì các tổ hợp sau gần như chắc chắn cũng vậy. */
+/** Chừng này tổ hợp liền không chạy được thì các tổ hợp sau gần như chắc chắn cũng vậy. */
 const BROKEN_IN_A_ROW = 3;
 /** Tổ hợp làm sập worker hay chạy quá giờ; lỗi khác là của cả công thức. */
 const BROKEN: readonly FailureReason[] = ['timeout', 'budget', 'crashed'];
@@ -160,7 +162,7 @@ const refuse = (reason: TesterReason, more?: Partial<TesterFailure>): TesterFail
     diagnostics: [],
     ...more,
 });
-/** Hỏi `replay` ở đây nghĩa là đọc nến cuối; `chartType` không xảy ra vì luôn dùng nến thường. */
+/** `replay` ở đây nghĩa là đọc nến cuối; `chartType` không xảy ra vì luôn dùng nến thường. */
 const named = ({ reason, diagnostics }: Failure): TesterFailure =>
     refuse(reason === 'replay' ? 'notCausal' : (reason as TesterReason), { diagnostics });
 
@@ -184,7 +186,7 @@ function trimmed(axis: Axis, { min = -Infinity, max = Infinity }: { min?: number
     };
 }
 
-/** Các tổ hợp của một lượt dò. Màn hình cũng gọi hàm này để đếm ngay khi người dùng gõ. */
+/** Màn hình cũng gọi hàm này để đếm ngay khi người dùng gõ. */
 export function planSweep(
     inputs: readonly InputDeclaration[],
     axes: readonly Axis[],
@@ -227,7 +229,7 @@ function startOf(last: number, years: number): number {
 }
 
 const ABORTED = Symbol('aborted');
-/** Như `work`, nhưng bấm dừng thì thôi chờ ngay. */
+/** Bấm dừng thì thôi chờ ngay. */
 function orAborted<T>(work: Promise<T>, signal: AbortSignal): Promise<T | typeof ABORTED> {
     if (signal.aborted) return Promise.resolve(ABORTED);
     return new Promise((resolve, reject) => {
@@ -302,8 +304,8 @@ export function createTester({ host, tools }: { host: Workbench; tools: ToolsCli
         if (first === undefined || last === undefined) return refuse('noBars');
         const rows: readonly TestBar[] = aggregateBars(daily, timeframe);
         const since = years === null ? -Infinity : startOf(rows.at(-1)!.time, years);
-        // Không muộn hơn mốc: thiếu một ngày là `report` không quy ra năm được. Lịch sử ngắn hơn thì
-        // từ nến đầu.
+        // Không muộn hơn mốc: thiếu một ngày là `report` không quy ra năm được. Lịch sử ngắn hơn
+        // thì từ nến đầu.
         const start = Math.max(
             0,
             rows.findLastIndex((bar) => bar.time <= since),
@@ -380,7 +382,8 @@ export function createTester({ host, tools }: { host: Workbench; tools: ToolsCli
         if (formula === ABORTED) return refuse('superseded');
         if (!formula.ok) return formula;
         const { defId } = input;
-        // Đọc lại `info` ngay khi được báo thì công thức không bị thả khi nó không nằm trên biểu đồ nào.
+        // Đọc lại `info` ngay khi được báo thì công thức không bị thả khi nó không nằm trên biểu đồ
+        // nào.
         const off = host.onChange((id) => void (id === defId && host.info(id)));
         try {
             return await work(formula, () => host.info(defId).rev !== formula.rev);

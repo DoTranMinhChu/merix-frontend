@@ -1,14 +1,11 @@
 /**
- * Thông báo ngắn của terminal (chưa lưu được hình vẽ, chưa tính lại được giá…): một danh sách
- * signal, mỗi mục tự tắt sau `NOTICE_MS` (có nút thì `NOTICE_ACTION_MS`). Terminal hiện danh sách
- * trong một vùng `role="status"` luôn có mặt. Cùng một thông báo (không nút) báo lại thì chỉ tính lại
- * giờ tắt, không chồng thêm dòng.
+ * Terminal hiện danh sách trong một vùng `role="status"` luôn có mặt. Cùng một thông báo (không
+ * nút) báo lại thì chỉ tính lại giờ tắt, không chồng thêm dòng.
  */
 import { createSignal, onCleanup, type Accessor } from 'solid-js';
 import type { TerminalKey } from '../i18n';
 
 export const NOTICE_MS = 6000;
-/** Thông báo có nút (hoàn tác) sống lâu hơn, như toast của BI. */
 export const NOTICE_ACTION_MS = 10_000;
 
 export interface Notice {
@@ -22,7 +19,7 @@ export interface Notice {
     readonly sticky?: boolean;
     /** Có nút đóng. */
     readonly closable?: boolean;
-    /** Nút kèm thông báo (hoàn tác sau khi xoá hết hình); bấm xong thông báo tắt. */
+    /** Bấm xong thông báo tắt. */
     readonly action?: NoticeAction;
 }
 
@@ -38,8 +35,8 @@ export interface NoticeStore {
     /** Trả id của thông báo (để tắt sớm). */
     push(key: TerminalKey, params?: Notice['params'], action?: NoticeAction): number;
     /**
-     * Câu đã dịch sẵn. Không `closable` thì chỉ có nút của `action`. Ở lại tới khi bấm một nút, trừ khi
-     * không `sticky`: lúc đó tự tắt như mọi thông báo.
+     * Câu đã dịch sẵn. Ở lại tới khi bấm một nút, trừ khi không `sticky`: lúc đó tự tắt như mọi
+     * thông báo.
      */
     show(
         text: string,

@@ -1,8 +1,7 @@
 /**
- * Tự làm mới sau lần nạp dữ liệu ngày: hỏi `refreshedAt` của trạng thái dữ liệu mỗi `intervalMs`
- * khi trang đang hiện. Lần trả lời đầu chỉ được ghi nhớ; mốc mới (khác `null`) thì gọi `onNewData`
- * một lần. So `refreshedAt` chứ không so ngày nến cuối của từng ô: mã bị tạm ngừng giao dịch có ngày
- * nến cuối cũ mãi, so ngày sẽ nạp lại mỗi lượt hỏi.
+ * Hỏi `refreshedAt` mỗi `intervalMs` khi trang đang hiện. Lần trả lời đầu chỉ được ghi nhớ; mốc mới
+ * (khác `null`) thì gọi `onNewData` một lần. Không so ngày nến cuối của từng ô: mã bị tạm ngừng
+ * giao dịch có ngày cũ mãi, sẽ nạp lại mỗi lượt hỏi.
  */
 
 /** Quay lại trang hay có mạng lại mà lần hỏi trước đã cũ hơn chừng này thì hỏi ngay. */

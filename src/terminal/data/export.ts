@@ -1,7 +1,3 @@
-/**
- * Dựa trên broker_intelligence `frontend/src/data/export.ts` (`750b1eb`); đã sửa: chỉ nến ngày
- * (ngày theo UTC+7), tiêu đề chữ thường, cột chỉ báo truyền rời, thêm lượt xuất nến đang thấy.
- */
 import type { Locale } from '@core/i18n';
 import type { CellReadout, ChartCell } from '../chartCell';
 import type { TerminalT } from '../i18n';
@@ -23,11 +19,11 @@ export interface CsvColumn {
     readonly values: readonly (number | null)[];
 }
 
-/** A field, quoted only when it would otherwise break the file. */
+/** Chỉ đặt trong dấu nháy khi chữ làm hỏng tệp. */
 const csvField = (value: string): string =>
     /[",\n]/u.test(value) ? `"${value.replace(/"/gu, '""')}"` : value;
 
-/** Missing is written as nothing, never as zero. */
+/** Thiếu thì để trống, không ghi 0. */
 const csvNumber = (value: number | null | undefined): string =>
     value === null || value === undefined || !Number.isFinite(value) ? '' : String(value);
 
@@ -47,12 +43,11 @@ export function barsToCsv(rows: readonly CsvRow[], columns: readonly CsvColumn[]
     return [header, ...lines].join('\n');
 }
 
-/** `SYMBOL_TF_YYYYMMDD.csv`, theo ngày hôm nay ở Việt Nam. */
+/** Theo ngày hôm nay ở Việt Nam. */
 export function csvFileName(symbol: string, timeframe: string, now: number): string {
     return `${symbol}_${timeframe}_${dayOf(now).replaceAll('-', '')}.csv`;
 }
 
-/** Tải xuống CSV các nến đang thấy của ô, cùng cột chỉ báo; `false` khi không có nến nào. */
 export function exportVisible(
     cell: ChartCell,
     slot: ChartSlot,

@@ -1,12 +1,3 @@
-/**
- * Dựa trên broker_intelligence `frontend/src/data/navigation.ts` (`750b1eb`); đã sửa: bỏ giờ
- * (`parseClock`, `zonedTime`), bỏ `presetInterval` và `canonicalTimeframe`, múi giờ cố định UTC+7
- * (`dateTime` là nửa đêm phiên như `Bar.time`), `shortfallToast` thành `shortfallNotice` trả khoá
- * catalog terminal thay vì chữ.
- *
- * Where a navigation request takes the chart: dates typed in the reader's own
- * order, and how a date is written back to them.
- */
 import type { NavigationResult } from '@merix/chart';
 import { sessionTime } from '@merix/market';
 import type { TerminalKey } from '../i18n';
@@ -22,11 +13,8 @@ export interface CalendarDate {
 }
 
 /**
- * A date a reader typed, in their language's order, or null.
- *
- * The order is the one the site writes in that language and the field's
- * placeholder shows. English also takes 2021-03-15, which starts with its
- * year and is what a browser's date picker answers.
+ * Theo thứ tự ngày tháng của ngôn ngữ; null khi không đọc được. Tiếng Anh nhận cả 2021-03-15, dạng
+ * mà ô chọn ngày của trình duyệt trả về.
  */
 export function parseDate(text: string, locale: string): CalendarDate | null {
     const trimmed = text.trim();
@@ -42,7 +30,7 @@ export function parseDate(text: string, locale: string): CalendarDate | null {
           ? { year: third, month: second, day: first }
           : { year: third, month: first, day: second };
 
-    // 31/02 is not a date; Date.UTC would quietly roll it into March.
+    // 31/02 không phải là ngày: `Date.UTC` sẽ lặng lẽ đẩy nó sang tháng 3.
     const probe = new Date(Date.UTC(date.year, date.month - 1, date.day));
     if (
         probe.getUTCFullYear() !== date.year ||
@@ -54,7 +42,6 @@ export function parseDate(text: string, locale: string): CalendarDate | null {
     return date;
 }
 
-/** The ISO "yyyy-mm-dd" a native date picker reads and writes. */
 export function isoDate(date: CalendarDate): string {
     const pad = (value: number): string => String(value).padStart(2, '0');
     return `${date.year}-${pad(date.month)}-${pad(date.day)}`;
@@ -64,18 +51,16 @@ export const formatDate = (date: CalendarDate, locale: string): string =>
     writeDate(isoDate(date), locale);
 
 /**
- * Nửa đêm UTC+7 của ngày, như `Bar.time`: engine tới phiên của ngày ấy, ngày không có phiên thì
- * phiên liền trước (`goToTime`).
+ * Nửa đêm UTC+7 của ngày, như `Bar.time`; ngày không có phiên thì engine tới phiên liền trước
+ * (`goToTime`).
  */
 export function dateTime(date: CalendarDate): number {
     return sessionTime(isoDate(date));
 }
 
 /**
- * What to tell a reader whose jump fell short, or null when it did not:
- * "Earliest data" when there is nothing older, "loaded back to" when one
- * jump's page limit stopped it (jumping again goes further), an error when a
- * page failed. The date is written in the order the go-to-date field reads.
+ * Câu báo khi không tới được ngày đã chọn, null khi tới được: hết lịch sử, dừng vì giới hạn trang
+ * của một lần nhảy (nhảy lại thì đi tiếp), hay một trang bị lỗi.
  */
 export function shortfallNotice(
     result: NavigationResult,

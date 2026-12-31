@@ -1,9 +1,4 @@
-/**
- * Một dòng của danh mục theo dõi, tiêu đề cột bấm để sắp, và giá trị từng cột. Tách từ
- * `Watchlist.tsx` (dựa trên broker_intelligence `components/Watchlist.tsx`, `750b1eb`).
- *
- * Số thiếu hiện `NO_VALUE`, không bao giờ là 0: một dòng ghi 0,00 khẳng định điều dữ liệu chưa nói.
- */
+/** Số thiếu hiện `NO_VALUE`, không hiện 0. */
 import { For, Show, type JSX } from 'solid-js';
 import { boardQuote, exchangeLabel } from '@core/api/board';
 import type { MarketAsset } from '@core/api/market';
@@ -16,10 +11,7 @@ import { formatNumber } from '../i18n/numbers';
 import type { WatchColumn } from '../workspace/watchlists';
 import { Icon } from './icons';
 
-/**
- * Cột bỏ trước khi thanh bên quá hẹp, theo thứ tự: chữ trước số, đổi tuyệt đối trước phần trăm (hai
- * cột nói cùng một điều), giá sau cùng.
- */
+/** Cột bỏ trước khi thanh bên quá hẹp, theo thứ tự. */
 const DROP_FIRST: readonly WatchColumn[] = [
     'exchange',
     'name',
@@ -34,10 +26,8 @@ const COLUMN_MIN = 60;
 const GAP = 8;
 
 /**
- * Các cột vừa `width` px (phần trong của dòng) ở tỉ lệ giao diện `scale`, giữ thứ tự của người
- * dùng; chưa đo (`width` 0) thì giữ hết. Danh mục 260 px với giá, đổi, phần trăm thì bỏ cột đổi.
- * Cột đang sắp (`keep`) không bao giờ bị bỏ: dòng xếp theo một cột không thấy thì người đọc không
- * hiểu thứ tự, cũng không biết vì sao Alt+↑/↓ không đổi chỗ được.
+ * Các cột vừa `width` px ở tỉ lệ giao diện `scale`, giữ thứ tự của người dùng; chưa đo (`width` 0)
+ * thì giữ hết. Cột đang sắp (`keep`) luôn ở lại, nếu không thứ tự các dòng trở nên khó hiểu.
  */
 export function fitColumns(
     columns: readonly WatchColumn[],
@@ -60,10 +50,7 @@ export const heading = (column: WatchColumn) =>
 const numeric = (column: string) => column !== 'name' && column !== 'exchange';
 const round2 = (v: number) => Math.round(v * 100) / 100;
 
-/**
- * Giá trị một cột theo đơn vị hiển thị (nghìn đồng, điểm, phần trăm), dùng để sắp và xuất CSV;
- * `null` khi không có.
- */
+/** Theo đơn vị hiển thị (nghìn đồng, điểm, phần trăm), để sắp và xuất CSV; `null` khi không có. */
 export function columnValue(
     column: string,
     symbol: string,
@@ -100,11 +87,11 @@ function cellOf(
     return { text: formatNumber(v, locale, { compact: true }), class: 'num' };
 }
 
-/** Tiêu đề cột: bấm để sắp tăng, giảm, rồi về thứ tự của người dùng. */
+/** Bấm để sắp tăng, giảm, rồi về thứ tự của người dùng. */
 export function SortHeader(props: {
     column: string;
     label: string;
-    /** Chữ hiện thay cho `label` khi cột không đủ chỗ cho tên đầy đủ. */
+    /** Hiện thay cho `label` khi cột không đủ chỗ. */
     short?: string;
     dir: 'asc' | 'desc' | null;
     onSort(): void;
@@ -134,7 +121,7 @@ export interface WatchlistRowProps {
     grid: string;
     asset: MarketAsset | undefined;
     selected: boolean;
-    /** Đổi chỗ bằng Alt+↑/↓ được (danh mục đang theo thứ tự của người dùng). */
+    /** Danh mục đang theo thứ tự của người dùng. */
     movable: boolean;
     locale: Locale;
     onOpen(): void;

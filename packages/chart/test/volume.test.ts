@@ -41,7 +41,7 @@ describe('drawVolume', () => {
         store = new BarSeriesStore();
         timeScale = new TimeScale();
         timeScale.setWidth(RECT.width);
-        // No bottom margin: volume bars stand on the pane floor.
+        // Không có lề dưới: cột đứng sát đáy khung.
         priceScale = new PriceScale({ topMarginRatio: 0.1, bottomMarginRatio: 0 });
         priceScale.setHeight(RECT.height);
     });
@@ -125,7 +125,7 @@ describe('drawVolume', () => {
         it('skips bars whose volume is undefined', () => {
             store.setData([
                 bar({ time: 1_000, volume: 500 }),
-                bar({ time: 2_000 }), // no volume
+                bar({ time: 2_000 }), // không có khối lượng
                 bar({ time: 3_000, volume: 300 }),
             ]);
             timeScale.setVisibleLogicalRange({ from: 0, to: 2 });

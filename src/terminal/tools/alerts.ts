@@ -1,7 +1,4 @@
-/**
- * Phần không có giao diện của trang cảnh báo: câu mô tả, biểu mẫu thành thứ gửi đi, mức của một đường ở
- * phiên tới, và bản đang điền được giữ qua lần tải lại. Không Solid.
- */
+/** Phần không có giao diện của trang cảnh báo. Không Solid. */
 import { lineLevels, type AlertCondition, type LineGeometry } from '@merix/analysis';
 import type { Bar } from '@merix/chart';
 import type { Locale } from '@core/i18n';
@@ -19,13 +16,16 @@ import { alertsT, alertsVi, type AlertsKey } from '../i18n/alerts';
 import { writeDate } from '../i18n/dates';
 import { formatNumber, parseNumber } from '../i18n/numbers';
 
-/** Số phiên máy chủ gửi cho một lần xét; mức của đường xiên có điểm neo cũ hơn phụ thuộc vào nó. */
+/** Số nến máy chủ dùng cho một lần xét; mức của đường xiên có điểm neo cũ hơn phụ thuộc vào nó. */
 export const SESSIONS = 1500;
 /** Giới hạn của backend, theo điểm mã. */
 const MAX_LABEL = 120;
 const MAX_MESSAGE = 200;
 
-/** Đổi nến đầu thì OBV và trung bình của nó đổi như nhau, nên so hai đường ấy ở đâu cũng ra một kết quả. */
+/**
+ * Đổi nến đầu thì OBV và trung bình của nó dời như nhau, nên so hai đường ấy ở đâu cũng ra một kết
+ * quả.
+ */
 export const TOTAL_EXAMPLE = `indicator("OBV")
 obv = cum(sign(change(close)) * volume)
 filter(obv > sma(obv, 20))`;
@@ -60,7 +60,7 @@ export type AlertProblems = Partial<
     Record<'daily' | 'level' | 'expiresOn' | 'message' | 'prices', AlertsKey>
 >;
 
-/** Hai chữ số lẻ như trên biểu đồ, hay tới bốn khi có: mức đã điều chỉnh, chỉ báo dao động nhỏ. */
+/** Hai chữ số lẻ, tới bốn khi có: mức đã điều chỉnh, chỉ báo dao động nhỏ. */
 export function levelText(value: number, locale: Locale): string {
     const decimals = String(Number(value.toFixed(4))).split('.')[1]?.length ?? 0;
     return formatNumber(value, locale, { precision: Math.max(2, decimals) });
@@ -83,8 +83,8 @@ export function describeAlert(
 }
 
 /**
- * Điều đã xảy ra ở một lần báo, theo điều kiện và mức của lúc ấy: cảnh báo có thể đã được sửa. Lần báo
- * cũ không ghi lại hai thứ đó thì không đoán.
+ * Theo điều kiện và mức của lúc báo, vì cảnh báo có thể đã được sửa. Lần báo cũ không ghi lại hai
+ * thứ đó thì không đoán.
  */
 export function describePast(
     fire: Omit<AlertFire, 'alertId'>,
@@ -101,7 +101,7 @@ export function describePast(
     return t('alerts.was', { what });
 }
 
-/** Một lần báo, cạnh câu mô tả của cảnh báo. Mức của chỉ báo (RSI 70) không phải giá nên không kèm. */
+/** Mức của chỉ báo (RSI 70) không phải giá nên không kèm. */
 export function describeFire(
     fire: Omit<AlertFire, 'alertId'>,
     kind: AlertView['kind'],
@@ -115,8 +115,8 @@ export function describeFire(
 }
 
 /**
- * Cảnh báo đang thế nào và làm gì tiếp; từ trạng thái đứng riêng ở `alerts.state.*`. `said`: phiên đã xét mà
- * đầu danh sách nói rồi, nên dòng nào cũng xét tới đó thì không nhắc lại.
+ * Từ trạng thái đứng riêng ở `alerts.state.*`. `said`: phiên đã xét mà đầu danh sách nói rồi, nên
+ * dòng xét tới đó thì không nhắc lại.
  */
 export function explainState(alert: AlertView, locale: Locale, said?: string | null): string {
     const t = alertsT(locale);
@@ -157,7 +157,7 @@ export function explainState(alert: AlertView, locale: Locale, said?: string | n
     return parts.filter(Boolean).join(' ');
 }
 
-/** Tên lưu cùng cảnh báo, hiện trong danh sách và thông báo. Mức sẽ đổi theo giá nên không nằm ở đây. */
+/** Tên lưu cùng cảnh báo. Mức sẽ đổi theo giá nên không nằm ở đây. */
 function labelOf(draft: AlertDraft, locale: Locale): string {
     const t = alertsT(locale);
     if (draft.kind === 'PRICE') return t('alerts.what.close');
@@ -173,8 +173,8 @@ export function conditionToward(level: number | null, last: number | null): Aler
 }
 
 /**
- * Điều kiện đã chọn, hay điều kiện hợp với phía mà mức đang nằm. Chỉ báo thì không đoán: chưa biết giá
- * trị của nó ở phiên gần nhất.
+ * Điều kiện đã chọn, hay điều kiện hợp với phía mà mức đang nằm. Chỉ báo thì không đoán: chưa biết
+ * giá trị của nó ở phiên gần nhất.
  */
 export function conditionOf(
     draft: AlertDraft,
@@ -216,8 +216,8 @@ function found(problems: AlertProblems): AlertProblems | null {
 }
 
 /**
- * Thứ gửi đi khi đặt một cảnh báo mới, hoặc những gì phải sửa trước. `target` luôn là `null`: hỏi được
- * nó thì phải chờ host, nên người gọi điền sau khi biểu mẫu đã đúng. Tham số cũng đọc lại lúc đó.
+ * Thứ gửi đi, hoặc những gì phải sửa trước. `target` luôn là `null`: hỏi được nó thì phải chờ host,
+ * nên người gọi điền sau khi biểu mẫu đã đúng.
  */
 export function alertInput(
     draft: AlertDraft,
@@ -267,11 +267,11 @@ export const formOf = (alert: AlertView, locale: Locale): AlertForm => ({
     message: alert.message,
 });
 
-/** Lưu xong thì nó được theo dõi lại: sửa một cảnh báo đã báo xong mà nó vẫn nằm im thì không ai ngờ. */
+/** Lưu xong thì cảnh báo đã báo cũng được theo dõi lại. */
 export const savesActive = ({ state }: AlertView): boolean =>
     state === 'FIRED' || state === 'STOPPED';
 
-/** Chỉ những gì đã đổi: mức không sửa thì không gửi, vì nó đang theo mốc giá của máy chủ. */
+/** Mức không sửa thì không gửi, vì nó đang theo mốc giá của máy chủ. */
 export function alertPatch(
     alert: AlertView,
     form: AlertForm,
@@ -310,8 +310,8 @@ const DAY = 24 * 3_600_000;
 const VIETNAM = 7 * 3_600_000;
 
 /**
- * Mức của đường vẽ ở phiên tới, tính như máy chủ sẽ tính: theo số thứ tự của các nến gần nhất cộng một
- * nến mới. `null` khi đường chưa có mức ở đó.
+ * Tính như máy chủ: theo số thứ tự của các nến gần nhất cộng một nến mới. `null` khi đường chưa có
+ * mức ở đó.
  */
 export function nextLevel(geometry: LineGeometry, bars: readonly Bar[]): number | null {
     const last = bars.at(-1);
@@ -324,7 +324,7 @@ export function nextLevel(geometry: LineGeometry, bars: readonly Bar[]): number 
 
 /** Bản đang điền của một cảnh báo mới. */
 export interface KeptForm {
-    /** Người đang điền; `null` là khách. */
+    /** `null` là khách. */
     readonly owner: number | null;
     readonly draft: AlertDraft;
     readonly form: AlertForm;

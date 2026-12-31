@@ -1,11 +1,4 @@
-/**
- * Chữ của hình ghi chú gõ ngay tại hình (K-90). Dựa trên broker_intelligence
- * `components/NoteEditor.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid, dùng `textarea` (Shift+Enter
- * xuống dòng) đặt trong ô thay vì cổng ra `body`, lưu một lần khi Enter hay rời ô qua
- * `actions.update` (kiểm `ready`) thay vì mỗi phím, Esc huỷ, chữ màu `--color-ink` (đạt AA) thay vì
- * màu của hình. Thêm `watchTextEdits` (hình chữ vừa đặt, nhấn đúp; nay ở `textEdits.ts`) thay cho
- * `awaitingText` của BI `App.tsx`.
- */
+/** Lưu một lần khi Enter hay rời ô, không theo từng phím; Esc huỷ; Shift+Enter xuống dòng. */
 import { createSignal, onCleanup, onMount, type JSX } from 'solid-js';
 import type { Drawing } from '@merix/chart';
 import type { ChartCell } from '../../chartCell';
@@ -14,7 +7,7 @@ import '../../i18n/vi-panels';
 import type { DrawingStore } from '../../state/drawing';
 import type { NoticeStore } from '../../state/notices';
 
-/** How far above its anchor each kind writes its words (render.ts). */
+/** Khoảng từ neo lên tới chữ của mỗi loại hình, khớp `render.ts`. */
 const RISE: Partial<Record<Drawing['kind'], number>> = { note: 18, signpost: 18, priceNote: 8 };
 /** Khoảng chừa với mép ô, và bề rộng nhỏ nhất của ô sửa (`min-width` 140px, đệm và viền). */
 const EDGE = 4;
@@ -23,16 +16,16 @@ const MIN_WIDTH = 150;
 export interface NoteEditorProps {
     store: DrawingStore;
     cell: ChartCell;
-    /** Khung biểu đồ của ô: `points` tính theo nó, ô sửa đặt trong phần tử cha của nó. */
+    /** `points` tính theo nó, ô sửa đặt trong phần tử cha của nó. */
     host: HTMLElement;
     id: string;
     t: TerminalT;
-    /** Báo `drawing.textNotSaved` khi chữ vừa gõ không vào được hình. */
+    /** Báo khi chữ vừa gõ không vào được hình. */
     notices?: Pick<NoticeStore, 'push'>;
     onDone: () => void;
 }
 
-/** Trình duyệt chưa có `field-sizing` (Firefox, Safari): ô sửa tự cao theo chữ bằng tay. */
+/** Trình duyệt chưa có `field-sizing`: tự chỉnh chiều cao theo chữ. */
 const autoSize = (el: HTMLTextAreaElement) => {
     if (globalThis.CSS?.supports?.('field-sizing', 'content')) return;
     el.style.height = 'auto';
@@ -45,7 +38,7 @@ export function NoteEditor(props: NoteEditorProps): JSX.Element {
     const anchorAt = () => d.points(props.id)[drawing?.kind === 'callout' ? 1 : 0];
     const at = drawing && anchorAt();
     let el: HTMLTextAreaElement | undefined;
-    // Enter, then the blur of the field going away: one finish, not two.
+    // Enter rồi `blur` của ô đang bị gỡ: chỉ kết thúc một lần.
     let done = false;
     const finish = (save: boolean) => {
         if (done) return;
@@ -56,7 +49,7 @@ export function NoteEditor(props: NoteEditorProps): JSX.Element {
             const now = d.get(props.id);
             if (now && el) {
                 const typed = save ? el.value : (now.text ?? '');
-                // Nothing typed: take back the placing rather than leave an invisible note.
+                // Không gõ gì: hoàn tác lần đặt, tránh để lại một ghi chú không thấy.
                 if (now.kind === 'text' && typed === '') props.store.actions.remove(props.id);
                 else if (typed !== (now.text ?? '')) {
                     text = typed;
@@ -64,16 +57,16 @@ export function NoteEditor(props: NoteEditorProps): JSX.Element {
                 }
             }
         } catch {
-            // Tab khác vừa khoá hình: engine từ chối đổi chữ. Chữ đang gõ bỏ, ô sửa vẫn đóng.
+            // Tab khác vừa khoá hình: engine từ chối đổi chữ. Ô sửa vẫn đóng.
         } finally {
-            // Store từ chối (ô vừa khoá khi tính lại giá) hay engine ném: nói ra, đừng lặng lẽ bỏ chữ.
+            // Store từ chối hay engine ném: báo cho người dùng.
             if (text !== null && d.get(props.id)?.text !== text)
                 props.notices?.push('drawing.textNotSaved');
             props.onDone();
         }
     };
-    // Bấm ra ngoài lưu trước khi lần bấm đổi ô đang chọn (pha capture của `document` đi trước pha
-    // capture của ô): mọi action của store chạy trên ô đang chọn.
+    // Pha capture của `document`: bấm ra ngoài phải lưu trước khi lần bấm đổi ô đang chọn, vì mọi
+    // action của store chạy trên ô đang chọn.
     let pressed = false;
     const onOutside = (e: Event) => {
         pressed = true;
@@ -109,10 +102,10 @@ export function NoteEditor(props: NoteEditorProps): JSX.Element {
     const size = drawing.style.fontSize;
     const height = size + 10;
     const kind = drawing.kind;
-    /** Chỗ ô sửa, kẹp trong ô; neo đã ra khỏi biểu đồ thì giữ chỗ cũ. */
+    /** Neo đã ra khỏi biểu đồ thì giữ chỗ cũ. */
     const place = (p: { x: number; y: number } | undefined, last: { x: number; y: number }) => {
         if (!p) return last;
-        // The text's own left edge and vertical middle, as the renderer lays it out.
+        // Mép trái và giữa dòng của chữ, đúng như renderer đặt.
         const left =
             props.host.offsetLeft + p.x + (kind === 'text' ? 0 : kind === 'callout' ? 6 : 4);
         const middle =
@@ -126,8 +119,7 @@ export function NoteEditor(props: NoteEditorProps): JSX.Element {
             ),
         };
     };
-    // Theo hình mỗi khung hình như thanh chọn nhanh: cuộn bánh xe hay phóng to lúc đang gõ dời hình
-    // mà không báo `onChange`.
+    // Đo mỗi khung hình: cuộn hay phóng to lúc đang gõ dời hình mà không báo `onChange`.
     const [pos, setPos] = createSignal(place(at, { x: EDGE, y: EDGE }), {
         equals: (a, b) => a.x === b.x && a.y === b.y,
     });

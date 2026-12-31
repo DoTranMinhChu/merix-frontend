@@ -49,13 +49,13 @@ describe('timeTicks', () => {
 
             for (const tick of timeTicks(store, timeScale, TIME_RECT, 'en')) {
                 const day = new Date(tick.time).getUTCDay();
-                expect(day).not.toBe(0); // Sunday
-                expect(day).not.toBe(6); // Saturday
+                expect(day).not.toBe(0);
+                expect(day).not.toBe(6);
             }
         });
 
         it('places no tick inside a trading halt', () => {
-            // Three bars, then a two-week halt, then three more.
+            // Ba nến, nghỉ hai tuần, rồi ba nến.
             const base = makeBars(6);
             const halted: Bar[] = base.map((b, i) => ({
                 ...b,
@@ -121,8 +121,7 @@ describe('timeTicks', () => {
 
     describe('locale', () => {
         it('formats the same timestamp differently for en and vi', () => {
-            // A month's name is where the two languages part ways; a day number is
-            // "14" in both.
+            // Hai ngôn ngữ chỉ khác nhau ở tên tháng.
             store.setData(makeBars(60));
             timeScale.setVisibleLogicalRange({ from: 0, to: 59 });
 
@@ -156,7 +155,7 @@ describe('timeTicks', () => {
 
     describe('hierarchy', () => {
         it('names a month at its first session, and a day number elsewhere', () => {
-            // 2026-01-05 onward, daily: crosses into February.
+            // Nến ngày qua ranh giới tháng 2.
             store.setData(makeBars(60, { startTime: Date.UTC(2026, 0, 5) }));
             timeScale.setVisibleLogicalRange({ from: 0, to: 59 });
 
@@ -185,13 +184,10 @@ describe('timeTicks', () => {
         });
 
         it('keeps a month over a crowding neighbour', () => {
-            // Zoomed out far enough that a month's first session and the slot
-            // before it contend for the same stretch of axis.
             store.setData(makeBars(400, { startTime: Date.UTC(2025, 0, 1) }));
             timeScale.setVisibleLogicalRange({ from: 0, to: 399 });
 
-            // The first bar in the store crosses no boundary anyone saw, so it is
-            // left out; past it, a day never wins a patch of axis a month wanted.
+            // Bỏ nến đầu của kho: nó luôn được coi là một ranh giới.
             const ticks = timeTicks(store, timeScale, TIME_RECT, 'en', 'UTC').filter(
                 (tick) => tick.index > 0,
             );
@@ -204,7 +200,7 @@ describe('timeTicks', () => {
         });
 
         it('shows a time of day between days on an intraday chart, and the day at its boundary', () => {
-            // Five-minute bars across a UTC midnight.
+            // Nến 5 phút qua nửa đêm UTC.
             store.setData(
                 makeBars(200, { startTime: Date.UTC(2026, 0, 5, 20, 0), stepMs: 300_000 }),
             );
@@ -338,7 +334,7 @@ describe('priceTicks', () => {
                 expect(tick.label.endsWith('%')).toBe(true);
                 const shown = Number(tick.label.replace('%', '').replace(/,/g, ''));
                 expect(Math.abs(shown * 2 - Math.round(shown * 2))).toBeLessThan(1e-9);
-                // Each label sits on the price it names.
+                // Nhãn nằm đúng ở giá nó ghi.
                 expect(priceScale.labelFor(tick.value)).toBeCloseTo(shown, 6);
             }
         });
@@ -349,7 +345,7 @@ describe('priceTicks', () => {
             priceScale.setMode('indexed');
             for (const tick of priceTicks(priceScale, PRICE_RECT, 'en')) {
                 const shown = Number(tick.label.replace(/,/g, ''));
-                // On the 1-2-2.5-5 ladder: 102.5 is as round as 105.
+                // Theo thang 1-2-2.5-5: 102.5 cũng tròn như 105.
                 expect(shown * 2).toBeCloseTo(Math.round(shown * 2), 9);
             }
         });
@@ -368,7 +364,7 @@ describe('axis drawing', () => {
         store.setData(makeBars(40));
         const timeScale = new TimeScale();
         timeScale.setWidth(TIME_RECT.width);
-        // A few bars of room at either end, so no label sits on the edge.
+        // Chừa vài nến mỗi đầu, để không nhãn nào ở sát mép.
         timeScale.setVisibleLogicalRange({ from: -3, to: 42 });
 
         const ticks = timeTicks(store, timeScale, TIME_RECT, 'en');
@@ -379,7 +375,7 @@ describe('axis drawing', () => {
 
     it('names the month, or the year in January, where a daily history starts', () => {
         const store = new BarSeriesStore();
-        // From 4 January 2021: the first label is the year, not a lone "4".
+        // Từ 4/1/2021: nhãn đầu là năm, không phải "4".
         store.setData(makeBars(40, { startTime: Date.UTC(2021, 0, 4, 2) }));
         const timeScale = new TimeScale();
         timeScale.setWidth(TIME_RECT.width);

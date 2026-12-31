@@ -1,9 +1,4 @@
-/**
- * Ô tham số của kiểu biến đổi đang chọn, ở cuối menu kiểu biểu đồ của thanh trên: hộp Renko, mức
- * đảo chiều Kagi, hộp và số hộp đảo chiều P&F, số đường Line Break, và "Giá thực trên thang giá".
- * Dựa trên `sizeField`/`countField` trong broker_intelligence `components/TopBar.tsx` (`750b1eb`);
- * đã sửa: Solid, giá trị ngoài miền thì báo dưới ô và không ghi.
- */
+/** Giá trị ngoài miền thì báo dưới ô và không ghi. */
 import { For, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
 import { terminalT } from '../i18n';
@@ -13,13 +8,13 @@ import type { NumberBounds } from './checkNumber';
 import { MenuSeparator } from './MenuButton';
 import { NumberInput } from './NumberInput';
 
-/** Giá trị khởi đầu khi đổi cách tính (như BI). */
+/** Giá trị khởi đầu khi đổi cách tính. */
 const SIZE_STARTS: Readonly<Record<ChartTypeSize['kind'], number>> = {
     atr: 14,
     percent: 1,
     fixed: 1,
 };
-/** Miền của ô tham số, khớp bộ đọc kho (`readChartTypeParams`). */
+/** Khớp bộ đọc kho (`readChartTypeParams`). */
 const SIZE_BOUNDS: Readonly<Record<ChartTypeSize['kind'], NumberBounds>> = {
     atr: { min: 1, max: 100, whole: true },
     percent: { min: 0.01, max: 50 },
@@ -27,7 +22,6 @@ const SIZE_BOUNDS: Readonly<Record<ChartTypeSize['kind'], NumberBounds>> = {
 };
 const COUNT_BOUNDS: NumberBounds = { min: 1, max: 10, whole: true };
 
-/** Hộp hay mức đảo chiều: cách tính, rồi giá trị theo đơn vị của cách ấy. */
 function SizeField(props: {
     label: string;
     size: ChartTypeSize;

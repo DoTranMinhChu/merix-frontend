@@ -58,7 +58,6 @@ describe('every drawing edit is undoable', () => {
         vi.useRealTimers();
     });
 
-    /** Làm thao tác, rồi kiểm undo đưa về trước và redo đưa lại sau. */
     function roundTrip(act: () => void, read: () => unknown): void {
         const before = read();
         act();
@@ -139,7 +138,7 @@ describe('every drawing edit is undoable', () => {
             () => drawings.paste([shape('a'), shape('b')]),
             () => drawings.all().length,
         );
-        // Làm lại giữ đúng id đã dán, không sinh id mới.
+        // Làm lại giữ đúng id đã dán.
         const pasted = ids(drawings).slice(3);
         drawings.undo();
         drawings.redo();
@@ -231,7 +230,7 @@ describe('every drawing edit is undoable', () => {
             now = 1_500;
             set(2);
             stack.undo();
-            // Trong cửa sổ gộp của lần sửa vừa bị hoàn tác, nhưng không được gộp vào `set(1)`.
+            // Còn trong thời gian gộp, nhưng lần sửa trước đã bị hoàn tác nên không được gộp.
             now = 1_600;
             set(3);
             stack.undo();
@@ -244,8 +243,7 @@ describe('every drawing edit is undoable', () => {
             const undo = (): void => void (value = 0);
             for (let next = 1; next <= 100_000; next += 1)
                 stack.execute({ label: 'set', do: () => (value = next), undo }, 'k');
-            // Bọc `undo` của lệnh trên cùng mỗi lần gộp thì hoàn tác lồng 100.000 lời gọi và tràn
-            // ngăn xếp.
+            // Bọc `undo` mỗi lần gộp sẽ lồng 100.000 lời gọi và tràn ngăn xếp.
             expect(() => stack.undo()).not.toThrow();
             expect(value).toBe(0);
         });

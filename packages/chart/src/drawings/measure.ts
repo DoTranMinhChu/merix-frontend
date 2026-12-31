@@ -3,16 +3,7 @@ import type { DrawingAnchor, DrawingKind } from './types.js';
 import type { BarSource } from '../renderer/volume-profile.js';
 import { numberFormat } from '../renderer/intl.js';
 
-/**
- * What a measuring tool says.
- *
- * Separated from drawing because the numbers are the point. A reader uses an
- * info line to answer "how far, how long, how much per cent", and a position
- * tool to answer "what am I risking to make what" — and both answers have to
- * be checkable without a canvas.
- */
-
-/** Bars between two anchors, as the projection counts them. */
+/** Số nến giữa hai neo, theo phép chiếu. */
 export function barsBetween(
     from: DrawingAnchor,
     to: DrawingAnchor,
@@ -21,25 +12,18 @@ export function barsBetween(
     return Math.abs(projection.timeToIndex(to.time) - projection.timeToIndex(from.time));
 }
 
-/**
- * The percentage move between two prices, or null.
- *
- * Null from zero: there is no percentage of nothing, and reporting one would
- * be a number made up on the spot.
- */
+/** Null khi `from` là 0. */
 export function percentBetween(from: number, to: number): number | null {
     if (from === 0) return null;
     return ((to - from) / Math.abs(from)) * 100;
 }
 
-/** The tools that measure a range, whose numbers a host may show elsewhere. */
 export const MEASURE_KINDS: ReadonlySet<DrawingKind> = new Set([
     'priceRange',
     'dateRange',
     'dateAndPriceRange',
 ]);
 
-/** A range measured: the move in price, as a percentage, and in bars. */
 export interface Measurement {
     readonly kind: DrawingKind;
     readonly move: number;
@@ -68,12 +52,6 @@ function format(value: number, locale: string, decimals = 2): string {
     }).format(value);
 }
 
-/**
- * The info line's readout: how far, how long, how much per cent.
- *
- * One string, because it is drawn as one label and a caller that had to
- * assemble it would be a second place for the format to drift.
- */
 export function infoLineReadout(
     from: DrawingAnchor,
     to: DrawingAnchor,
@@ -96,18 +74,11 @@ export function infoLineReadout(
 export interface PositionReadout {
     readonly risk: number;
     readonly reward: number;
-    /** Reward over risk, or null when there is no risk to divide by. */
+    /** Null khi rủi ro là 0. */
     readonly ratio: number | null;
 }
 
-/**
- * What a position tool measures.
- *
- * Risk and reward are distances, so both are positive whichever way the
- * trade points: a short whose stop is above its entry is risking that gap,
- * not minus that gap, and a tool that reported negatives would work for one
- * direction only.
- */
+/** Rủi ro và lời đều là khoảng cách, nên luôn dương ở cả hai chiều. */
 export function positionReadout(
     entry: DrawingAnchor,
     stop: DrawingAnchor,
@@ -119,13 +90,11 @@ export function positionReadout(
     return {
         risk,
         reward,
-        // A stop at the entry is not a trade with infinite reward; it is a
-        // drawing nobody has finished.
+        // Cắt lỗ ngay giá vào: hình chưa vẽ xong, không phải lời vô hạn.
         ratio: risk === 0 ? null : reward / risk,
     };
 }
 
-/** The label a range tool prints, for whichever of the three it is. */
 export function rangeReadout(
     kind: DrawingKind,
     from: DrawingAnchor,
@@ -148,33 +117,22 @@ export function rangeReadout(
 }
 
 /**
- * The angle a trend line is drawn at, in whole degrees.
- *
- * Read from the pixels it is drawn at, not from time and price: a chart's
- * two axes have no shared unit, so "the angle between a day and a dong"
- * means nothing. What a reader calls the angle is the one the line makes on
- * their own screen, and that is a fact about the pixels, which moves with
- * every zoom exactly as the line drawn on top of it does.
- *
- * Negated from the usual direction: screen y grows downward, and a line
- * rising to the right should read as a positive angle the way it would on
- * paper.
+ * Độ, tính từ px trên màn hình nên đổi theo mức phóng. Đổi dấu vì y màn hình tăng xuống: đường đi
+ * lên có góc dương.
  */
 export function angleDegrees(from: { x: number; y: number }, to: { x: number; y: number }): number {
     return Math.round((Math.atan2(from.y - to.y, to.x - from.x) * 180) / Math.PI);
 }
 
-/** A Cypher's three ratios; null where the move it is measured against is nothing. */
 export interface CypherRatios {
-    /** B's retracement of XA (a Cypher wants 0.382 to 0.618). */
+    /** Hồi của XA (0.382 tới 0.618). */
     readonly ab: number | null;
-    /** C's reach from X, as a multiple of XA (1.272 to 1.414). */
+    /** Theo bội số của XA (1.272 tới 1.414). */
     readonly xc: number | null;
-    /** D's retracement of XC (0.786). */
+    /** Hồi của XC (0.786). */
     readonly cd: number | null;
 }
 
-/** The ratios a Cypher pattern is read by, from its five anchors' prices. */
 export function cypherRatios(anchors: readonly DrawingAnchor[]): CypherRatios {
     const [x, a, b, c, d] = anchors.map((anchor) => anchor.price) as [
         number,
@@ -188,11 +146,7 @@ export function cypherRatios(anchors: readonly DrawingAnchor[]): CypherRatios {
     return { ab: ratio(b - a, a - x), xc: ratio(c - x, a - x), cd: ratio(d - c, c - x) };
 }
 
-/**
- * Whether two points make a forecast: a target on a later bar than its
- * source, at another price. One drawn backwards, or calling for no move,
- * says nothing a bar could prove or disprove.
- */
+/** Đích ở nến muộn hơn và khác giá nguồn. */
 export function isForecast(
     source: DrawingAnchor,
     target: DrawingAnchor,
@@ -204,14 +158,11 @@ export function isForecast(
     );
 }
 
-/** How a forecast went: reached, its target's bar closed short of it, or still open. */
 export type ForecastOutcome = 'success' | 'failure' | 'pending';
 
 /**
- * Whether the market reached a forecast's target price after its source bar
- * and by its target's bar: up to a high at or over it, down to a low at or
- * under it. It has failed only once the target's bar has closed without; a
- * target on a bar still to come (or forming) is pending.
+ * Đạt khi giá chạm mức đích sau nến nguồn và không muộn hơn nến đích. Chỉ hỏng khi nến đích đã đóng
+ * mà chưa chạm; nến đích chưa có hay đang chạy thì còn chờ.
  */
 export function forecastOutcome(
     source: DrawingAnchor,
@@ -221,7 +172,7 @@ export function forecastOutcome(
 ): ForecastOutcome {
     const from = Math.round(projection.timeToIndex(source.time));
     const to = Math.round(projection.timeToIndex(target.time));
-    // One saved before isForecast was the rule decides nothing either.
+    // Hình lưu trước khi có `isForecast` có thể không hợp lệ.
     if (!(to > from) || target.price === source.price) return 'pending';
     const up = target.price >= source.price;
     const last = Math.min(to, bars.length - 1);

@@ -8,13 +8,13 @@ import { createRecordingContext, type RecordingContext } from './helpers/recordi
 
 const RECT: Rect = { x: 0, y: 0, width: 800, height: 400 };
 
-/** time -> x and price -> y one to one, so assertions read as coordinates. */
+/** Thời gian là x, giá là y, để đọc phép thử như toạ độ. */
 const projection: DrawingProjection = {
     timeToX: (time) => RECT.x + time,
     priceToY: (price) => RECT.y + price,
     xToTime: (x) => x - RECT.x,
     yToPrice: (y) => y - RECT.y,
-    // These fixtures use linear time, so one bar is one step of it.
+    // Thời gian tuyến tính: một nến là một bước.
     timeToIndex: (time: number) => time / 1_000,
 };
 
@@ -94,7 +94,7 @@ describe('drawDrawings', () => {
                 ],
             });
             draw();
-            // Slope 1 from (100,100): the pane floor at y=400 is reached at x=400.
+            // Độ dốc 1 từ (100, 100): chạm đáy khung y = 400 ở x = 400.
             const end = lines()[0]!;
             expect(end[0]).toBeGreaterThan(300);
             expect(Math.max(end[0]!, end[1]!)).toBeGreaterThanOrEqual(400);
@@ -176,7 +176,7 @@ describe('drawDrawings', () => {
             });
             store.select(selected.id);
             draw();
-            // One handle per anchor of the selected drawing, and none for the other.
+            // Hai tay nắm của hình đang chọn, không có của hình kia.
             expect(recording.callsTo('arc')).toHaveLength(2);
         });
 
@@ -265,8 +265,7 @@ describe('drawDrawings', () => {
         });
     });
 
-    // Review I-1: zoomed in, an anchor can be thousands of pixels off the pane;
-    // the extension must still run out of the pane from the end it extends.
+    // Neo nằm rất xa ngoài khung thì phần kéo dài vẫn phải ra khỏi khung.
     describe('extended with an anchor far off the pane', () => {
         const WIDE: Rect = { x: 0, y: 0, width: 1200, height: 600 };
         const far = { time: -20000, price: 3000 };
@@ -314,7 +313,6 @@ describe('drawDrawings', () => {
         });
     });
 
-    // WP-11 (K-84): a trend line's own options.
     describe('trend line options', () => {
         const anchors = [
             { time: 200, price: 200 },

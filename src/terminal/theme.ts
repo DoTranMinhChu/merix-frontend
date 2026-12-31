@@ -1,13 +1,13 @@
 /**
- * Nền đang mở (`data-theme` trên `<html>`, thiếu hay không có trang là tối) và lúc người dùng đổi nền (`merix:theme`).
- * Hàm trả về của `onTheme` thôi nghe.
+ * `data-theme` trên `<html>` (thiếu là tối) và sự kiện `merix:theme`. Hàm trả về của `onTheme` thôi
+ * nghe.
  */
 import { themeStyles, type ChartTheme } from '@merix/chart';
 
 export const currentTheme = (): ChartTheme =>
     globalThis.document?.documentElement.dataset['theme'] === 'light' ? 'light' : 'dark';
 
-/** Màu dự phòng khi công thức không nêu màu: màu nhấn của nền đang mở. */
+/** Màu dự phòng khi công thức không nêu màu. */
 export const defaultColour = (): string => themeStyles(currentTheme()).line.color;
 
 export function onTheme(tell: (theme: ChartTheme) => void): () => void {

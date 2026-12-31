@@ -1,12 +1,14 @@
-// Phía trang của hộp cát: xếp hàng việc cho một worker và giết nó khi công thức chạy quá lâu.
-// Chỉ import kiểu từ `engine.ts`: bộ biên dịch công thức nằm trong gói của worker, không ở trang.
+// Phía trang của hộp cát: xếp hàng việc cho một worker và giết nó khi công thức chạy quá lâu. Chỉ
+// import kiểu từ `engine.ts`: bộ biên dịch nằm trong gói của worker, không ở trang.
 import type { EngineReply, EngineRequest } from './engine';
 import type { Failure } from './protocol';
 
-/** Tính từ lúc gửi việc cho worker đã nạp xong; ngân sách trong worker (2 giây) thường dừng trước. */
+/**
+ * Tính từ lúc gửi việc cho worker đã nạp xong; ngân sách trong worker (2 giây) thường dừng trước.
+ */
 const RUN_MS = 2_500;
 const BOOT_MS = 10_000;
-/** Đủ cho mọi chương trình đang mở; bản nháp thì mỗi lần gõ là một khoá mới, nên phải có trần. */
+/** Bản nháp mỗi lần gõ là một khoá mới, nên phải có trần. */
 const MAX_TURNS = 100;
 
 export interface ToWorker {
@@ -23,7 +25,7 @@ export type FromWorker =
 
 export interface FormulaHost {
     /**
-     * Không bao giờ bị từ chối: mọi trục trặc là một `Failure`.
+     * Không reject: mọi trục trặc là một `Failure`.
      *
      * Việc mới thay việc đang chờ cùng `slot`; việc bị thay trả `superseded` ngay.
      */
@@ -49,9 +51,9 @@ export const spawnFormulaWorker = () =>
 export function createFormulaHost(spawn: () => Worker): FormulaHost {
     const queue: Job[] = [];
     /**
-     * Chương trình đã làm chết worker, và lý do. Cố ý từ chối nó với mọi tham số tới khi người đọc bấm
-     * thử lại: nếu tính theo từng bộ tham số thì kéo một tham số sẽ làm treo worker hết lần này tới lần
-     * khác, và các công thức khác phải chờ.
+     * Chương trình đã làm chết worker, và lý do. Từ chối nó với mọi tham số tới khi người đọc bấm
+     * thử lại: nếu tính theo từng bộ tham số thì kéo một tham số sẽ làm treo worker hết lần này tới
+     * lần khác.
      */
     const bad = new Map<string, Failure>();
     /** Các gói worker hiện tại đang giữ, theo câu trả lời gần nhất của nó. */
@@ -87,9 +89,9 @@ export function createFormulaHost(spawn: () => Worker): FormulaHost {
               ? 'check'
               : 'debug';
     /**
-     * Lấy khỏi hàng việc của chương trình đã lâu chưa tới lượt nhất, để một công thức luôn chạy hết
-     * giờ không chiếm phần của các công thức khác. Chưa chạy bao giờ thì tính từ lúc vào hàng: nếu
-     * được ưu tiên hơn thì một bản nháp đang gõ, mỗi phím một khoá mới, sẽ luôn chen lên trước.
+     * Lấy việc của chương trình đã lâu chưa tới lượt nhất, để một công thức luôn chạy hết giờ không
+     * chiếm phần của các công thức khác. Chưa chạy lần nào thì tính từ lúc vào hàng: nếu được ưu
+     * tiên hơn thì bản nháp đang gõ, mỗi phím một khoá mới, sẽ luôn chen lên trước.
      */
     const take = (): Job => {
         const waited = ({ request, since }: Job) => turns.get(groupOf(request)) ?? since;
@@ -99,7 +101,9 @@ export function createFormulaHost(spawn: () => Worker): FormulaHost {
         );
         return queue.splice(at, 1)[0]!;
     };
-    /** Tính lượt lúc xong chứ không lúc bắt đầu: ai vào hàng trong lúc nó chạy thì được trước nó. */
+    /**
+     * Tính lượt lúc xong chứ không lúc bắt đầu: ai vào hàng trong lúc nó chạy thì được trước nó.
+     */
     const finish = (): Job | null => {
         const done = job;
         job = null;
@@ -122,7 +126,7 @@ export function createFormulaHost(spawn: () => Worker): FormulaHost {
         debugKey = null;
     };
 
-    /** Worker chết khi đang chạy: việc đang chạy chịu trách nhiệm, hàng đợi sang worker mới. */
+    /** Việc đang chạy chịu trách nhiệm, hàng đợi sang worker mới. */
     const kill = (reason: Failure['reason']) => {
         const failed = finish();
         const reply = failure(reason);
@@ -135,7 +139,7 @@ export function createFormulaHost(spawn: () => Worker): FormulaHost {
         next();
     };
 
-    /** Worker không nạp được: không phải lỗi của công thức nào, và thử lại ngay thì cũng vậy. */
+    /** Worker không nạp được: không phải lỗi của công thức nào, và thử lại ngay cũng vô ích. */
     const refuse = () => {
         drop();
         for (const waiting of queue.splice(0)) waiting.resolve(failure('crashed'));

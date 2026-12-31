@@ -1,7 +1,5 @@
-/*
- * Trang cảnh báo của thanh bên, nạp cùng chunk của `AlertsPanel`. Nút, tab và ô chọn dùng lớp chung của
- * `shell.css`; nhãn của ô nhập dùng kiểu của bảng thuộc tính (`props-*`).
- */
+/* Nạp cùng chunk của `AlertsPanel`. Nút, tab và ô chọn dùng lớp chung của `shell.css`; nhãn của ô
+   nhập dùng `props-*`. */
 
 .alerts-panel {
     display: flex;
@@ -75,9 +73,6 @@
     flex-direction: column;
     gap: var(--sp-2);
 }
-
-/* ------------------------------------------------------------- danh sách
-   Như bảng giá: mã thành một cột thẳng hàng, bên phải là điều kiện rồi trạng thái. */
 
 .alert-list {
     display: grid;
@@ -164,8 +159,7 @@
     align-self: auto;
 }
 
-/* ------------------------------------------------------------- biểu mẫu
-   `--covered`: phần dưới của khung cuộn mà bàn phím điện thoại đang che (`followKeyboard`). */
+/* `--covered`: phần dưới của khung cuộn mà bàn phím điện thoại đang che (`followKeyboard`). */
 
 .alert-form {
     display: flex;

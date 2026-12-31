@@ -5,10 +5,7 @@ import { editorEn, editorT, editorVi, type EditorKey } from './editor';
 const keys = Object.keys(editorVi) as EditorKey[];
 const placeholders = (s: string) => [...s.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
-/**
- * Mọi mã ở bảng "Lỗi khi đăng" của kế hoạch 3a, năm mã của mức chia sẻ, ba mã khi chỉ báo không còn hay bản gửi sai, và các
- * lỗi phía trình duyệt.
- */
+/** Mọi mã lỗi của lần đăng, kể cả lỗi phía trình duyệt. */
 const PUBLISH_ERRORS = `SLUG_INVALID SLUG_RESERVED VERSION_INVALID TEXT_INVALID SOURCE_TOO_LARGE
     RATE_LIMITED COMPILER_UNAVAILABLE SOURCE_INVALID SOURCE_TOO_COMPLEX FOREIGN_UNSUPPORTED
     SOURCE_ALREADY_PUBLISHED IMPORT_NOT_FOUND IMPORT_REMOVED IMPORT_TOO_LARGE SOURCE_NOT_OPEN

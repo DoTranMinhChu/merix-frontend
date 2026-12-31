@@ -1,4 +1,3 @@
-// Chép nguyên từ broker_intelligence `frontend/test/layout-mode.test.ts` ở commit `750b1eb`; đã sửa: đường import, thêm ca điện thoại nằm ngang.
 import { describe, expect, it } from 'vitest';
 import { LAYOUT_QUERIES, isDrawerMode, layoutModeFor, readLayoutMode } from './layout-mode';
 
@@ -18,8 +17,7 @@ describe('the layout mode', () => {
         });
 
         it("leaves a short mouse window at its width's mode", () => {
-            // A laptop browser window dragged short is not a phone: it still has a
-            // mouse, a keyboard and the width for the docked sidebar.
+            // Cửa sổ laptop bị kéo thấp không phải là điện thoại: vẫn có chuột và đủ bề rộng.
             expect(layoutModeFor({ width: 1280, height: 420, coarse: false })).toBe('desktop');
             expect(layoutModeFor({ width: 750, height: 420, coarse: false })).toBe('tablet');
         });
@@ -41,7 +39,7 @@ describe('the layout mode', () => {
     });
 
     describe("from the browser's media queries", () => {
-        /** A matchMedia that answers from a fixed screen, the way a browser would. */
+        /** `matchMedia` trả lời theo một màn hình cố định, như trình duyệt. */
         function screen(width: number, height: number, coarse: boolean) {
             return (query: string): { matches: boolean } => {
                 const matches = (part: string): boolean => {

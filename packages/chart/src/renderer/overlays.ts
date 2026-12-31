@@ -1,22 +1,16 @@
 import type { Rect } from '../types.js';
 import { CHART_FONT_FAMILY } from './font.js';
 
-/**
- * Chart overlays drawn over the bars: watermark, previous-close line, range
- * labels, session bands, event markers. Each is pure drawing over a rect and
- * a few numbers, with no access to the series.
- */
-
 export interface WatermarkOptions {
     readonly symbol: string;
     readonly timeframe: string;
     readonly color: string;
 }
 
-/** How much of the pane's height the watermark's first line takes. */
+/** Phần chiều cao khung của dòng đầu. */
 const WATERMARK_SIZE = 0.16;
 
-/** Faint enough to read the candles through. */
+/** Đủ mờ để không che nến. */
 const WATERMARK_ALPHA = 0.06;
 
 export function drawWatermark(
@@ -46,14 +40,10 @@ export function drawWatermark(
 }
 
 export interface PreviousCloseOptions {
-    /** Where the line goes, in pane pixels. */
+    /** Px trong khung. */
     readonly y: number;
     readonly color: string;
-    /**
-     * Kept for callers that still pass it; no longer drawn in the plot. The
-     * price belongs in a box on the axis, where every other level's price is —
-     * text at the plot's left edge sat on top of the bars it was describing.
-     */
+    /** Không còn được vẽ; giữ cho nơi gọi cũ. */
     readonly label?: string;
 }
 
@@ -62,8 +52,7 @@ export function drawPreviousClose(
     rect: Rect,
     options: PreviousCloseOptions,
 ): void {
-    // Off-screen means not drawn. A line clamped to the edge is a line a
-    // reader reads as a level that is not there.
+    // Ngoài khung thì không vẽ, không kẹp vào mép.
     if (options.y < rect.y || options.y > rect.y + rect.height) return;
 
     ctx.save();
@@ -82,13 +71,13 @@ export function drawPreviousClose(
 }
 
 export interface PriceLineDrawOptions {
-    /** Where the line goes, in pane pixels. */
+    /** Px trong khung. */
     readonly y: number;
     readonly color: string;
     readonly label?: string;
 }
 
-/** A solid level across the plot, its label (if any) over the right end. */
+/** Nhãn đặt ở đầu phải. */
 export function drawPriceLine(
     ctx: CanvasRenderingContext2D,
     rect: Rect,
@@ -127,7 +116,7 @@ export interface RangeLabelsOptions {
     readonly color: string;
 }
 
-/** Labels the high and low of what's on screen, at the bar where they happened. */
+/** Đặt tại nến có giá ấy. */
 export function drawRangeLabels(
     ctx: CanvasRenderingContext2D,
     rect: Rect,
@@ -152,13 +141,12 @@ export function drawRangeLabels(
 }
 
 export interface EventMarker {
-    /** Pane pixels. */
+    /** Px trong khung. */
     readonly x: number;
     readonly label: string;
     readonly color: string;
 }
 
-/** Draws dividend/split/earnings markers along the bottom of the pane. */
 export function drawEventMarkers(
     ctx: CanvasRenderingContext2D,
     rect: Rect,
@@ -189,7 +177,7 @@ export function drawEventMarkers(
     ctx.restore();
 }
 
-/** Keep a label inside the pane, so the one at the edge is still readable. */
+/** Giữ nhãn ở mép nằm trọn trong khung. */
 function clampX(x: number, rect: Rect): number {
     const margin = 20;
     return Math.min(Math.max(x, rect.x + margin), rect.x + rect.width - margin);

@@ -1,11 +1,7 @@
 /**
- * Tìm mã và lấy giá nhanh cho terminal, qua proxy `/api/market?kind=snapshot`. Lọc chạy ở máy
- * chủ (`market-snapshot`), nên tìm tên còn phân biệt dấu ("hoa phat" chưa ra "Hòa Phát"); tìm
- * theo mã thì được. `market-snapshot` lọc đúng một `level` mỗi lượt, nên muốn đủ chỉ số, cổ
- * phiếu và ngành thì hỏi ba lượt song song.
- *
- * `rankRecent` dựa trên broker_intelligence `data/symbol-search.ts` (`750b1eb`); đã sửa: kiểu
- * `Instrument` thành `{ symbol: string }`.
+ * Lọc chạy ở máy chủ nên tìm tên còn phân biệt dấu ("hoa phat" chưa ra "Hòa Phát").
+ * `market-snapshot` lọc đúng một `level` mỗi lượt, nên muốn đủ chỉ số, cổ phiếu và ngành thì hỏi ba
+ * lượt song song.
  */
 import type { MarketAsset, MarketSnapshot } from '@core/api/market';
 import type { AssetLevel } from '@core/api/types';
@@ -21,10 +17,11 @@ export interface SymbolHit {
     readonly sector: string | null;
 }
 
-/** Thứ tự gộp khi tìm mọi loại: chỉ số trước, rồi cổ phiếu, rồi ngành. */
+/** Thứ tự gộp khi tìm mọi loại. */
 const LEVELS: readonly SymbolKind[] = ['MARKET', 'STOCK', 'SECTOR'];
 const MAX_QUERY = 120;
-// 90 mã × 21 ký tự (mã dài nhất 20 và dấu phẩy) < 2.000 ký tự, giới hạn mỗi tham số của proxy `/api/market`.
+// 90 mã × 21 ký tự (mã dài nhất 20 và dấu phẩy) < 2.000 ký tự, giới hạn mỗi tham số của proxy
+// `/api/market`.
 export const BATCH = 90;
 
 const snapshot = (params: Record<string, string>, signal?: AbortSignal) =>
@@ -91,10 +88,10 @@ export async function fetchQuotes(
 
 type Named = Pick<SymbolHit, 'symbol' | 'name' | 'exchange'>;
 
-// Tên công ty và sàn ít đổi: nhớ cho cả phiên, một mã đã gặp không tốn lượt gọi nào.
+// Ít đổi: nhớ cho cả phiên.
 const names = new Map<string, Promise<Named>>();
 
-/** Tên đầy đủ và sàn của một mã (rỗng nếu không có); lỗi thì không nhớ, lần sau hỏi lại. */
+/** Rỗng nếu không có; lỗi thì không nhớ, lần sau hỏi lại. */
 export function symbolName(symbol: string): Promise<Named> {
     let known = names.get(symbol);
     if (known === undefined) {
@@ -111,7 +108,7 @@ export function symbolName(symbol: string): Promise<Named> {
     return known;
 }
 
-/** Ghi tên đã biết (từ kết quả tìm) để nút mã khỏi hỏi lại. */
+/** Ghi tên đã biết từ kết quả tìm để nút mã khỏi hỏi lại. */
 export function rememberName(hit: Named): void {
     names.set(hit.symbol, Promise.resolve(hit));
 }
@@ -120,20 +117,14 @@ export async function listSectors(
     signal?: AbortSignal,
 ): Promise<readonly { code: string; name: string }[]> {
     const page = await snapshot({ level: 'SECTOR', limit: '100' }, signal);
-    // Như `index.astro`: mã ngành là `sector`, không có thì bỏ tiền tố `ICB` của mã.
+    // Mã ngành là `sector`, không có thì bỏ tiền tố `ICB` của mã.
     return page.items.map((s) => ({
         code: s.sector ?? s.symbol.replace(/^ICB/, ''),
         name: s.name,
     }));
 }
 
-/**
- * Favourites first, then recents, then the rest.
- *
- * A favourite is a standing decision; a recent is an accident of what you
- * looked at last. Putting an accident above a decision is how a search panel
- * stops being useful by the end of a morning.
- */
+/** Ưa thích trước, rồi gần đây, rồi phần còn lại. */
 export function rankRecent<T extends { symbol: string }>(
     instruments: readonly T[],
     recent: readonly string[],
@@ -149,7 +140,7 @@ export function rankRecent<T extends { symbol: string }>(
         return Number.MAX_SAFE_INTEGER;
     };
 
-    // A stable sort, so everything unranked keeps the order it came in.
+    // Sắp ổn định: các mã không được xếp hạng giữ thứ tự ban đầu.
     return [...instruments]
         .map((instrument, index) => ({ instrument, index, rank: rank(instrument) }))
         .sort((left, right) => left.rank - right.rank || left.index - right.index)

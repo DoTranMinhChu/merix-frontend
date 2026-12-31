@@ -1,6 +1,6 @@
 /**
- * Ảnh chụp biểu đồ: ảnh của engine thêm dải tiêu đề (chú giải là DOM nên không vào ảnh), rồi tải
- * xuống hay chép vào clipboard. Không `fetch(dataURL)`: CSP `connect-src` chặn.
+ * Ảnh của engine thêm dải tiêu đề, vì chú giải là DOM nên không vào ảnh. Không `fetch(dataURL)`:
+ * CSP `connect-src` chặn.
  */
 import { useTranslations, type Locale } from '@core/i18n';
 import type { ChartCell } from '../chartCell';
@@ -13,7 +13,9 @@ import { writeDate } from './navigation';
 
 const STRIP = 28;
 
-/** `scale`: điểm ảnh trên mỗi điểm CSS của ảnh engine, để dải và chữ không bé đi trên màn nét cao. */
+/**
+ * `scale`: điểm ảnh trên mỗi điểm CSS của ảnh engine, để dải và chữ không bé đi trên màn nét cao.
+ */
 export function snapshotCanvas(
     chartImage: HTMLCanvasElement | HTMLImageElement,
     title: string,
@@ -44,7 +46,7 @@ export function snapshotFileName(symbol: string, timeframe: string, now: number)
     return `${symbol}_${timeframe}_${dayOf(now).replaceAll('-', '')}.png`;
 }
 
-/** Ảnh engine (`chart.toDataURL()`) thành canvas có tiêu đề. */
+/** `url` từ `chart.toDataURL()`. */
 export async function captureChart(url: string, title: string): Promise<HTMLCanvasElement> {
     const image = new Image();
     image.src = url;
@@ -78,10 +80,7 @@ export async function copyCanvas(canvas: HTMLCanvasElement): Promise<boolean> {
     }
 }
 
-/**
- * Chụp biểu đồ của ô: chép vào clipboard (`copy`, không được thì tải xuống) hay tải xuống. Trả về
- * khoá thông báo cần hiện; ném lỗi khi không tạo được ảnh.
- */
+/** `copy` không được thì tải xuống. Trả khoá thông báo cần hiện; ném lỗi khi không tạo được ảnh. */
 export async function takeImage(
     cell: ChartCell,
     slot: ChartSlot,

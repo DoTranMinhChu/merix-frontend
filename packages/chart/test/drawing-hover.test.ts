@@ -10,14 +10,13 @@ import {
 } from './helpers/recording-context.js';
 import { makeBars } from './helpers/fixtures.js';
 
-/** Tracks which drawing the pointer is over, before a click selects it. */
 describe('hovering a drawing', () => {
     let container: HTMLElement;
     let raf: FakeRaf;
     let chart: IChart;
     let recorder: RecordingContext;
 
-    /** Draw one the way a pointer does, since that is the only way in. */
+    /** Vẽ bằng con trỏ, vì không có cách nào khác. */
     function addLine(price: number): string {
         const drawings = chart.drawings();
         const y = chart.priceScale().priceToY(price);
@@ -84,8 +83,7 @@ describe('hovering a drawing', () => {
         container.dispatchEvent(new window.PointerEvent('pointerleave', { bubbles: true }));
         raf.tick();
 
-        // Otherwise a drawing stays lit while the reader is looking elsewhere, and
-        // the next click seems to come from nowhere.
+        // Con trỏ rời đi thì hình không được sáng tiếp.
         expect(chart.drawings().hoveredId()).toBeNull();
     });
 
@@ -104,7 +102,6 @@ describe('hovering a drawing', () => {
         chart.drawings().update(id, { visible: false });
         move(400, chart.priceScale().priceToY(1200));
 
-        // Nothing is drawn there, so nothing should light up there.
         expect(chart.drawings().hoveredId()).toBeNull();
     });
 
@@ -120,8 +117,7 @@ describe('hovering a drawing', () => {
         chart.resize(900, 500);
         raf.tick();
 
-        // Something about how it is stroked has to change, or the reader has no
-        // way to tell which one the click will take.
+        // Nét phải khác đi khi con trỏ ở trên.
         expect(recorder.assignmentsTo('lineWidth').length).toBeGreaterThanOrEqual(plain);
         expect(chart.drawings().hoveredId()).not.toBeNull();
     });
@@ -130,9 +126,7 @@ describe('hovering a drawing', () => {
         addLine(1200);
         const second = addLine(1201);
 
-        // Two lines a pixel apart. Whichever one the hit test picks, the
-        // highlight has to be that one — a highlight on anything else tells the
-        // reader the click will do something it will not.
+        // Hai đường cách nhau một px: hình sáng lên phải đúng là hình sẽ được bấm trúng.
         const y = chart.priceScale().priceToY(1201);
         move(400, y);
         const lit = chart.drawings().hoveredId();

@@ -309,7 +309,7 @@ describe('ContextMenu', () => {
         open(null);
         const check = () => screen.getByRole('menuitemcheckbox', { name: t('menu.volume') });
         expect(check().getAttribute('aria-checked')).toBe('true');
-        // Dấu ✓ như menu liên kết của thanh trên: ẩn với trình đọc, tên chỉ là "Khối lượng".
+        // Dấu ✓ ẩn với trình đọc màn hình, tên chỉ là "Khối lượng".
         expect(check().querySelector('.menu-check[aria-hidden="true"]')?.textContent).toBe('✓');
         // Mũi tên đi qua cả mục bật tắt.
         const all = [...screen.getByRole('menu').querySelectorAll('button')];
@@ -426,7 +426,7 @@ describe('ContextMenu', () => {
     it("a cell's menu acts on its own cell, and closing for another menu keeps focus", async () => {
         const { open, drawings, host, b, store } = setup([shape('a')], 'ready', [shape('x')]);
         open('a');
-        // Cell B's menu opens while A is still the active cell (a touch hold gives B no focus).
+        // Menu của ô B mở trong khi A vẫn là ô đang chọn (nhấn giữ không cho B tiêu điểm).
         b!.open('x');
         expect(screen.getAllByRole('menu')).toHaveLength(1);
         expect(document.activeElement).not.toBe(host);

@@ -1,20 +1,20 @@
-/** Client trình duyệt của `/api/account/*`. Không ném: mọi lỗi là một `Result`. */
+/** Client của `/api/account/*`. Không ném: mọi lỗi là một `Result`. */
 import type { ServerList, SyncSnapshot } from './plan';
 import type { DocRef } from './units';
 
 export type Result<T> =
     | { ok: true; data: T }
-    /** `retryAfter`: giây phải chờ; client này chỉ đọc nó ở 429. */
+    /** Giây phải chờ; chỉ đọc ở 429. */
     | { ok: false; status: number; code: string; retryAfter?: number };
 
-/** 401 vì phiên là của tài khoản khác với trang: thử lại không bao giờ được. */
+/** Phiên là của tài khoản khác với trang: thử lại vô ích. */
 export const ACCOUNT_MISMATCH = 'ACCOUNT_MISMATCH';
 
 const NETWORK = { ok: false, status: 0, code: 'NETWORK' } as const;
 /** Đồng bộ gọi mạng khi đang giữ khoá chung của mọi tab: request treo không được giữ nó mãi. */
 const TIMEOUT_MS = 15_000;
 const SNAPSHOT_TIMEOUT_MS = 30_000;
-/** Đường truyền chậm nhất còn phục vụ (10 KB/s): thân lớn được thêm giờ theo mức này. */
+/** Đường truyền chậm nhất còn phục vụ: thân lớn được thêm giờ theo mức này. */
 const SLOWEST_BYTES_PER_MS = 10;
 /** Tải về thì không biết trước cỡ: đủ cho một tài liệu ở trần 1 MiB. */
 const DOWNLOAD_TIMEOUT_MS = 105_000;
@@ -26,8 +26,8 @@ async function call<T>(
     keepalive?: boolean,
     timeoutMs = Math.max(TIMEOUT_MS, Math.ceil((body?.length ?? 0) / SLOWEST_BYTES_PER_MS)),
 ): Promise<Result<T>> {
-    // Cookie là chung của mọi tab, còn trang thuộc về một tài khoản: nói rõ để proxy từ chối khi
-    // người khác đã đăng nhập ở tab khác.
+    // Cookie là chung của mọi tab: gửi kèm tài khoản của trang để proxy từ chối khi tab khác đã đổi
+    // người.
     const account = document.documentElement.dataset.account;
     if (!account) return { ok: false, status: 401, code: ACCOUNT_MISMATCH };
     try {

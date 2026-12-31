@@ -115,7 +115,7 @@ describe('BarSeriesStore', () => {
         });
 
         it('does not scan linearly', () => {
-            // 100k bars: a linear scan would be visible against a binary search budget.
+            // Đủ lớn để duyệt tuần tự vượt giới hạn thời gian, còn tìm nhị phân thì không.
             store.setData(makeBars(100_000));
             const started = performance.now();
             for (let i = 0; i < 1_000; i += 1) store.indexOfTime(Math.random() * 1e13);
@@ -149,7 +149,7 @@ describe('BarSeriesStore', () => {
         it('updateLast replaces the final bar and keeps length', () => {
             const bars = makeBars(5);
             store.setData(bars);
-            // A forming bar whose price has run up to the session high.
+            // Nến đang chạy có giá lên tới đỉnh.
             const revised = { ...bars[4]!, close: bars[4]!.high, isClosed: false };
             store.updateLast(revised);
             expect(store.length).toBe(5);

@@ -1,9 +1,3 @@
-// Dựa trên broker_intelligence `frontend/test/replay.test.ts` (`750b1eb`); đã sửa: đổi import, bỏ
-// các ca của `mergeBar` (3), `liveStep` (3) và phiên kế tiếp (3), vì MERIX chỉ có giá ngày, không
-// có nến trực tiếp.
-//
-// Bar replay: the chart never reveals a bar past the cursor, and the cursor
-// never runs past the data.
 import { describe, expect, it } from 'vitest';
 import {
     REPLAY_SPEEDS,
@@ -119,7 +113,6 @@ describe('stopping', () => {
     });
 });
 
-// WP-21: the scrubber.
 describe('moving the cursor by hand', () => {
     it('goes to the bar asked for, within the bars there are', () => {
         expect(seek(started(), 80).index).toBe(80);

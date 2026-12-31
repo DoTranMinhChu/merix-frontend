@@ -1,6 +1,6 @@
 /**
- * Hai bảng kiểm thử, cảnh báo, và những gì chúng hỏi về terminal. Mỗi bảng nạp khi mở lần đầu,
- * rồi chỉ ẩn đi ở thẻ khác để không mất kết quả; chỗ chứa đóng thì gỡ cả. Luôn nạp chậm (`lazy`).
+ * Mỗi bảng nạp khi mở lần đầu, rồi chỉ ẩn đi ở thẻ khác để không mất kết quả; chỗ chứa đóng thì gỡ
+ * cả.
  */
 import { createEffect, createMemo, createSignal, lazy, onCleanup, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
@@ -31,9 +31,8 @@ export interface ToolsProps {
     /** Thẻ đang mở ở chỗ chứa; có thể không phải là một trong hai bảng. */
     show: PanelTab | ToolKind | undefined;
     asks: ToolAsks;
-    /** Bảng đã gỡ: bỏ yêu cầu của nó, kẻo lần mở sau làm lại. */
+    /** Bảng đã gỡ: bỏ yêu cầu của nó, nếu không lần mở sau làm lại. */
     onGone(kind: ToolKind): void;
-    /** Đã mở một mã trên biểu đồ. */
     onPicked?(): void;
     onFail(): void;
 }

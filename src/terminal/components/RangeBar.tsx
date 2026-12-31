@@ -1,9 +1,3 @@
-/**
- * Thanh mốc thời gian dưới mỗi ô. Dựa trên broker_intelligence `components/RangeBar.tsx`
- * (`750b1eb`); đã sửa: sáu mốc của MERIX, không đồng hồ, không gập thành menu. Bên trái là mốc và
- * nút "Tới ngày"; bên phải ba công tắc thang giá hay dùng nhất (%, log, tự khớp), để khỏi mở menu
- * trục giá. Chữ mốc lấy từ catalog chính (`chart.range.*`), như thanh công cụ của trang mã.
- */
 import { createSignal, For, type JSX } from 'solid-js';
 import type { PriceScaleMode } from '@merix/chart';
 import { useTranslations, type Locale } from '@core/i18n';
@@ -13,14 +7,13 @@ import type { RangeId } from '../workspace/storage';
 import { Icon } from './icons';
 
 export interface RangeBarProps {
-    /** null: ô đang hiện khoảng không theo mốc (liên kết, tới ngày), không mốc nào sáng. */
+    /** null: ô đang hiện khoảng không theo mốc, không mốc nào sáng. */
     range: RangeId | null;
     locale: Locale;
     onRange(r: RangeId): Promise<void>;
     scaleMode: PriceScaleMode;
-    /** Thang giá chính đang tự khớp; không lưu. */
     autoScaled: boolean;
-    /** Bật tắt thang của nút (`toggleScaleMode`): bấm lại nút đang sáng thì về tuyến tính. */
+    /** Bấm lại nút đang sáng thì về tuyến tính. */
     onScaleMode(mode: 'logarithmic' | 'percentage'): void;
     /** Ô đang so sánh: thang khoá ở phần trăm, hai công tắc tắt. */
     scaleLocked?: boolean;
@@ -40,7 +33,6 @@ export function RangeBar(props: RangeBarProps): JSX.Element {
         setBusy(true);
         void done.then(() => setBusy(false));
     };
-    // Hai công tắc thang, cùng quy tắc với Alt+L và Alt+P (`toggleScaleMode`); khoá khi so sánh.
     const switches = [
         { mode: 'percentage', label: tt('scale.percent'), text: '%' },
         { mode: 'logarithmic', label: tt('scale.log'), text: 'log' },
@@ -48,7 +40,7 @@ export function RangeBar(props: RangeBarProps): JSX.Element {
     return (
         <div
             class="range-bar"
-            // Cuộn khi nhận tiêu điểm của trình duyệt bỏ qua `scroll-padding`: tự cuộn để mốc ra
+            // Trình duyệt cuộn khi nhận tiêu điểm mà bỏ qua `scroll-padding`: tự cuộn để mốc ra
             // khỏi nhóm công tắc dính bên phải.
             onFocusIn={(e) =>
                 (e.target as HTMLElement).scrollIntoView({ block: 'nearest', inline: 'nearest' })

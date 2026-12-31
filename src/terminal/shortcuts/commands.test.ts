@@ -1,7 +1,3 @@
-/**
- * Dựa trên broker_intelligence `frontend/test/commands.test.ts` (`750b1eb`); đã sửa: bỏ chủ đề,
- * ngôn ngữ, cảnh báo, chỉ báo tự viết và thư viện; mã tìm ở máy chủ nên không còn ca lọc mã.
- */
 // @vitest-environment happy-dom
 import { describe, expect, it, vi } from 'vitest';
 import { TOOL_GROUPS } from '../drawings/groups';

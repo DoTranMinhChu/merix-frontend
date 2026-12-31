@@ -1,13 +1,9 @@
-/**
- * `watchTextEdits` tách khỏi `NoteEditor.tsx`: ô gắn nó ngay, còn ô sửa chữ nạp chậm (ngân sách tải
- * của `/chart`).
- */
+/** Tách khỏi `NoteEditor.tsx`: ô gắn nó ngay, còn ô sửa chữ nạp chậm. */
 import { TEXT_KINDS, type IDrawings } from '@merix/chart';
 
 /**
- * Gọi `open(id)` khi một hình chữ trống vừa được đặt (engine thêm hình rồi chọn nó), hay khi nhấn
- * đúp lên một hình chữ không khoá; nhấn đúp lên hình khác (kể cả chữ đã khoá) gọi `properties(id)`.
- * Trả hàm gỡ.
+ * Gọi `open(id)` khi một hình chữ trống vừa được đặt, hay khi nhấn đúp lên một hình chữ không khoá;
+ * nhấn đúp lên hình khác (kể cả chữ đã khoá) gọi `properties(id)`. Trả hàm gỡ.
  */
 export function watchTextEdits(
     d: IDrawings,

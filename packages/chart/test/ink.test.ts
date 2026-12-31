@@ -46,7 +46,7 @@ describe('inkOn: a stored colour as it is drawn on a background', () => {
 });
 
 describe('a colour a formula names in another CSS form', () => {
-    /** What Edge gives back from `fillStyle` for each form. */
+    /** Giá trị trình duyệt trả lại từ `fillStyle` cho mỗi dạng. */
     const READ: Record<string, string> = {
         '#010203': '#010203',
         White: '#ffffff',
@@ -56,7 +56,7 @@ describe('a colour a formula names in another CSS form', () => {
         'rgb(34,197,94)': '#22c55e',
     };
 
-    /** `inkOn` of a page: the probe is made once, so each test takes a fresh module. */
+    /** Canvas thử chỉ tạo một lần trong module, nên mỗi test nạp module mới. */
     async function onPage() {
         let read = '#000000';
         const context = {

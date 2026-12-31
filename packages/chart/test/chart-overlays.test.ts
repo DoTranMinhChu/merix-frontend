@@ -24,7 +24,6 @@ const POSITION = {
     y: 200,
 };
 
-/** Overlays drawn on top of the bars: crosshair, watermark, previous close, range labels, session bands, event markers, and countdown. */
 describe('chart overlays', () => {
     describe('crosshair modes (CVS-06)', () => {
         function strokesFor(mode: 'cross' | 'dot' | 'arrow' | 'hidden'): number {
@@ -102,7 +101,7 @@ describe('chart overlays', () => {
         });
 
         it('stays out of the pane when the price is off-screen', () => {
-            // Off-screen prices are not clamped into view as a fake level.
+            // Giá ngoài khung không bị kẹp vào mép.
             const recording = createRecordingContext();
             drawPreviousClose(recording.ctx, PLOT, { y: -40, color: '#888', label: '99.5' });
             expect(recording.calls.filter((call) => call.method === 'stroke')).toHaveLength(0);
@@ -159,7 +158,6 @@ describe('chart overlays', () => {
         });
 
         it('is nothing once the bar has closed', () => {
-            // Never returns a negative countdown.
             expect(countdownTo(61_000, 61_000)).toBeNull();
             expect(countdownTo(62_000, 61_000)).toBeNull();
         });
@@ -173,7 +171,6 @@ describe('chart overlays', () => {
         });
 
         it('reads as days over one', () => {
-            // Switches to a day count rather than large hour totals.
             expect(formatCountdown(2 * 86_400_000 + 3_600_000)).toBe('2d 1h');
         });
 

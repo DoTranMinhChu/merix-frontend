@@ -1,8 +1,6 @@
-/** Milliseconds left, or null once the bar has closed. */
 export function countdownTo(now: number, closesAt: number): number | null {
     const left = closesAt - now;
-    // Never negative: a countdown that runs past zero is a clock a reader stops
-    // trusting, and "-00:04" means nothing.
+    // Null khi đã hết giờ, không trả số âm.
     return left > 0 ? left : null;
 }
 
@@ -10,10 +8,7 @@ function pad(value: number): string {
     return String(value).padStart(2, '0');
 }
 
-/**
- * Formats remaining time at decreasing precision: days+hours past a day,
- * otherwise minutes:seconds (or hours:minutes:seconds), zero-padded.
- */
+/** Quá một ngày: ngày và giờ; không thì giờ:phút:giây hoặc phút:giây. */
 export function formatCountdown(remainingMs: number): string {
     const total = Math.max(0, Math.floor(remainingMs / 1_000));
 

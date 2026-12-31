@@ -12,54 +12,40 @@ import {
 } from './types.js';
 import type { Rect } from '../types.js';
 
-/** Pointer distance, in pixels, that still counts as touching a drawing. */
 export const HIT_TOLERANCE = 6;
 
-/** How far right of its entry a position tool stays grabbable. */
 const POSITION_HIT_WIDTH = 160;
 
-/** How far above its anchor an annotation stands. */
 export const ANNOTATION_HEIGHT = 24;
 
-/** Annotations drawn on a stem above their anchor rather than at it. */
 export const STANDS_ABOVE_ANCHOR: ReadonlySet<string> = new Set(['note', 'signpost', 'flag']);
 
-/** Radius of a selection handle as drawn for a mouse, in pixels. */
+/** Px. */
 export const HANDLE_RADIUS = 5;
 
-/** Drawn bigger under a finger, so the target can be seen around the fingertip. */
+/** To hơn để thấy quanh đầu ngón tay. */
 export const TOUCH_HANDLE_RADIUS = 7;
 
-/** How near counts as touching: the body of a drawing, and one of its handles. */
 export interface HitTolerance {
-    /** Distance from a line or edge, in pixels. */
     readonly line: number;
-    /** Distance from an anchor's centre that grabs its handle, in pixels. */
+    /** Px, tính từ tâm neo. */
     readonly handle: number;
-    /**
-     * How far a press may wander and still be a click: below it a press on a
-     * drawing selects without moving it, and a press with a tool armed places
-     * a point rather than dragging out a shape.
-     */
+    /** Px. Ấn mà xê dịch ít hơn mức này vẫn là bấm: chọn hình không dời, hay đặt một điểm. */
     readonly slop: number;
 }
 
-/** A mouse is precise to the pixel; a wide target would steal clicks meant for the bars. */
+/** Hẹp, để không lấy mất cú bấm vào nến. */
 export const MOUSE_TOLERANCE: HitTolerance = {
     line: HIT_TOLERANCE,
     handle: HANDLE_RADIUS + HIT_TOLERANCE / 2,
     slop: 3,
 };
 
-/**
- * A fingertip covers ~40px and hides what it is on, so a finger 15px off a
- * handle is on it as far as its owner can tell (K-20).
- */
+/** Rộng, vì đầu ngón tay che mất chỗ nó chạm. */
 export const TOUCH_TOLERANCE: HitTolerance = { line: 22, handle: 20, slop: 6 };
 
 export interface HitResult {
     readonly drawingId: string;
-    /** Index of the anchor under the pointer, or null when only the body was hit. */
     readonly handle: number | null;
 }
 
@@ -70,18 +56,15 @@ export interface Point {
 
 export const DEFAULT_FONT_FAMILY = 'system-ui, -apple-system, sans-serif';
 
-/** How wide a run of text is in a CSS font, as a canvas measures it. */
+/** Bề rộng px của chữ theo phông CSS. */
 export type TextMeasure = (text: string, font: string) => number;
 
-/** The font a drawing's text is written in: one string for the renderer and the measure. */
+/** Một chuỗi phông chung cho phần vẽ và phần đo. */
 export function noteFont(style: DrawingStyle, family: string = DEFAULT_FONT_FAMILY): string {
     return `${style.italic === true ? 'italic ' : ''}${style.bold === true ? 'bold ' : ''}${style.fontSize}px ${family}`;
 }
 
-/**
- * Roughly how wide text is with nothing to measure it with: a CJK glyph is
- * a whole em, anything else about 0.6 (review M-3).
- */
+/** Ước lượng khi không có canvas: chữ CJK rộng một em, còn lại khoảng 0.6. */
 function estimateWidth(text: string, size: number): number {
     let ems = 0;
     for (const char of text) ems += char.codePointAt(0)! >= 0x2e80 ? 1 : 0.6;
@@ -89,11 +72,8 @@ function estimateWidth(text: string, size: number): number {
 }
 
 /**
- * Where a note's words lie, as two corners, from the point they hang off
- * (`first`: a text's anchor, a callout's box corner); null for every kind
- * that writes none. The renderer lays them out the same way (render.ts).
- * Measured with the chart's canvas when it gives a `measure`; estimated
- * otherwise.
+ * Hai góc của vùng chữ, tính từ điểm nó treo (neo của chữ, góc hộp của chú thích); null khi loại
+ * hình không có chữ. Phải khớp cách `render.ts` xếp chữ.
  */
 export function textExtent(
     drawing: Drawing,
@@ -133,7 +113,7 @@ export function textExtent(
     }
 }
 
-/** How far above its anchor a note's text is written (the renderer's stem). */
+/** Px từ neo lên chữ. */
 export const NOTE_TEXT_RISE = 18;
 
 function toPixels(anchor: DrawingAnchor, projection: DrawingProjection): Point {
@@ -147,8 +127,7 @@ function distanceToSegment(point: Point, a: Point, b: Point): number {
 
     if (lengthSquared === 0) return Math.hypot(point.x - a.x, point.y - a.y);
 
-    // Project onto the segment and clamp, so the distance is to the segment
-    // rather than to the infinite line it lies on.
+    // Kẹp vào đoạn, để đo tới đoạn chứ không tới đường thẳng vô hạn.
     const t = Math.max(
         0,
         Math.min(1, ((point.x - a.x) * dx + (point.y - a.y) * dy) / lengthSquared),
@@ -157,10 +136,8 @@ function distanceToSegment(point: Point, a: Point, b: Point): number {
 }
 
 /**
- * The segment a trend-family line covers: its two anchors, with an end run
- * on past the pane where `extendLeft`/`extendRight` asks (K-84). Left and
- * right are the screen's. Shared by drawing and hit-testing so what is drawn
- * is what can be grabbed.
+ * Đoạn nối hai neo, kéo quá khung khi có `extendLeft`/`extendRight` (trái, phải theo màn hình).
+ * Phần vẽ và phần bấm dùng chung.
  */
 export function trendSegment(
     a: Point,
@@ -184,10 +161,8 @@ export function trendSegment(
 }
 
 /**
- * How far along any direction from `from` is sure to have left the pane:
- * its diagonal twice over, plus however far `from` already is from the
- * pane's centre. Zoomed in, an anchor sits thousands of pixels off screen,
- * and a reach of two diagonals from there ended short of the pane (I-1).
+ * Đủ dài để chắc chắn ra khỏi khung theo mọi hướng: hai lần đường chéo, cộng khoảng cách từ `from`
+ * tới tâm khung, vì phóng to thì neo nằm rất xa ngoài màn hình.
  */
 export function reachOutOf(from: Point, rect: Rect): number {
     const centre = { x: rect.x + rect.width / 2, y: rect.y + rect.height / 2 };
@@ -196,7 +171,7 @@ export function reachOutOf(from: Point, rect: Rect): number {
     );
 }
 
-/** Distance to an infinite line through two points. */
+/** Đường vô hạn qua hai điểm. */
 function distanceToLine(point: Point, a: Point, b: Point): number {
     const dx = b.x - a.x;
     const dy = b.y - a.y;
@@ -207,7 +182,6 @@ function distanceToLine(point: Point, a: Point, b: Point): number {
     return Math.hypot(point.x - (a.x + t * dx), point.y - (a.y + t * dy));
 }
 
-/** Whether a point falls inside the box two corners describe, with tolerance. */
 function withinBox(point: Point, a: Point, b: Point, reach: number): boolean {
     return (
         point.x >= Math.min(a.x, b.x) - reach &&
@@ -217,10 +191,7 @@ function withinBox(point: Point, a: Point, b: Point, reach: number): boolean {
     );
 }
 
-/**
- * Whether a point lies inside a closed polygon — ray casting, so it works
- * for any shape with straight sides rather than only a box.
- */
+/** Dò tia. */
 function pointInPolygon(point: Point, vertices: readonly Point[]): boolean {
     let inside = false;
 
@@ -237,7 +208,7 @@ function pointInPolygon(point: Point, vertices: readonly Point[]): boolean {
     return inside;
 }
 
-/** Distance to a ray: clamped at the origin, unbounded in the other direction. */
+/** Kẹp ở gốc, vô hạn ở đầu kia. */
 function distanceToRay(point: Point, origin: Point, through: Point): number {
     const dx = through.x - origin.x;
     const dy = through.y - origin.y;
@@ -249,15 +220,13 @@ function distanceToRay(point: Point, origin: Point, through: Point): number {
     return Math.hypot(point.x - (origin.x + t * dx), point.y - (origin.y + t * dy));
 }
 
-/** A circle's radius on screen: from its centre (first point) to its edge point. */
 export function circleRadius(points: readonly Point[]): number {
     return Math.hypot(points[1]!.x - points[0]!.x, points[1]!.y - points[0]!.y);
 }
 
 /**
- * Where a triangle pattern's two sides meet, A through C and B through D,
- * when they meet ahead of both C and D; null when they run parallel or open
- * up (or met behind it), and the sides then end at C and D.
+ * Giao của A-C và B-D khi nó nằm trước cả C và D; null khi song song hay mở ra, lúc ấy hai cạnh
+ * dừng ở C và D.
  */
 export function triangleApex(points: readonly Point[]): Point | null {
     const [a, b, c, d] = points as [Point, Point, Point, Point];
@@ -271,7 +240,6 @@ export function triangleApex(points: readonly Point[]): Point | null {
     return { x: a.x + t * r.x, y: a.y + t * r.y };
 }
 
-/** A triangle pattern's two sides: from A and B to the apex, or to C and D. */
 export function triangleSides(points: readonly Point[]): [[Point, Point], [Point, Point]] {
     const apex = triangleApex(points);
     return [
@@ -280,7 +248,7 @@ export function triangleSides(points: readonly Point[]): [[Point, Point], [Point
     ];
 }
 
-/** How many points a curve is sampled at for hit-testing. */
+/** Số điểm lấy mẫu trên một đường cong. */
 const CURVE_SAMPLES = 24;
 
 function quadraticAt(p0: Point, control: Point, p1: Point, t: number): Point {
@@ -299,7 +267,6 @@ function cubicAt(p0: Point, c1: Point, c2: Point, p1: Point, t: number): Point {
     };
 }
 
-/** Distance to a curve, sampled as a chain of straight segments. */
 function distanceToCurve(point: Point, samples: readonly Point[]): number {
     let nearest = Infinity;
     for (let i = 1; i < samples.length; i += 1) {
@@ -328,7 +295,7 @@ function hitsBody(
             return Math.abs(point.y - first.y) <= reach;
 
         case 'horizontalRay':
-            // Forward of its anchor only: it marks a level from a date onwards.
+            // Chỉ từ neo về sau.
             return point.x >= first.x - reach && Math.abs(point.y - first.y) <= reach;
 
         case 'vertical':
@@ -367,13 +334,11 @@ function hitsBody(
             );
         }
 
-        // Either arm: the tool marks a moment and a level, and a reader
-        // reaching for it aims at whichever line is nearer.
+        // Trúng một trong hai đường.
         case 'crossLine':
             return Math.abs(point.y - first.y) <= reach || Math.abs(point.x - first.x) <= reach;
 
-        // Any segment. A tool that tested only the first and last anchors would
-        // miss everything a reader actually drew.
+        // Trúng bất kỳ đoạn nào.
         case 'path':
         case 'freehand':
         case 'elliottImpulse':
@@ -391,7 +356,7 @@ function hitsBody(
             return false;
         }
 
-        // Anywhere on the band it paints: a highlighter is grabbed by its ink.
+        // Trúng bất kỳ đâu trên dải mực.
         case 'highlighter': {
             const ink = reach + drawing.style.lineWidth / 2;
             for (let index = 1; index < points.length; index += 1) {
@@ -401,7 +366,7 @@ function hitsBody(
             return false;
         }
 
-        // Its legs, or anywhere in either of its two tinted triangles.
+        // Trúng các cạnh, hay bên trong hai tam giác.
         case 'cypherPattern': {
             for (let index = 1; index < points.length; index += 1) {
                 if (distanceToSegment(point, points[index - 1]!, points[index]!) <= reach)
@@ -412,7 +377,7 @@ function hitsBody(
             );
         }
 
-        // Its zigzag, or either side out to the apex.
+        // Trúng đường gấp khúc, hay hai cạnh kéo tới đỉnh.
         case 'trianglePattern': {
             for (let index = 1; index < points.length; index += 1) {
                 if (distanceToSegment(point, points[index - 1]!, points[index]!) <= reach)
@@ -423,8 +388,7 @@ function hitsBody(
             );
         }
 
-        // The same path as every other harmonic tool, plus the neckline between
-        // points 2 and 6.
+        // Đường gấp khúc, cộng đường cổ giữa điểm 2 và 6.
         case 'harmonicHeadShoulders': {
             for (let index = 1; index < points.length; index += 1) {
                 if (distanceToSegment(point, points[index - 1]!, points[index]!) <= reach) {
@@ -444,8 +408,7 @@ function hitsBody(
 
         case 'longPosition':
         case 'shortPosition': {
-            // The bands are the tool: an analyst grabs the block, not the one-pixel
-            // entry line through the middle of it.
+            // Trúng cả khối, không chỉ đường vào lệnh.
             const top = Math.min(points[0]!.y, points[1]!.y, points[2]!.y) - reach;
             const bottom = Math.max(points[0]!.y, points[1]!.y, points[2]!.y) + reach;
             return (
@@ -465,8 +428,7 @@ function hitsBody(
                 point.y >= first.y - ANNOTATION_HEIGHT
             );
 
-        // Centred on the bar rather than floating above it, so the hit area is a
-        // circle around the glyph rather than a box above the anchor.
+        // Tâm ở nến, nên vùng bấm là hình tròn quanh ký hiệu.
         case 'stamp':
             return Math.hypot(point.x - first.x, point.y - first.y) <= ANNOTATION_HEIGHT / 2;
 
@@ -478,11 +440,10 @@ function hitsBody(
         case 'dateAndPriceRange':
         case 'rectangle':
         case 'ellipse':
-            // The whole body is grabbable. Demanding a hit on a one-pixel outline is
-            // precise and unusable.
+            // Trúng cả bên trong: viền một px quá khó bấm.
             return withinBox(point, first, points[1]!, reach);
 
-        // The whole disc, as an ellipse's whole box is grabbable.
+        // Trúng cả bên trong.
         case 'circle':
             return Math.hypot(point.x - first.x, point.y - first.y) <= circleRadius(points) + reach;
 
@@ -501,7 +462,7 @@ function hitsBody(
         }
 
         case 'text': {
-            // The words themselves are grabbable, not only the corner they start at.
+            // Trúng cả vùng chữ.
             const box = textExtent(drawing, first, measure);
             return (
                 (Math.abs(point.x - first.x) <= reach * 2 &&
@@ -512,8 +473,7 @@ function hitsBody(
 
         case 'fibExtension':
         case 'fib': {
-            // The whole band between the two anchors is grabbable: the levels are
-            // thin, and demanding a hit on one of seven hairlines is unusable.
+            // Trúng cả dải giữa hai neo.
             const second = points[1]!;
             const top = Math.min(first.y, second.y) - reach;
             const bottom = Math.max(first.y, second.y) + reach;
@@ -523,8 +483,6 @@ function hitsBody(
         }
 
         case 'fibChannel': {
-            // The whole band the two sides and their offset span, for the same
-            // reason a plain fib's band is grabbable rather than its hairlines.
             const [a, b2, c] = points as [Point, Point, Point];
             const offsetX = c.x - b2.x;
             const offsetY = c.y - b2.y;
@@ -550,9 +508,7 @@ function hitsBody(
         }
 
         case 'fibSpeedFan': {
-            // The bounding box the two anchors span: the arcs and the fan both
-            // live inside it, and a reader reaching for either lands somewhere in
-            // the same rectangle.
+            // Hộp bao hai neo: cung và quạt đều nằm trong.
             const [a, b2] = points as [Point, Point];
             const left = Math.min(a.x, b2.x) - reach;
             const right = Math.max(a.x, b2.x) + reach;
@@ -572,8 +528,6 @@ function hitsBody(
             );
         }
 
-        // Same median-and-teeth shape as a plain pitchfork, read with a
-        // different origin and target.
         case 'pitchforkSchiff':
         case 'pitchforkModifiedSchiff':
         case 'pitchforkInside': {
@@ -596,8 +550,7 @@ function hitsBody(
             );
         }
 
-        // The whole body is grabbable, same as a plain rectangle or ellipse: a
-        // one-pixel outline is precise and unusable.
+        // Trúng cả bên trong.
         case 'triangle':
             return pointInPolygon(point, points);
 
@@ -618,8 +571,7 @@ function hitsBody(
             ]);
         }
 
-        // The same bulged quadratic `drawOne` renders, sampled as a chain of
-        // segments since Canvas has no "distance to this curve" of its own.
+        // Cùng đường cong bậc hai với `drawOne`, lấy mẫu thành các đoạn thẳng.
         case 'arc': {
             const [p0, p1] = points as [Point, Point];
             const dx = p1.x - p0.x;
@@ -658,10 +610,6 @@ function hitsBody(
             );
         }
 
-        // Hit on the straight line between the two anchors rather than the
-        // fitted price at each pixel: the engine's hit-testing has no access to
-        // bars, and a reader's click lands close enough to the fit that this
-        // line is indistinguishable from it in practice.
         case 'gannFan': {
             const [a, b] = points as [Point, Point];
             const dx = b.x - a.x;
@@ -671,18 +619,15 @@ function hitsBody(
             );
         }
 
-        // The whole rectangle is grabbable, same as a plain rectangle: a reader
-        // reaching for a grid of hairlines wants the shape, not one of them.
-        // A fixed-range profile is grabbed by the box between its anchors, which
-        // the renderer draws: the histogram follows the bars, which hit-testing
-        // never reads.
+        // Trúng cả hình chữ nhật. Biểu đồ khối lượng theo giá thì theo hộp giữa hai neo, vì phần
+        // bấm không đọc nến.
         case 'gannBox':
         case 'gannSquare':
         case 'fixedRangeVolumeProfile':
         case 'barsPattern':
             return withinBox(point, first, points[1]!, reach);
 
-        // Any one of the mirrored rays, read the same way a Gann fan's are.
+        // Trúng bất kỳ tia nào.
         case 'gannAngles': {
             const [a] = points as [Point];
             return gannRatios(drawing).some(
@@ -712,10 +657,8 @@ function hitsBody(
 }
 
 /**
- * Whether a brush or highlighter is so short that its two end handles
- * cover every sample: a press anywhere on it would reshape it and it could
- * never be moved. Such a stroke is grabbed whole (a finger's 20px handles
- * on a 30px stroke); a mouse's small handles leave its middle free.
+ * Nét ngắn tới mức hai tay nắm che hết: bấm đâu cũng thành sửa hình, không dời được. Nét như vậy
+ * được cầm cả nét.
  */
 function endsCoverStroke(drawing: Drawing, projection: DrawingProjection, reach: number): boolean {
     if (!STROKE_KINDS.has(drawing.kind)) return false;
@@ -729,13 +672,7 @@ function endsCoverStroke(drawing: Drawing, projection: DrawingProjection, reach:
     );
 }
 
-/**
- * Find the drawing under the pointer.
- *
- * Walks back to front, so the drawing a user sees on top is the one their
- * click selects. Cost is proportional to the number of drawings, never to the
- * number of bars — this runs on every pointer move.
- */
+/** Duyệt từ trên xuống, để trúng hình đang thấy ở trên. Chi phí theo số hình, không theo số nến. */
 export function hitTest(
     point: Point,
     drawings: readonly Drawing[],
@@ -757,8 +694,7 @@ export function hitTest(
         const drawing = drawings[i]!;
         if (!drawing.visible) continue;
 
-        // Handles first: at an anchor the pointer is over both, and the user who
-        // clicked there wants to reshape, not to drag the whole thing.
+        // Tay nắm trước thân hình: ở neo, con trỏ nằm trên cả hai.
         if (!drawing.locked && !endsCoverStroke(drawing, projection, tolerance.handle)) {
             for (const index of handleIndices(drawing)) {
                 const pixel = toPixels(drawing.anchors[index]!, projection);

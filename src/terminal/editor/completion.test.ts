@@ -1,5 +1,3 @@
-// Chép từ broker_intelligence `frontend/test/completion.test.ts` (`750b1eb`); đã sửa: tên do công
-// thức khai báo lấy từ `KnownNames` (lần kiểm gần nhất của worker) thay vì biên dịch tại chỗ.
 import { describe, expect, it } from 'vitest';
 import { completionsAt, type KnownNames } from './completion';
 

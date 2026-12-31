@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// Ca kiểm chép từ broker_intelligence `test/fib-levels-ui.test.tsx` (`750b1eb`), viết lại bằng
-// `@solidjs/testing-library`; nhãn tiếng Anh như bản BI.
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { cleanup, fireEvent, render, screen } from '@solidjs/testing-library';
 import { createSignal } from 'solid-js';
@@ -29,7 +27,7 @@ const FIB: Drawing = {
 };
 
 describe('the fib level editor', () => {
-    /** What the panel asked the store to write, in order. */
+    /** Những gì bảng yêu cầu store ghi, theo thứ tự. */
     let written: (readonly FibLevel[] | null)[];
 
     beforeEach(() => {

@@ -1,7 +1,4 @@
-/**
- * Catalog chữ của bảng kiểm thử và dò tham số. Cả hai thứ tiếng ở chunk nạp chậm của bảng, nên không
- * tính vào ngân sách của `/chart`. `en` không có dấu tiếng Việt.
- */
+/** Cả hai thứ tiếng ở chunk nạp chậm của bảng kiểm thử. `en` không có dấu tiếng Việt. */
 import type { Locale } from '../../core/i18n';
 
 export const testerVi = {
@@ -391,7 +388,7 @@ export const testerEn: Record<TesterKey, string> = {
     'tester.fail.tooManyCombinations': 'Too many combinations for one sweep.',
 };
 
-/** Câu cho một lý do hỏng. Máy chủ có thể trả lý do chưa biết: coi như lỗi chung. */
+/** Máy chủ có thể trả lý do chưa biết: coi như lỗi chung. */
 export function failureKey(reason: string): TesterKey {
     const key = `tester.fail.${reason}`;
     return key in testerVi ? (key as TesterKey) : 'tester.fail.crashed';
@@ -399,7 +396,7 @@ export function failureKey(reason: string): TesterKey {
 
 export type TesterT = (key: TesterKey, params?: Record<string, string | number>) => string;
 
-/** Hàm dịch của bảng kiểm thử. Tham số thiếu thì giữ nguyên `{name}` để lỗi lộ ra. */
+/** Tham số thiếu thì giữ nguyên `{name}` để lỗi lộ ra. */
 export function testerT(locale: Locale): TesterT {
     const catalog = locale === 'en' ? testerEn : testerVi;
     return (key, params) =>

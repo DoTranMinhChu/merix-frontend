@@ -248,7 +248,7 @@ describe('createDrawingDocs', () => {
 
     it.each([
         ['corrupt doc is backed up once', '{'],
-        ['unknown version is backed up, not overwritten silently', '{"version":2,"drawings":[]}'],
+        ['unknown version is backed up, not overwritten silently', '{"version":0,"drawings":[]}'],
         ['symbol differs from key', doc('T1', [line('d-1')], { symbol: 'VIC' })],
     ])('%s', (_name, raw) => {
         setup({ [KEY]: raw });
@@ -271,6 +271,22 @@ describe('createDrawingDocs', () => {
         docs.publish('FPT', [line('d-2')], b);
         expect(storage.getItem(BACKUP)).toBe(raw);
         expect(stored().drawings).toEqual([line('d-2')]);
+    });
+
+    it('never writes over a document of a newer version, even one saved after it was opened', () => {
+        const newer = (n: number) => JSON.stringify({ version: 2, future: n });
+        setup({ [KEY]: newer(1) });
+        const a = sink();
+        docs.attach('FPT', 'T1', a);
+        expect(states(a)).toEqual(['loading', 'ready']);
+        docs.publish('FPT', [line('d-1')], a);
+        expect(notify).toHaveBeenCalledWith('drawing.notSaved');
+        storage.setItem(KEY, newer(2));
+        const b = sink();
+        docs.attach('FPT', 'T1', b);
+        docs.publish('FPT', [line('d-1'), line('d-2')], a);
+        expect(storage.getItem(KEY)).toBe(newer(2));
+        expect(storage.getItem(BACKUP)).toBeNull();
     });
 
     it('one bad drawing is dropped, the rest kept', () => {

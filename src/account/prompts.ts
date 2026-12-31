@@ -1,4 +1,4 @@
-/** Hai lời hỏi hiếm gặp của tài khoản, dựng bằng DOM vì mọi trang đều có thể cần. Luôn nạp bằng `import()`. */
+/** Dựng bằng DOM vì mọi trang đều có thể cần. Luôn nạp bằng `import()`. */
 import { clientTranslations } from '@core/i18n';
 import { reloadPage } from './boot';
 import { accountTranslations } from './i18n';
@@ -37,7 +37,7 @@ export function askSignOut(form: HTMLFormElement): void {
 }
 
 let offered: HTMLElement | undefined;
-/** `focus` khi người dùng vừa bấm một nút; tự hiện thì không giật tiêu điểm. */
+/** `focus` khi người dùng vừa bấm nút; tự hiện thì không giật tiêu điểm. */
 export function offerReload(focus = false): void {
     if (!offered) {
         const t = accountTranslations(clientTranslations().locale);
@@ -47,13 +47,12 @@ export function offerReload(focus = false): void {
             [[t('reload'), reloadPage]],
         );
         document.body.append(offered);
-        // Chừa chỗ để cuộn được cuối trang (nút đăng xuất ở đó) lên trên hộp.
+        // Chừa chỗ để cuối trang cuộn được lên trên hộp.
         document.body.style.paddingBottom = `${offered.offsetHeight + 32}px`;
     }
     if (focus) offered.querySelector('button')!.focus();
 }
 
-/** Không còn lý do phải tải lại. */
 export function withdrawReload(): void {
     if (!offered) return;
     offered.remove();

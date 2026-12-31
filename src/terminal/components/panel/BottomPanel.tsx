@@ -1,8 +1,4 @@
-/**
- * Bảng dưới lưới biểu đồ. Dựa trên broker_intelligence `components/BottomPanel.tsx` và `panelFit`
- * của `workspace/storage.ts` (`750b1eb`); đã sửa: viết lại bằng Solid, bốn thẻ soạn công thức, dữ
- * liệu, kết quả, kiểm thử, không có nút mở rộng, tự đo chỗ của phần tử cha.
- */
+/** Tự đo chỗ của phần tử cha. */
 import '../../styles/panel.css';
 import { createSignal, createUniqueId, For, onCleanup, onMount, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
@@ -21,8 +17,8 @@ import { Resizer } from '../Resizer';
 const MIN_CHART_HEIGHT = 160;
 
 /**
- * Chiều cao vẽ trong `room` px chia với biểu đồ (null: chưa đo). Bảng nhường biểu đồ; không đủ chỗ
- * cho cả hai thì bảng phủ lên. Chiều cao đã lưu không đổi.
+ * Chiều cao vẽ trong `room` px (null: chưa đo). Bảng nhường biểu đồ; không đủ chỗ cho cả hai thì
+ * bảng phủ lên. Chiều cao đã lưu không đổi.
  */
 export function panelFit(saved: number, room: number | null): { height: number; overlay: boolean } {
     if (room === null) return { height: saved, overlay: false };
@@ -31,13 +27,12 @@ export function panelFit(saved: number, room: number | null): { height: number; 
     return { height: Math.min(saved, spare), overlay: false };
 }
 
-/** Hàng thẻ và thân của thẻ đang chọn; ngăn kéo điện thoại cũng dùng, với hai thẻ công thức. */
+/** Ngăn kéo điện thoại cũng dùng, với hai thẻ công thức. */
 export function TabbedPanel(props: {
     locale: Locale;
     tabs: readonly PanelTab[];
     tab: PanelTab;
     onTab(tab: PanelTab): void;
-    /** Nút ở cuối hàng thẻ. */
     end?: JSX.Element;
     children: JSX.Element;
 }): JSX.Element {
@@ -126,7 +121,7 @@ export function BottomPanel(props: {
             style={fit().overlay ? undefined : { height: `${fit().height}px` }}
             aria-label={tt('panel.title')}
         >
-            {/* Phủ cả biểu đồ thì mép trên không kéo được: không vẽ thanh kéo. */}
+            {/* Phủ cả biểu đồ thì mép trên không kéo được. */}
             {!fit().overlay && (
                 <Resizer
                     orientation="horizontal"

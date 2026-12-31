@@ -1,12 +1,6 @@
 /**
- * Trình duyệt chỉ báo. Dựa trên broker_intelligence `components/IndicatorSearch.tsx` và
- * `components/IndicatorBrowser.tsx` (`750b1eb`); đã sửa: gộp thành một component Solid hai dạng
- * (`dialog` mở từ thanh trên hay Alt+I, `panel` ở thanh bên); chỉ báo dựng sẵn, bộ đã lưu, bản nháp
- * ("Của tôi", `MineTab`) và thư viện (`LibraryTab`) chung một ô tìm; bỏ kéo thả, menu nhân bản. Luôn
- * nạp chậm (`lazy()`), ngoài ngân sách tải của `/chart`.
- *
- * A pick adds and the dialog stays: the row says "✓ Added" and the header
- * counts, so RSI, MACD and Stochastic are three picks, not three trips (K-98).
+ * Hai dạng: `dialog` và `panel` ở thanh bên. Chọn là thêm và hộp ở lại, để thêm nhiều chỉ báo một
+ * lượt. Luôn nạp chậm.
  */
 import { createMemo, createSignal, createUniqueId, For, onCleanup, Show, type JSX } from 'solid-js';
 import type { Locale } from '@core/i18n';
@@ -52,7 +46,7 @@ import { SearchPicker } from '../SearchPicker';
 import { createLibraryTab } from './LibraryTab';
 import { createMineTab, type UserRow, type UserTabDeps } from './MineTab';
 
-/** Các thẻ trên đầu (K-97); `templates` là các bộ chỉ báo đã lưu, `mine` là các bản nháp. */
+/** `templates` là các bộ chỉ báo đã lưu, `mine` là các bản nháp. */
 const TABS = [
     'all',
     'favourites',
@@ -69,14 +63,13 @@ type Tab = (typeof TABS)[number];
 
 interface Row {
     id: BuiltinId;
-    /** Tên tắt; Khối lượng không có tên tắt nên là tên đầy đủ. */
+    /** Tên tắt; không có thì là tên đầy đủ. */
     label: string;
-    /** Tên đầy đủ theo locale; rỗng khi đã là `label`. */
+    /** Theo locale; rỗng khi đã là `label`. */
     name: string;
     category: IndicatorCategory;
 }
 
-/** Một bộ chỉ báo trong danh sách của thẻ `templates`. */
 interface SetRow {
     id: string;
     label: string;
@@ -87,7 +80,7 @@ type Item = Row | SetRow | UserRow;
 const isSet = (item: Item): item is SetRow => 'set' in item;
 const isUser = (item: Item): item is UserRow => 'user' in item;
 
-// Ưa thích, gần đây vừa đổi: mọi trình duyệt đang mở (hộp thoại và bảng thanh bên) đọc lại kho.
+// Để mọi trình duyệt đang mở (hộp thoại và bảng thanh bên) đọc lại kho.
 const [prefsVersion, setPrefsVersion] = createSignal(0);
 const prefsChanged = () => setPrefsVersion((n) => n + 1);
 const sameIds = (a: readonly BuiltinId[] | undefined, b: readonly BuiltinId[]) =>
@@ -98,12 +91,11 @@ const sameSets = (a: readonly IndicatorSet[] | undefined, b: readonly IndicatorS
 
 export interface IndicatorBrowserProps {
     variant: 'dialog' | 'panel';
-    /** Chỉ báo của ô đang chọn. */
     indicators: readonly IndicatorInstance[];
     onAdd(defId: DefId): AddOutcome;
     /** Mở trình soạn: công thức mới, sửa bản nháp, hay chép một bản đã xuất bản. */
     onEdit?(target: EditorTarget): void;
-    /** Áp một bộ lên ô đang chọn: `list` đã có id mới và đã `fitList`; người gọi báo kèm hoàn tác. */
+    /** `list` đã có id mới và đã `fitList`; người gọi báo kèm hoàn tác. */
     onApplySet(list: readonly IndicatorInstance[], name: string): void;
     onClose(): void;
     storage: Storage | null;
@@ -111,8 +103,8 @@ export interface IndicatorBrowserProps {
     t: TerminalT;
     locale: Locale;
     /**
-     * Ngăn kéo điện thoại: thêm được một chỉ báo thì đóng; lưu bộ xong thì tiêu điểm rời ô tên
-     * (bàn phím ảo không che bộ vừa lưu).
+     * Thêm được một chỉ báo thì đóng; lưu bộ xong thì tiêu điểm rời ô tên (bàn phím ảo không che bộ
+     * vừa lưu).
      */
     closeOnAdd?: boolean;
 }
@@ -124,8 +116,8 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
     const panelId = `${titleId}-panel`;
     const [tab, setTab] = createSignal<Tab>('all');
     const [query, setQuery] = createSignal('');
-    // Đọc lại mỗi lần đổi, nhưng chỉ báo thay đổi khi danh sách khác thật: mảng mới cùng nội dung
-    // làm `SearchPicker` đưa vạch sáng về dòng đầu, Enter lần sau thêm nhầm dòng.
+    // Chỉ báo thay đổi khi danh sách khác thật: mảng mới cùng nội dung làm `SearchPicker` đưa vạch
+    // sáng về dòng đầu, Enter lần sau thêm nhầm dòng.
     const favourites = createMemo(
         () => {
             prefsVersion();
@@ -142,14 +134,14 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
         undefined,
         { equals: sameIds },
     );
-    // Phiên bản đã thêm từ trình duyệt này. Dấu và số đếm chỉ tính những cái còn trên biểu đồ đang
-    // chọn: đổi ô hay gỡ ở chú giải thì dấu mất theo.
+    // Dấu và số đếm chỉ tính những cái còn trên biểu đồ đang chọn: đổi ô hay gỡ ở chú giải thì dấu
+    // mất theo.
     const [added, setAdded] = createSignal<readonly IndicatorInstance[]>([]);
     const addedHere = createMemo(() => {
         const present = new Set(props.indicators.map((each) => each.id));
         return added().filter((each) => present.has(each.id));
     });
-    // Bộ chỉ báo theo cùng phiên bản: lưu hay xoá ở hộp thoại thì bảng thanh bên thấy ngay (M7).
+    // Cùng phiên bản với ưa thích: lưu hay xoá ở hộp thoại thì bảng thanh bên thấy ngay.
     const sets = createMemo(
         () => {
             prefsVersion();
@@ -172,8 +164,8 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
 
     const mark = (defId: DefId): string | null => {
         if (addedHere().some((each) => each.defId === defId)) return t('indicators.addedMark');
-        // Khối lượng, VPVR chỉ một mỗi biểu đồ: đã có thì nói luôn trên dòng. Chỉ báo của người dùng
-        // cũng vậy: tên do họ đặt, trùng nhau được.
+        // Chỉ một mỗi biểu đồ: đã có thì nói luôn trên dòng. Chỉ báo của người dùng cũng vậy: tên
+        // do họ đặt, trùng nhau được.
         const told = !isBuiltinId(defId) || ONE_PER_CHART.includes(defId);
         return told && props.indicators.some((i) => i.defId === defId)
             ? t('indicators.added')
@@ -276,13 +268,13 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
         toggleFavouriteIndicator(row.id, props.storage);
         prefsChanged();
     };
-    // Shift+Enter đổi sao; ở thẻ bộ chỉ báo thì nó (và Delete) xoá bộ đang sáng, có hoàn tác. Bản nháp
-    // và thư viện không có phím tắt: các nút của dòng nhận Tab.
+    // Shift+Enter đổi sao; ở thẻ bộ chỉ báo thì nó (và Delete) xoá bộ đang sáng. Bản nháp và thư
+    // viện không có phím tắt: các nút của dòng nhận Tab.
     const rowAction = (item: Item) => {
         if (isSet(item)) removeSet(item.set);
         else if (!isUser(item)) toggleStar(item);
     };
-    /** Hoàn tác xoá: trả đúng bộ cũ; không bao giờ đè một bộ cùng tên vừa lưu trong lúc chờ. */
+    /** Trả đúng bộ cũ, nhưng không đè một bộ cùng tên vừa lưu trong lúc chờ. */
     const restoreSet = (set: IndicatorSet) => {
         const { result } = restoreIndicatorSet(set, props.storage);
         prefsChanged();
@@ -315,9 +307,8 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
             const onButton = active !== null && active === form.querySelector('[type="submit"]');
             setSetName('');
             // Nút Lưu vừa tắt (tên rỗng): tiêu điểm ở nút sẽ rơi khỏi trình duyệt, Esc và Tab mất
-            // tác dụng. Hộp thoại: về ô tên. Bảng: về chính form, không về ô chữ, kẻo bàn phím ảo
-            // bật lại che bộ vừa lưu. Ngăn kéo điện thoại: Enter ở ô tên cũng rời ô vì cùng lẽ ấy.
-            // Còn lại (Enter ở ô tên trên máy tính) thì tiêu điểm ở yên trong ô.
+            // tác dụng. Hộp thoại: về ô tên. Bảng: về chính form, không về ô chữ, để bàn phím ảo
+            // không che bộ vừa lưu; Enter ở ô tên của ngăn kéo cũng rời ô vì lẽ ấy.
             if (onButton || (props.closeOnAdd === true && form.contains(active)))
                 (props.variant === 'dialog'
                     ? form.querySelector<HTMLInputElement>('input[name="name"]')
@@ -332,8 +323,8 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
         else if (result === 'failed') props.notices.push('indicators.notSaved');
     };
 
-    // Esc trong ô tìm. Bảng thanh bên không có gì để thu: danh sách vẫn hiện, bàn phím trả về trang
-    // (phím tắt) trước khi ngăn kéo (nếu có) đóng và đưa tiêu điểm về nút đã mở nó.
+    // Bảng thanh bên không có gì để thu: danh sách vẫn hiện, bàn phím trả về trang trước khi ngăn
+    // kéo (nếu có) đóng.
     const onSearchEscape = () => {
         if (props.variant === 'dialog') {
             props.onClose();
@@ -343,7 +334,7 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
         props.onClose();
         return false as const;
     };
-    // Mũi tên trái, phải đi giữa các thẻ (một điểm dừng Tab cho cả hàng).
+    // Mũi tên trái, phải đi giữa các thẻ: một điểm dừng Tab cho cả hàng.
     const onTabKey = (event: KeyboardEvent) => {
         const step = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0;
         if (step === 0) return;
@@ -354,7 +345,7 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
     };
 
     if (props.variant === 'dialog') {
-        // Tiêu điểm đang ở trong hộp (thẻ, nút sao) khi đóng: về chỗ đã mở hộp.
+        // Đóng thì tiêu điểm về chỗ đã mở hộp.
         const opener = document.activeElement as HTMLElement | null;
         let box: HTMLDivElement | undefined;
         onCleanup(() => {
@@ -362,7 +353,7 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
             if (active === null || active === document.body || box?.contains(active) === true)
                 opener?.focus();
         });
-        // Esc ở thẻ hay nút sao (Esc trong ô tìm không nổi lên tới đây); Tab đi vòng trong hộp.
+        // Esc trong ô tìm không nổi lên tới đây; Tab đi vòng trong hộp.
         const onKeyDown = (event: KeyboardEvent) => {
             if (event.defaultPrevented) return;
             if (event.key === 'Escape') {
@@ -406,7 +397,7 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
         return (
             <>
                 <header class="indicator-browser-head">
-                    {/* Thanh bên đã có tên trang (thanh ngăn kéo): ở bảng, tiêu đề chỉ cho trình đọc. */}
+                    {/* Thanh bên đã có tên trang: ở bảng, tiêu đề chỉ cho trình đọc màn hình. */}
                     <h2
                         id={titleId}
                         class={props.variant === 'panel' ? 'sr-only' : 'indicator-browser-title'}
@@ -435,7 +426,7 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
                                 aria-selected={tab() === each}
                                 aria-controls={panelId}
                                 tabIndex={tab() === each ? 0 : -1}
-                                // Bấm chuột không lấy tiêu điểm của ô tìm: gõ tiếp vẫn lọc.
+                                // Bấm chuột không lấy tiêu điểm của ô tìm.
                                 onMouseDown={(event) => event.preventDefault()}
                                 onClick={() => setTab(each)}
                             >
@@ -446,7 +437,7 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
                         )}
                     </For>
                 </div>
-                {/* `tabIndex={-1}`: nhận tiêu điểm khi nút đang giữ nó biến mất (xem `holdFocus`). */}
+                {/* Nhận tiêu điểm khi nút đang giữ nó biến mất (xem `holdFocus`). */}
                 <div
                     ref={(el) => (panel = el)}
                     id={panelId}
@@ -457,7 +448,7 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
                 >
                     {userTab()?.head?.()}
                     <Show when={tab() === 'templates'}>
-                        {/* `tabIndex={-1}`: nhận tiêu điểm sau khi lưu trong bảng (xem `saveSet`). */}
+                        {/* Nhận tiêu điểm sau khi lưu trong bảng (xem `saveSet`). */}
                         <form
                             class="name-field indicator-set-form"
                             tabIndex={-1}
@@ -535,7 +526,8 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
                             return (
                                 <button
                                     type="button"
-                                    // Bàn phím dùng Shift+Enter trên ô tìm; Tab không dừng ở từng sao.
+                                    // Bàn phím dùng Shift+Enter trên ô tìm; Tab không dừng ở từng
+                                    // sao.
                                     tabIndex={-1}
                                     class="search-star"
                                     classList={{ on: on() }}

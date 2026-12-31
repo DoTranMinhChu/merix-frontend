@@ -1,14 +1,6 @@
 /**
- * Dựa trên broker_intelligence `frontend/src/i18n/drawing-name.ts` (`750b1eb`); đã sửa: đọc
- * catalog terminal (`terminalT`), `locale` theo kiểu `Locale` của MERIX.
- *
- * What a drawing is called in panels and menus.
- *
- * A few kinds have a name of their own (`drawing.fib` says "Fibonacci
- * retracement" where the tool says "Fibonacci"); every other kind goes by the
- * name of the tool that drew it. Without that fallback most annotations and
- * patterns showed their raw key — "drawing.note" — at the top of their own
- * properties panel.
+ * Vài loại có tên riêng (`drawing.fib` là "Fibonacci retracement", còn công cụ là "Fibonacci");
+ * loại khác lấy tên công cụ vẽ ra nó. Thiếu lối lui này thì chúng hiện khoá thô.
  */
 import type { Locale } from '@core/i18n';
 import { terminalT, vi, type TerminalKey } from '../i18n';

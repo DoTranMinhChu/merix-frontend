@@ -1,7 +1,4 @@
-/**
- * Catalog chữ của bảng lọc mã. Cả hai thứ tiếng ở chunk nạp chậm của bảng, nên không tính vào ngân
- * sách của `/scan`. `en` không có dấu tiếng Việt.
- */
+/** Cả hai thứ tiếng ở chunk nạp chậm của bảng lọc mã. `en` không có dấu tiếng Việt. */
 import type { Locale } from '../../core/i18n';
 import type { EditorKey } from './editor';
 
@@ -296,7 +293,7 @@ export const scanEn: Record<ScanKey, string> = {
     'fail.unknown': 'The scan did not run (code {code}). Try again later.',
 };
 
-/** Câu cho mỗi mã lỗi; trường hợp đã có chữ ở trình soạn thì dùng chữ đó. */
+/** Trường hợp đã có chữ ở trình soạn thì dùng chữ đó. */
 export const FAILURES: Readonly<Record<string, ScanKey | EditorKey>> = {
     TOO_MANY_COLUMNS: 'fail.columns',
     NOTHING_TO_SCAN: 'fail.nothing',
@@ -339,7 +336,7 @@ export const FAILURES: Readonly<Record<string, ScanKey | EditorKey>> = {
 
 export type ScanT = (key: ScanKey, params?: Record<string, string | number>) => string;
 
-/** Hàm dịch của bảng lọc mã. Tham số thiếu thì giữ nguyên `{name}` để lỗi lộ ra. */
+/** Tham số thiếu thì giữ nguyên `{name}` để lỗi lộ ra. */
 export function scanT(locale: Locale): ScanT {
     const catalog = locale === 'en' ? scanEn : scanVi;
     return (key, params) =>
@@ -348,7 +345,7 @@ export function scanT(locale: Locale): ScanT {
         );
 }
 
-/** Thời gian phải chờ, làm tròn lên. */
+/** Làm tròn lên. */
 export function waitText(seconds: number, t: ScanT): string {
     if (seconds <= 60) return t('scan.wait.seconds', { count: Math.ceil(seconds) });
     if (seconds <= 3600) return t('scan.wait.minutes', { count: Math.ceil(seconds / 60) });

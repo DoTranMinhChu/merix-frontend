@@ -18,7 +18,7 @@ const base = { from: 0, to: 99, rows: 24, tick: 0.05, valueArea: 0.7 };
 
 describe('a volume profile', () => {
     it('cuts rows on the tick grid: never finer than one tick, edges on tick multiples', () => {
-        // 22.00 to 22.50 is ten ticks of 0.05: asked for 24 rows, it gets one per tick.
+        // 22,00 tới 22,50 là mười bước 0,05: xin 24 hàng thì được mỗi bước một hàng.
         const profile = computeVolumeProfile([bar(22, 22.5, 1000)], base)!;
         expect(profile.rows).toHaveLength(11);
         for (const row of profile.rows) {
@@ -30,7 +30,7 @@ describe('a volume profile', () => {
     });
 
     it('merges ticks into whole-tick rows when the range holds more ticks than rows', () => {
-        // 100 ticks of 0.01 into at most 24 rows: rows of 5 ticks, edges on 0.05.
+        // 100 bước 0,01 vào tối đa 24 hàng: mỗi hàng 5 bước, mép ở bội 0,05.
         const profile = computeVolumeProfile([bar(20, 20.99, 990)], { ...base, tick: 0.01 })!;
         expect(profile.rows.length).toBeLessThanOrEqual(24);
         const height = profile.rows[0]!.high - profile.rows[0]!.low;
@@ -41,7 +41,7 @@ describe('a volume profile', () => {
     });
 
     it("spreads a bar's volume evenly over the ticks between its low and high", () => {
-        // Five ticks, one per row: 100 each.
+        // Năm bước, mỗi hàng một bước, mỗi hàng 100.
         const profile = computeVolumeProfile([bar(10, 10.2, 500)], base)!;
         expect(profile.rows.map((row) => row.up + row.down)).toEqual([100, 100, 100, 100, 100]);
         expect(profile.total).toBe(500);
@@ -76,23 +76,23 @@ describe('a volume profile', () => {
 
     it('breaks a tie for the point of control towards the last close, then the lower row', () => {
         const tie = [bar(10, 10, 500), bar(12, 12, 500)];
-        // Last close 12: the upper row wins.
+        // Giá đóng cuối 12: hàng trên thắng.
         const nearLast = computeVolumeProfile(tie, { ...base, tick: 1 })!;
         expect(nearLast.rows[nearLast.poc]!.low).toBe(12);
 
-        // Last close 11.5, exactly between the rows' middles (10.5 and 12.5): the lower one wins.
+        // Giá đóng cuối 11,5 nằm đúng giữa hai hàng: hàng dưới thắng.
         const between = [bar(10, 10, 500), bar(12, 12, 500), bar(11.5, 11.5, 0.0001)];
         const even = computeVolumeProfile(between, { ...base, tick: 1 })!;
         expect(even.rows[even.poc]!.low).toBe(10);
     });
 
     it('grows the value area from the point of control until it holds 70% of the volume', () => {
-        // Rows 10..14 with volumes 5, 20, 50, 15, 10 (total 100).
+        // Hàng 10..14 có khối lượng 5, 20, 50, 15, 10 (tổng 100).
         const volumes = [5, 20, 50, 15, 10];
         const bars = volumes.map((volume, index) => bar(10 + index, 10 + index, volume));
         const profile = computeVolumeProfile(bars, { ...base, tick: 1 })!;
         expect(profile.rows[profile.poc]!.low).toBe(12);
-        // 50, then 20 below (70): done.
+        // 50, thêm 20 phía dưới là 70: đủ.
         expect(profile.rows[profile.valueAreaLow]!.low).toBe(11);
         expect(profile.rows[profile.valueAreaHigh]!.low).toBe(12);
         expect(profile.valueAreaLowPrice).toBe(11);
@@ -113,7 +113,7 @@ describe('a volume profile', () => {
     it('traces the developing point of control bar by bar when asked', () => {
         const bars = [bar(10, 10, 100), bar(11, 11, 50), bar(11, 11, 100)];
         const profile = computeVolumeProfile(bars, { ...base, tick: 1, developing: true })!;
-        // The POC row's middle after each bar: 10, still 10, then 11 (150 > 100).
+        // Giữa hàng POC sau mỗi nến: 10, vẫn 10, rồi 11 (150 > 100).
         expect(profile.developing).toEqual([10.5, 10.5, 11.5]);
     });
 
@@ -136,10 +136,10 @@ describe('a volume profile', () => {
     });
 
     it('treats two rows a rounding error apart as a tie', () => {
-        // 0.1 + 0.2 is 0.30000000000000004: the two rows traded the same.
+        // 0.1 + 0.2 ra 0.30000000000000004: phải coi là bằng 0.3.
         const bars = [bar(12, 12, 0.1), bar(12, 12, 0.2), bar(10, 10, 0.3), bar(11.5, 11.5, 1e-9)];
         const profile = computeVolumeProfile(bars, { ...base, tick: 1 })!;
-        // Last close 11.5 sits between the rows' middles: the lower one, not the float noise.
+        // Giá đóng cuối nằm giữa hai hàng: chọn hàng dưới, không theo sai số làm tròn.
         expect(profile.rows[profile.poc]!.low).toBe(10);
     });
 

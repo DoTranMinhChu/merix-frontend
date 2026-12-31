@@ -92,7 +92,7 @@ describe('readWorkspace', () => {
         const page = (page?: string) =>
             readWorkspace(JSON.stringify({ version: 1, sidebar: { page } })).sidebar.page;
         expect([page('details'), page(), page('news')]).toEqual(['forecast', 'forecast', 'news']);
-        // Trang chỉ báo đã bỏ: ai đang mở nó thì về ngăn dự báo.
+        // Trang không còn thì về mặc định.
         expect(page('indicators')).toBe('forecast');
     });
 

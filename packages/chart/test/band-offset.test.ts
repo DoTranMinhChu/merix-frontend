@@ -7,9 +7,8 @@ import type { Rect } from '../src/types.js';
 import { createRecordingContext, type RecordingContext } from './helpers/recording-context.js';
 
 /**
- * A band whose points carry their own indices (WP-13 re-review): Ichimoku's
- * cloud is computed on bars 0..n-1 and drawn 25 bars later, past the newest
- * bar. The bounds must be matched by index, not by array position.
+ * Mây Ichimoku tính trên nến 0..n-1 nhưng vẽ muộn 25 nến: hai biên phải khớp theo `index`, không
+ * theo vị trí trong mảng.
  */
 describe('drawBand with shifted points', () => {
     const RECT: Rect = { x: 0, y: 0, width: 400, height: 200 };
@@ -33,7 +32,6 @@ describe('drawBand with shifted points', () => {
         });
     }
 
-    /** The x of every vertex the band's outline went through. */
     function xs(): number[] {
         return [...recording.callsTo('moveTo'), ...recording.callsTo('lineTo')].map(
             (call) => call.args[0] as number,
@@ -44,7 +42,7 @@ describe('drawBand with shifted points', () => {
         recording = createRecordingContext();
         timeScale = new TimeScale();
         timeScale.setWidth(RECT.width);
-        // Ten bars of data (0..9) and room for ten more past the newest.
+        // 10 nến dữ liệu (0..9) và chỗ cho 10 nến sau đó.
         timeScale.setVisibleLogicalRange({ from: 0, to: 19 });
         priceScale = new PriceScale();
         priceScale.setHeight(RECT.height);
@@ -83,7 +81,7 @@ describe('drawBand with shifted points', () => {
     it('matches bounds by index when the two arrays differ, and draws nothing from nothing', () => {
         band([], []);
         expect(recording.callsTo('fill')).toHaveLength(0);
-        // Sparse: only indices 3 and 4 have both bounds.
+        // Chỉ chỉ số 3 và 4 có đủ hai biên.
         band(
             [
                 { index: 3, value: 10 },

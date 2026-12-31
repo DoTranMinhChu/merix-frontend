@@ -1,14 +1,7 @@
-// Không gian làm việc của terminal (khoá `merix.workspace`), dựa trên phần lưới, ô, đồng bộ,
-// thanh bên, cỡ giao diện, mã gần đây và ưa thích của broker_intelligence `workspace/storage.ts`
-// (`750b1eb`); đã sửa: bỏ khoá ô, tách danh mục theo dõi sang `watchlists.ts`; chỉ báo của mỗi ô là
-// danh sách `IndicatorInstance` (bản 2), bản 1 lưu `quick` được chuyển khi đọc. Bản 3 thêm khung
-// tuỳ chỉnh, kiểu biến đổi nến, thang giá và so sánh theo ô, cùng cài đặt biểu đồ và bảng dưới
-// (phần trường lấy từ `ChartSlot`/`ChartTypeParams`/`addComparison` của BI, viết lại theo kho này).
-// Bản 4 cùng hình dạng với bản 3: nó đánh dấu lần chuyển thanh bên từ "Theo dõi" (mặc định cũ) sang
-// dự báo, để trang người dùng chọn sau đó được giữ.
-// Đọc chịu mọi dữ liệu hỏng, từng trường hỏng về mặc định của chính nó. Hàm đọc không bao giờ ghi;
-// chỉ người gọi ghi, và chỉ khi người dùng đổi gì đó.
-// Tab khác ghi `merix.workspace` thì store (`state/workspace.ts`) đọc theo, trừ mã đang xem.
+// Các hàm đọc không ghi kho; chỉ người gọi ghi, và chỉ khi người dùng đổi gì đó. Trường hỏng về mặc
+// định của chính nó.
+// Bản 1 lưu chỉ báo dưới dạng `quick`. Bản 4 cùng hình dạng với bản 3: nó đánh dấu rằng trang thanh
+// bên đã được chuyển khỏi mặc định cũ, để lựa chọn sau đó được giữ.
 import { PRICE_SCALE_MODES, type PriceScaleMode } from '@merix/chart';
 import { parseChartTimeframe, type ChartTimeframe } from '@merix/market';
 import { DEFAULT_ASSET_CHART_STATE, RANGES, SERIES_TYPES } from '../assetChart';
@@ -31,7 +24,7 @@ export const WORKSPACE_KEY = 'merix.workspace';
 /** Trang mã cũ lưu riêng cài đặt biểu đồ của nó ở đây. */
 export const ASSET_CHART_KEY = 'merix.assetChart';
 export const WORKSPACE_VERSION = 4;
-/** Các bản đọc được; bản cũ ra `WORKSPACE_VERSION` trong bộ nhớ. */
+/** Bản cũ ra `WORKSPACE_VERSION` trong bộ nhớ. */
 const READABLE_VERSIONS = [1, 2, 3, WORKSPACE_VERSION] as const;
 type ReadableVersion = (typeof READABLE_VERSIONS)[number];
 export const DEFAULT_SYMBOL = 'VNINDEX';
@@ -50,7 +43,7 @@ export const SLOT_COUNT = 8;
 
 export const UI_SCALES = [0.9, 1, 1.15, 1.3] as const;
 export type UiScale = (typeof UI_SCALES)[number];
-/** Trang của biểu đồ trước, rồi tới trang nói về mã đang xem. */
+/** Theo thứ tự hiện. */
 export const SIDEBAR_PAGES = [
     'watchlist',
     'objects',
@@ -61,16 +54,15 @@ export const SIDEBAR_PAGES = [
 ] as const;
 /** `sessions` chỉ là thẻ riêng trên điện thoại (nơi khác nằm dưới dự báo), nên không được lưu. */
 export type SidebarPage = (typeof SIDEBAR_PAGES)[number] | 'sessions';
-/** Bốn trang nói về mã, theo thứ tự thẻ trên điện thoại. */
+/** Theo thứ tự thẻ trên điện thoại. */
 export const SYMBOL_PAGES = ['forecast', 'sessions', 'news', 'peers'] as const;
 export type SymbolPage = (typeof SYMBOL_PAGES)[number];
 export const isSymbolPage = (page: string | undefined): page is SymbolPage =>
     (SYMBOL_PAGES as readonly (string | undefined)[]).includes(page);
-// Hình vẽ luôn dùng chung theo mã, nên không có trục "hình vẽ": `priceBasis` là của từng mã, tài
-// liệu theo tài khoản (dự án 2) cũng có khoá là mã, và nút "drawings" của BI chưa từng nối vào đâu.
+// Hình vẽ không có trục đồng bộ vì luôn dùng chung theo mã.
 export const SYNC_AXES = ['symbol', 'timeframe', 'crosshair', 'timeRange'] as const;
 export type SyncAxis = (typeof SYNC_AXES)[number];
-/** Con trỏ khi không có công cụ vẽ nào bật; lấy từ BI `workspace/storage.ts`. */
+/** Con trỏ khi không có công cụ vẽ nào bật. */
 export const CURSOR_MODES = ['cross', 'dot', 'arrow', 'eraser'] as const;
 export type CursorMode = (typeof CURSOR_MODES)[number];
 export const MIN_SIDEBAR_WIDTH = 260;
@@ -86,7 +78,7 @@ export const MAX_COMPARE = 5;
 export const MIN_PANEL_HEIGHT = 140;
 export const MAX_PANEL_HEIGHT = 720;
 export const DEFAULT_PANEL_HEIGHT = 240;
-/** Thẻ của bảng dưới, theo thứ tự hiện. */
+/** Theo thứ tự hiện. */
 export const PANEL_TABS = ['editor', 'data', 'results', 'tester'] as const;
 export type PanelTab = (typeof PANEL_TABS)[number];
 
@@ -144,7 +136,7 @@ export interface ChartSlot {
     readonly chartTypeParams: ChartTypeParams;
     readonly realPrices: boolean;
     readonly scale: SlotScale;
-    /** Tối đa `MAX_COMPARE`, không trùng. Mục trùng mã của ô vẫn giữ, chỉ không vẽ. */
+    /** Không trùng. Mục trùng mã của ô vẫn giữ, chỉ không vẽ. */
     readonly compare: readonly CompareEntry[];
     /** Thang trước khi so sánh bật phần trăm, để trả lại khi gỡ mục cuối. */
     readonly scaleBeforeCompare: PriceScaleMode | null;
@@ -161,9 +153,7 @@ export interface ChartSettings {
     readonly precision?: 0 | 1 | 2 | 3 | 4;
     readonly lastPriceLine?: boolean;
     readonly previousCloseLine?: boolean;
-    /** Engine `setRangeLabels`. */
     readonly highLowLabels?: boolean;
-    /** Engine `setIndicatorValueLabels`. */
     readonly indicatorValues?: boolean;
     /** Nguyên 0–50 nến. */
     readonly rightMargin?: number;
@@ -177,7 +167,7 @@ export interface ChartSettings {
     readonly events?: boolean;
 }
 
-/** Giá trị của ô khi trường thiếu; số lẻ thiếu là "Tự động" nên không nằm đây. */
+/** `precision` thiếu là "Tự động" nên không nằm đây. */
 export type ChartSettingsDefaults = Required<Omit<ChartSettings, 'precision'>>;
 
 export interface SidebarState {
@@ -204,18 +194,15 @@ export interface TerminalWorkspace {
     readonly sync: Readonly<Record<SyncAxis, boolean>>;
     readonly sidebar: SidebarState;
     readonly uiScale: UiScale;
-    /** Tối đa 8, mới nhất trước. */
+    /** Mới nhất trước. */
     readonly recentSymbols: readonly string[];
-    /** Tối đa 50. */
     readonly favouriteSymbols: readonly string[];
     readonly tools: ToolState;
     /** Dùng chung cho mọi ô. */
     readonly chartSettings: ChartSettings;
-    /** Bảng dưới; chiều cao `MIN_PANEL_HEIGHT`–`MAX_PANEL_HEIGHT`. */
     readonly panel: { readonly open: boolean; readonly height: number; readonly tab: PanelTab };
 }
 
-/** Dùng cho Task 7–8 (PF4). */
 export type SyncState = TerminalWorkspace['sync'];
 
 const DEFAULT_SYMBOLS = ['VNINDEX', 'FPT', 'HPG', 'VCB', 'MWG', 'VIC', 'TCB', 'VNM'];
@@ -232,7 +219,8 @@ export const DEFAULT_WORKSPACE: TerminalWorkspace = {
         range: DEFAULT_ASSET_CHART_STATE.range,
         indicators: DEFAULT_ASSET_CHART_STATE.quick.map((id) => quickInstance(id)),
         chartType: 'regular',
-        // Mỗi ô một bản riêng: `reconcile` của store sửa tại chỗ, đối tượng dùng chung sẽ lan sang ô khác.
+        // Mỗi ô một bản riêng: `reconcile` của store sửa tại chỗ, đối tượng dùng chung sẽ lan sang
+        // ô khác.
         chartTypeParams: structuredClone(DEFAULT_CHART_TYPE_PARAMS),
         realPrices: true,
         scale: { mode: 'linear', inverted: false, side: 'right' },
@@ -271,7 +259,7 @@ function cleanSymbolList(v: unknown, limit: number): string[] {
 const inRange = (v: unknown, count: number): v is number =>
     typeof v === 'number' && Number.isInteger(v) && v >= 0 && v < count;
 
-/** Bản 1 lưu `quick` (`QuickId[]`): mỗi id thành phiên bản cố định của nó, id lạ bị bỏ. */
+/** Bản 1 lưu `QuickId[]`: mỗi id thành phiên bản cố định của nó, id lạ bị bỏ. */
 function migrateQuick(quick: unknown[]): IndicatorInstance[] {
     const ids = QUICK_INDICATORS.map((each) => each.id);
     return [...new Set(quick.filter((id): id is QuickId => ids.includes(id as QuickId)))].map(
@@ -334,7 +322,8 @@ export function readSlot(raw: unknown, fallback: ChartSlot, version: ReadableVer
     const scale = isObject(s.scale) ? s.scale : {};
     const compare = readCompare(s.compare);
     const mode = oneOf(PRICE_SCALE_MODES, scale.mode, fallback.scale.mode);
-    // Đang so sánh thì thang khoá ở phần trăm; thang khác đã lưu thành thang trả lại khi gỡ mã cuối.
+    // Đang so sánh thì thang khoá ở phần trăm; thang khác đã lưu thành thang trả lại khi gỡ mã
+    // cuối.
     const before =
         compare.length > 0
             ? (oneOf(PRICE_SCALE_MODES, s.scaleBeforeCompare, null) ??
@@ -342,7 +331,7 @@ export function readSlot(raw: unknown, fallback: ChartSlot, version: ReadableVer
             : null;
     return {
         symbol: cleanSymbol(s.symbol) ?? fallback.symbol,
-        // Chỉ nhận dạng chuẩn: kho luôn ghi dạng chuẩn, chuỗi khác là hỏng.
+        // Kho luôn ghi dạng chuẩn, chuỗi khác là hỏng.
         timeframe:
             typeof s.timeframe === 'string' && parseChartTimeframe(s.timeframe) === s.timeframe
                 ? s.timeframe
@@ -404,9 +393,8 @@ export function readChartSettings(raw: unknown): ChartSettings {
 }
 
 /**
- * Đọc từng trường; trường hỏng về mặc định của chính trường đó. JSON hỏng hay phiên bản lạ thì mặc
- * định cả bộ. Bản 1 tới 3 đọc được và ra bản 4 (trường mới về mặc định), nhưng không ghi lại: khoá
- * chỉ thành bản 4 ở lần ghi đầu do người dùng đổi gì đó.
+ * Trường hỏng về mặc định của chính nó; JSON hỏng hay phiên bản lạ thì mặc định cả bộ. Bản cũ được
+ * chuyển trong bộ nhớ, không ghi lại.
  */
 export function readWorkspace(raw: string | null): TerminalWorkspace {
     let saved: unknown;
@@ -437,7 +425,8 @@ export function readWorkspace(raw: string | null): TerminalWorkspace {
         maximizedSlot: inRange(saved.maximizedSlot, shown) ? saved.maximizedSlot : null,
         slots: d.slots.map((slot, i) => {
             const raw = rawSlots[i];
-            // Ngoài `readSlot`: hàm đó cũng đọc liên kết của người lạ, thứ không được để lại mục rác.
+            // Ngoài `readSlot`: hàm đó cũng đọc liên kết của người lạ, thứ không được để lại mục
+            // rác.
             return {
                 ...readSlot(raw, slot, version),
                 ...(isObject(raw) && readUnknown(raw.indicators)),
@@ -450,7 +439,7 @@ export function readWorkspace(raw: string | null): TerminalWorkspace {
                 typeof width === 'number' && Number.isFinite(width)
                     ? Math.min(MAX_SIDEBAR_WIDTH, Math.max(MIN_SIDEBAR_WIDTH, Math.round(width)))
                     : DEFAULT_SIDEBAR_WIDTH,
-            // Trước bản 4, "Theo dõi" là mặc định và "Chi tiết mã" là một trang: nay là dự báo.
+            // Trước bản 4, trang này là mặc định chứ không phải lựa chọn: chuyển sang mặc định mới.
             page:
                 version < 4 && (sidebar.page === 'watchlist' || sidebar.page === 'details')
                     ? 'forecast'
@@ -489,18 +478,15 @@ const parsed = (raw: string | null): Record<string, unknown> | null => {
     }
 };
 
-/**
- * Cài đặt của trang mã cũ thành không gian làm việc của người chưa từng mở `/chart`: nó đúng là các
- * trường của ô đầu ở bản 1.
- */
+/** Cài đặt của trang mã cũ đúng là các trường của ô đầu ở bản 1. */
 export function fromAssetChart(raw: string | null): string | null {
     const slot = parsed(raw);
     return slot && JSON.stringify({ version: 1, slots: [slot] });
 }
 
 /**
- * Bản của máy khác sắp thay bản trên máy. Nó viết trước bản 4 thì "Theo dõi" người dùng đã chọn ở đây
- * không được bị đổi thêm lần nữa: ra bản 4 mang theo lựa chọn đó.
+ * Bản của máy khác viết trước bản 4 sẽ bị chuyển trang thanh bên khi đọc: ra bản 4 mang theo trang
+ * đã chọn ở máy này.
  */
 export function keepChosenPage(incoming: string, device: string | null): string {
     const [theirs, mine] = [parsed(incoming), readWorkspace(device)];
@@ -518,8 +504,8 @@ export const writeWorkspace = (ws: TerminalWorkspace, storage: Storage | null): 
     );
 
 /**
- * Đổi mã/khung của một ô; bật đồng bộ trục nào thì mọi ô đổi theo trục đó. Khung không ở dạng chuẩn
- * bị bỏ qua: ghi vào thì lần đọc sau cũng bỏ nó.
+ * Bật đồng bộ trục nào thì mọi ô đổi theo trục đó. Khung không ở dạng chuẩn bị bỏ qua: ghi vào thì
+ * lần đọc sau cũng bỏ nó.
  */
 export function applySync(
     ws: TerminalWorkspace,
@@ -552,7 +538,7 @@ export function applySync(
     };
 }
 
-/** Mã thêm vào đầu danh sách gần đây (không trùng, tối đa 8). Mã sai dạng bị bỏ qua. */
+/** Mới nhất trước, không trùng. Mã sai dạng bị bỏ qua. */
 export function rememberSymbol(ws: TerminalWorkspace, symbol: string): TerminalWorkspace {
     if (!SYMBOL_PATTERN.test(symbol)) return ws;
     const rest = ws.recentSymbols.filter((s) => s !== symbol);
@@ -567,7 +553,7 @@ export function toggleFavouriteSymbol(ws: TerminalWorkspace, symbol: string): Te
     return { ...ws, favouriteSymbols: [...ws.favouriteSymbols, symbol] };
 }
 
-/** Mã trên URL vào ô đang chọn (qua `applySync`) và vào danh sách gần đây. */
+/** Vào ô đang chọn (qua `applySync`) và vào danh sách gần đây. */
 export function openSymbol(ws: TerminalWorkspace, symbol: string): TerminalWorkspace {
     if (!SYMBOL_PATTERN.test(symbol)) return ws;
     return rememberSymbol(applySync(ws, ws.activeSlot, { symbol }), symbol);
@@ -599,8 +585,8 @@ export function setSlot(
 }
 
 /**
- * Thêm mã so sánh vào ô. Mục đầu tiên nhớ thang đang dùng rồi bật phần trăm. Mã sai mẫu, trùng, đã
- * đủ `MAX_COMPARE` hay ô không tồn tại thì trả nguyên `ws`. `at`: chỗ chèn (hoàn tác gỡ); thiếu là cuối.
+ * Mục đầu tiên nhớ thang đang dùng rồi bật phần trăm. Mã sai mẫu, trùng, đã đủ `MAX_COMPARE` hay ô
+ * không tồn tại thì trả nguyên `ws`. `at`: chỗ chèn; thiếu là cuối.
  */
 export function addComparison(
     ws: TerminalWorkspace,
@@ -626,10 +612,7 @@ export function addComparison(
     });
 }
 
-/**
- * Gỡ mã so sánh. Gỡ mục cuối thì trả thang đã nhớ (không nhớ thì tuyến tính): trong lúc so sánh thang
- * khoá ở phần trăm (`scaleLocked`).
- */
+/** Gỡ mục cuối thì trả thang đã nhớ (không nhớ thì tuyến tính). */
 export function removeComparison(
     ws: TerminalWorkspace,
     index: number,
@@ -647,13 +630,10 @@ export function removeComparison(
     });
 }
 
-/** Đang so sánh thì thang khoá ở phần trăm: công tắc tắt, phím không đổi gì. */
+/** Đang so sánh thì thang khoá ở phần trăm. */
 export const scaleLocked = (slot: ChartSlot): boolean => slot.compare.length > 0;
 
-/**
- * Công tắc và phím bật tắt thang log hay phần trăm: bấm lại thang đang bật thì về tuyến tính. Đang so
- * sánh thì không đổi gì (`scaleLocked`).
- */
+/** Bấm lại thang đang bật thì về tuyến tính. Đang so sánh thì không đổi gì (`scaleLocked`). */
 export function toggleScaleMode(
     slot: ChartSlot,
     mode: 'logarithmic' | 'percentage',
@@ -682,8 +662,8 @@ export function toggleComparisonHidden(
 }
 
 /**
- * `undefined` xoá trường (về mặc định của ô); giá trị sai kiểu hay sai miền bị bỏ qua, giữ giá trị
- * đang có. Không đổi gì thì trả nguyên `ws`, để store không ghi.
+ * `undefined` xoá trường (về mặc định của ô); giá trị sai kiểu hay sai miền bị bỏ qua. Không đổi gì
+ * thì trả nguyên `ws`, để store không ghi.
  */
 export function setChartSettings(
     ws: TerminalWorkspace,
@@ -702,10 +682,7 @@ export function resetChartSettings(ws: TerminalWorkspace): TerminalWorkspace {
     return Object.keys(ws.chartSettings).length === 0 ? ws : { ...ws, chartSettings: {} };
 }
 
-/**
- * Chiều cao kẹp vào `MIN_PANEL_HEIGHT`–`MAX_PANEL_HEIGHT`; không hữu hạn thì giữ chiều cao cũ.
- * Không đổi gì thì trả nguyên `ws`.
- */
+/** Chiều cao kẹp vào miền; không hữu hạn thì giữ chiều cao cũ. Không đổi gì thì trả nguyên `ws`. */
 export function setPanel(
     ws: TerminalWorkspace,
     patch: Partial<TerminalWorkspace['panel']>,

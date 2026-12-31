@@ -13,7 +13,7 @@ const projection: DrawingProjection = {
     priceToY: (price) => RECT.y + price,
     xToTime: (x) => x - RECT.x,
     yToPrice: (y) => y - RECT.y,
-    // These fixtures use linear time, so one bar is one step of it.
+    // Thời gian tuyến tính: một nến là một bước.
     timeToIndex: (time: number) => time / 1_000,
 };
 
@@ -84,9 +84,9 @@ describe('CommandStack', () => {
         small.execute(command('b'));
         small.execute(command('c'));
 
-        expect(small.undo()).toBe(true); // c
-        expect(small.undo()).toBe(true); // b
-        expect(small.undo()).toBe(false); // a was dropped
+        expect(small.undo()).toBe(true);
+        expect(small.undo()).toBe(true);
+        expect(small.undo()).toBe(false); // a đã bị bỏ
     });
 
     it('clear forgets both directions', () => {
@@ -169,7 +169,7 @@ describe('DrawingTools', () => {
         it('creates by two separate clicks', () => {
             tools.activate('trendline');
             tools.pointerDown({ x: 100, y: 100 });
-            tools.pointerUp({ x: 100, y: 100 }); // no drag: waits for a second point
+            tools.pointerUp({ x: 100, y: 100 }); // không kéo: chờ điểm thứ hai
             expect(store.all()).toHaveLength(0);
 
             tools.pointerDown({ x: 300, y: 250 });
@@ -229,7 +229,7 @@ describe('DrawingTools', () => {
         });
 
         it('abortGesture drops a half-made shape but keeps the tool armed', () => {
-            // A second finger landing mid-draw is a pinch, not the end of drawing.
+            // Ngón thứ hai chạm giữa lúc vẽ là chụm.
             tools.activate('trendline');
             tools.pointerDown({ x: 100, y: 100 });
             tools.pointerUp({ x: 100, y: 100 });
@@ -239,7 +239,7 @@ describe('DrawingTools', () => {
             expect(store.all()).toHaveLength(0);
             expect(tools.preview()).toBeNull();
             expect(tools.active()).toBe('trendline');
-            // And the next tap starts a fresh shape rather than finishing the old one.
+            // Lần chạm kế tiếp bắt đầu hình mới.
             tools.pointerDown({ x: 300, y: 300 });
             tools.pointerUp({ x: 300, y: 300 });
             expect(store.all()).toHaveLength(0);
@@ -310,7 +310,7 @@ describe('DrawingTools', () => {
             finger.pointerUp({ x: 104, y: 102 });
 
             expect(store.all()).toHaveLength(0);
-            // The second tap is what finishes it.
+            // Lần chạm thứ hai mới kết thúc hình.
             finger.pointerDown({ x: 300, y: 200 });
             finger.pointerUp({ x: 300, y: 200 });
             expect(store.all()).toHaveLength(1);
@@ -349,7 +349,7 @@ describe('DrawingTools', () => {
         });
 
         it('dragging a handle moves one anchor, not the whole drawing', () => {
-            tools.pointerDown({ x: 100, y: 100 }); // on the first handle
+            tools.pointerDown({ x: 100, y: 100 }); // trên tay nắm đầu
             tools.pointerMove({ x: 150, y: 120 });
             tools.pointerUp({ x: 150, y: 120 });
 
@@ -360,7 +360,7 @@ describe('DrawingTools', () => {
         });
 
         it('dragging the body moves every anchor by the same delta', () => {
-            tools.pointerDown({ x: 200, y: 200 }); // on the segment, away from handles
+            tools.pointerDown({ x: 200, y: 200 }); // trên đoạn, xa tay nắm
             tools.pointerMove({ x: 220, y: 230 });
             tools.pointerUp({ x: 220, y: 230 });
 
@@ -454,8 +454,6 @@ describe('DrawingTools', () => {
         });
     });
 
-    // A path takes however many points the analyst drew; it does not commit
-    // as soon as the minimum anchor count is reached.
     describe('creating with a variable-anchor tool (path)', () => {
         it('keeps accepting points past the floor', () => {
             tools.activate('path');
@@ -463,15 +461,12 @@ describe('DrawingTools', () => {
             tools.pointerUp({ x: 0, y: 0 });
             tools.pointerDown({ x: 100, y: 50 });
             tools.pointerUp({ x: 100, y: 50 });
-            // A third point is where a fixed two-anchor tool would already have
-            // committed and have nothing left to add to.
+            // Công cụ hai neo thì đã ghi xong ở điểm trước.
             tools.pointerDown({ x: 200, y: 20 });
             tools.pointerUp({ x: 200, y: 20 });
 
             expect(store.all()).toHaveLength(0);
-            // Three committed, plus the trailing live point every click-by-click
-            // preview carries until the next move repositions it — the same shape
-            // the three-anchor tools' own preview test already relies on.
+            // Ba điểm đã đặt và điểm đang trỏ.
             expect(tools.preview()?.anchors).toHaveLength(4);
         });
 
@@ -496,11 +491,10 @@ describe('DrawingTools', () => {
             tools.pointerDown({ x: 0, y: 0 });
             tools.pointerUp({ x: 0, y: 0 });
 
-            // Says so, for a Done button to answer (review M-3).
+            // Trả false để nút Xong báo được.
             expect(tools.finishCreate()).toBe(false);
 
-            // One point is not a path; nothing should have committed, and the
-            // tool should still be waiting for the second.
+            // Một điểm chưa thành đường: không ghi gì và vẫn chờ.
             expect(store.all()).toHaveLength(0);
             expect(tools.active()).toBe('path');
         });
@@ -511,8 +505,6 @@ describe('DrawingTools', () => {
         });
 
         it('stays unaffected for a fixed-anchor tool', () => {
-            // finishCreate is a path-only idea; a trendline mid-drag has nothing
-            // for it to do.
             tools.activate('trendline');
             tools.pointerDown({ x: 0, y: 0 });
             tools.pointerUp({ x: 0, y: 0 });
@@ -523,8 +515,7 @@ describe('DrawingTools', () => {
         });
     });
 
-    // Press, drag, release: the stroke is the gesture, not a sequence of
-    // clicks, but it stores as the same connected-polyline shape as a path.
+    // Vẽ bằng một lần kéo nhưng lưu cùng dạng với `path`.
     describe('creating with the freehand tool', () => {
         it('samples points as the pointer moves, not only at the ends', () => {
             tools.activate('freehand');
@@ -554,15 +545,12 @@ describe('DrawingTools', () => {
             tools.pointerUp({ x: 10, y: 10 });
 
             expect(store.all()).toHaveLength(0);
-            // Armed still: an accidental tap is not a reason to send the reader
-            // back to the rail to reselect the tool.
+            // Vẫn cầm công cụ sau cú chạm nhầm.
             expect(tools.active()).toBe('freehand');
         });
 
         it('does not resample a point on top of the last one', () => {
-            // A pointermove that has not actually travelled is not a new point on
-            // the brush stroke; storing one anyway bloats every stroke with
-            // duplicates and teaches hit-testing nothing new.
+            // `pointermove` không đi đâu thì không thêm điểm.
             tools.activate('freehand');
             tools.pointerDown({ x: 0, y: 0 });
             tools.pointerMove({ x: 0, y: 0 });
@@ -651,8 +639,6 @@ describe('tools needing three anchors', () => {
     });
 });
 
-// WP-11: finishing a path by touch, Shift constraint, Ctrl-drag clone, the
-// scope a new drawing is made with, and where a finger is placing a point.
 describe('drawing input (WP-11)', () => {
     let store: DrawingStore;
     let stack: CommandStack;
@@ -675,7 +661,7 @@ describe('drawing input (WP-11)', () => {
             tap(0, 0);
             tap(100, 50);
             tap(200, 20);
-            // The second click of a double-click lands on the point the first placed.
+            // Cú thứ hai của bấm đúp rơi đúng điểm vừa đặt.
             tap(200, 20);
 
             expect(store.all()).toHaveLength(1);
@@ -728,7 +714,7 @@ describe('drawing input (WP-11)', () => {
             tap(100, 100);
             tap(300, 200);
             tap(300, 200);
-            // The press was the third point, as it always was.
+            // Lần ấn là điểm thứ ba.
             expect(store.all()).toHaveLength(1);
             expect(store.all()[0]!.anchors).toHaveLength(3);
         });

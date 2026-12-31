@@ -97,7 +97,7 @@ describe('MenuButton', () => {
 
     it('Escape stays with the menu: other document listeners never see it', () => {
         const drawer = vi.fn();
-        // Đăng ký trước khi menu mở, như ngăn kéo điện thoại (task 11).
+        // Đăng ký trước khi menu mở, như ngăn kéo điện thoại.
         document.addEventListener('keydown', drawer);
         render(() => (
             <MenuButton label="Khung" menu={() => item('a')}>

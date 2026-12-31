@@ -592,7 +592,7 @@ describe('mountChartCell', () => {
         const statuses: CellStatus[] = [];
         cell.onStatus((s) => statuses.push(s));
         await cell.setState({});
-        // Trang đầu 500 phiên, rồi kéo về mép trái thì engine xin trang 1.500 phiên.
+        // Kéo về mép trái thì engine xin trang sau.
         cell.chart.timeScale().setVisibleLogicalRange({ from: 0, to: 100 });
         await vi.waitFor(() => expect(cell.chart.bars().length).toBeGreaterThan(1500));
         // Giá được tính lại (một nửa) trước khi người dùng xem cả lịch sử.
@@ -1044,7 +1044,7 @@ describe('mountChartCell', () => {
         expect(real).toHaveBeenLastCalledWith(null);
         await cell.setState({ realPrices: true });
         expect(real).toHaveBeenLastCalledWith({ open: last.open / 1000, close: last.close / 1000 });
-        // Về nến thường: nhãn giá và đóng cửa trước là của chính nến vẽ.
+        // Nhãn giá và đóng cửa trước là của chính nến vẽ.
         await cell.setState({ chartType: 'regular' });
         expect(real).toHaveBeenLastCalledWith(null);
         expect(cell.chart.exactPrices()).toBe(true);
@@ -1098,7 +1098,7 @@ describe('mountChartCell', () => {
         expect(readout.real!.close).toBe(real[at]!.close);
         expect(readout.real!.raw.close).toBe(real[at]!.close);
         expect(readout.prevClose).toBe(real[at - 1]!.close);
-        // Nến vẽ mới nhất là thị trường hôm nay: nến thật cuối, như Chg của BI.
+        // Nến thật cuối, không phải nến vẽ.
         const last = cell.readout(null);
         expect(last.real!.time).toBe(real.at(-1)!.time);
         expect(last.prevClose).toBe(real.at(-2)!.close);
@@ -1259,7 +1259,7 @@ describe('compare', () => {
         );
 
     it("first comparison line starts at the other symbol's first session", async () => {
-        // Mã mới niêm yết: ít phiên hơn mã chính.
+        // Ít phiên hơn mã chính.
         data.NEW = sessions('2026-12-01', '2026-12-18', 30_000).map((b, i) => ({
             ...b,
             close: 30_000 + i * 500,

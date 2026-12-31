@@ -3,7 +3,7 @@ import { editorVi, type EditorKey, type EditorT } from '../i18n/editor';
 /**
  * Các mã mà `name` có thể là chữ của tác giả hay ký hiệu đang thiếu. Ở FL3001, FL3002, FL3004 và
  * FL3006 nó là câu tiếng Anh; các mã còn lại không có `name`. FL2004 chỉ có `name` khi
- * `formula/engine.ts` báo các import cộng lại quá lớn: bộ biên dịch không bao giờ đặt.
+ * `formula/engine.ts` báo các import cộng lại quá lớn.
  */
 const NAMED = new Set([
     'FL1001',
@@ -54,7 +54,7 @@ function shown(name: string): string | null {
         return null;
     }
 
-    // Nửa của một cặp thay thế (không có mã nguồn để ghép lại): không nêu còn hơn nêu nửa mã.
+    // Nửa của một cặp thay thế (không có mã nguồn để ghép lại): không nêu.
     if (/\p{Cs}/u.test(text)) return null;
 
     const chars = [...text];
@@ -77,8 +77,8 @@ function wholeCharacter(source: string, offset: number): string | undefined {
 }
 
 /**
- * Câu báo lỗi theo ngôn ngữ của người đọc, dựng từ mã chứ không từ `message` tiếng Anh.
- * `source` là mã nguồn đã biên dịch ra lỗi; có nó thì ký tự ngoài BMP (emoji) mới hiện đủ.
+ * Dựng từ mã lỗi chứ không từ `message` tiếng Anh. `source` là mã nguồn đã biên dịch ra lỗi; có nó
+ * thì ký tự ngoài BMP (emoji) mới hiện đủ.
  */
 export function diagnosticText(
     d: { code: string; name?: string; start?: { offset: number } },

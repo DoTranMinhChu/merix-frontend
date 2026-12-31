@@ -1,9 +1,6 @@
-/*
- * Thanh phát lại và lớp chọn nến, từ mục "bar replay" của broker_intelligence `styles.css`
- * (`750b1eb`); đổi biến màu sang của MERIX. Nạp cùng chunk của `ReplayBar` và `ReplayPicker`.
- */
+/* Nạp cùng chunk của `ReplayBar` và `ReplayPicker`. */
 
-/* Dải dưới vùng biểu đồ của ô đang phát, trên thanh mốc. */
+/* Dưới vùng biểu đồ của ô đang phát, trên thanh mốc. */
 .replay-bar {
     display: flex;
     flex: none;
@@ -43,7 +40,7 @@
     flex: none;
 }
 
-/* Tua tới bất kỳ đâu: chiếm phần chỗ còn lại. */
+/* Chiếm phần chỗ còn lại. */
 .replay-scrub {
     flex: 1 1 80px;
     min-width: 60px;
@@ -58,7 +55,7 @@
     white-space: nowrap;
 }
 
-/* Chọn nến bắt đầu: phủ khung biểu đồ, đường dọc theo nến dưới con trỏ, gợi ý có lối thoát. */
+/* Phủ khung biểu đồ, đường dọc theo nến dưới con trỏ. */
 .replay-pick {
     position: absolute;
     left: 0;
@@ -105,7 +102,6 @@
     cursor: default;
 }
 
-/* Một ngón tay cho mỗi nút (K-51). */
 @media (pointer: coarse) {
     .replay-button {
         min-width: 40px;

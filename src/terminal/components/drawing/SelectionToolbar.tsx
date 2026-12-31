@@ -1,11 +1,4 @@
-/**
- * Thanh chọn nhanh nổi trên hình đang chọn. Dựa trên broker_intelligence
- * `components/SelectionToolbar.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid trên store vẽ, bảng con
- * dùng `MenuButton` của 1b, thanh nằm trong ô và kẹp trong ô thay vì cổng ra `body`, mỗi đổi đi qua
- * `actions.update` (kiểm `ready`), chọn một nhóm thì sửa mọi hình của nhóm, bỏ nút ẩn và nhân bản
- * (menu chuột phải có), nút khoá giữ một tên (trạng thái ở `aria-pressed`), bánh răng gọi
- * `openProperties`.
- */
+/** Mỗi đổi đi qua store (kiểm `ready`); chọn một nhóm thì sửa mọi hình của nhóm. */
 import { createEffect, createMemo, createSignal, For, onCleanup, Show, type JSX } from 'solid-js';
 import type { DrawingLineStyle, DrawingPatch, Rect } from '@merix/chart';
 import type { ChartCell } from '../../chartCell';
@@ -18,7 +11,7 @@ import { MenuButton } from '../MenuButton';
 
 const WIDTHS = [1, 1.5, 2, 3, 4];
 const LINE_STYLES: readonly DrawingLineStyle[] = ['solid', 'dashed', 'dotted'];
-/** Clear of the selection, so the toolbar never sits on what it is editing. */
+/** Cách hình đang chọn, để thanh không che thứ đang sửa. */
 const GAP = 10;
 /** Khoảng chừa với mép ô. */
 const EDGE = 4;
@@ -26,7 +19,7 @@ const EDGE = 4;
 export interface SelectionToolbarProps {
     store: DrawingStore;
     cell: ChartCell;
-    /** Khung biểu đồ của ô: `bounds` tính theo nó, thanh đặt trong phần tử cha của nó (ô). */
+    /** `bounds` tính theo nó, thanh đặt trong phần tử cha của nó. */
     host: HTMLElement;
     t: TerminalT;
     locale: string;
@@ -49,7 +42,7 @@ export function SelectionToolbar(props: SelectionToolbarProps): JSX.Element {
     const t = props.t;
     let el: HTMLDivElement | undefined;
 
-    /** Hình được chọn: đúng một hình, hay mọi hình của một nhóm; không thì null. */
+    /** Đúng một hình, hay mọi hình của một nhóm; không thì null. */
     const target = createMemo(() => {
         if (view.docState !== 'ready') return null;
         const ids = view.selectedIds;
@@ -71,8 +64,8 @@ export function SelectionToolbar(props: SelectionToolbarProps): JSX.Element {
     // Cả nhóm là một bước hoàn tác.
     const set = (patch: DrawingPatch) => act.updateMany(target()?.map((d) => d.id) ?? [], patch);
 
-    // Phía trên hình, không đủ chỗ thì phía dưới; ngang kẹp trong ô. Đo lại mỗi khung hình như BI:
-    // kéo, phóng to thu nhỏ biểu đồ đổi chỗ hình mà không báo `onChange`.
+    // Phía trên hình, không đủ chỗ thì phía dưới. Đo lại mỗi khung hình: kéo, phóng biểu đồ đổi chỗ
+    // hình mà không báo `onChange`.
     const [pos, setPos] = createSignal<{ left: number; top: number } | null>(null, {
         equals: (a, b) => a?.left === b?.left && a?.top === b?.top,
     });
@@ -96,7 +89,7 @@ export function SelectionToolbar(props: SelectionToolbarProps): JSX.Element {
     createEffect(() => {
         const ids = key();
         if (ids === '') return setPos(null);
-        // Đang ẩn sau bảng thuộc tính: giữ chỗ cũ, không đo mỗi khung hình; bảng đóng thì đo lại.
+        // Đang ẩn sau bảng thuộc tính: giữ chỗ cũ, không đo mỗi khung hình.
         if (view.propertiesId !== null) return;
         let frame = 0;
         const tick = () => {
@@ -107,8 +100,8 @@ export function SelectionToolbar(props: SelectionToolbarProps): JSX.Element {
         onCleanup(() => cancelAnimationFrame(frame));
     });
 
-    // A finger's tap that selected the drawing is followed by the browser's click, sent after this
-    // toolbar appeared under it: only a press that began here is the toolbar's. Phím (detail 0) qua.
+    // Lần chạm chọn hình được trình duyệt gửi tiếp một `click` sau khi thanh đã hiện dưới ngón tay:
+    // chỉ nhận lần bấm bắt đầu ở đây. Phím (detail 0) thì qua.
     let pressedHere = false;
     const onPress = (e: Event) => {
         pressedHere = el?.contains(e.target as Node) === true;

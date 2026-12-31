@@ -9,7 +9,6 @@ import {
 } from './helpers/recording-context.js';
 import { makeBars } from './helpers/fixtures.js';
 
-/** A click on empty chart clears the selection; a drag there still pans and leaves it alone. */
 describe('ending a selection', () => {
     let container: HTMLElement;
     let raf: FakeRaf;

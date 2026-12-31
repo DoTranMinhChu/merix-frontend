@@ -269,7 +269,7 @@ function start(pane: HTMLElement) {
             return;
         }
         lists = had ? removeSymbol(lists, symbol) : addSymbol(lists, symbol);
-        if (!saveWatchlists(lists, storage)) toast(t('workspace.watchlistNotSaved'));
+        if (saveWatchlists(lists, storage) !== 'saved') toast(t('workspace.watchlistNotSaved'));
         drawStars();
         if (state.tab !== 'watch') return;
         // Dòng vừa bỏ biến mất: giữ con trỏ bàn phím ở dòng thế chỗ nó.

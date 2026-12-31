@@ -1,7 +1,4 @@
 // @vitest-environment happy-dom
-// Dựa trên broker_intelligence `frontend/test/data-window.test.tsx` (`750b1eb`); đã sửa: viết lại
-// cho Solid và chú giải MERIX; bỏ ca giờ trong phiên, số phiên đã tải, dòng dữ liệu mô phỏng và
-// định dạng riêng của chỉ báo.
 import { afterEach, describe, expect, it } from 'vitest';
 import { cleanup, render } from '@solidjs/testing-library';
 import { fakeUserHost, ready } from '../../indicators/fakeUserHost';

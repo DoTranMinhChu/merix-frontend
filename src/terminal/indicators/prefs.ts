@@ -1,11 +1,5 @@
-/**
- * Dựa trên broker_intelligence `frontend/src/indicators/recents.ts` và `favouriteIndicators` của
- * workspace BI (`750b1eb`); đã sửa: khoá `merix.indicatorFavourites`, `merix.indicatorRecents`, giá
- * trị bọc `{ version: 1, ids }`, id lạ bị bỏ, kho ghi không được thì giữ danh sách trong bộ nhớ.
- *
- * Ưa thích và gần đây là thói quen của máy này, không thuộc bố cục: nằm ngoài `merix.workspace`.
- */
-import { announceWrite } from '../../account/announce';
+import { quietly } from '../../account/announce';
+import { saveDoc } from '../workspace/saveDoc';
 import { isBuiltinId, type BuiltinId } from './registry';
 
 export const FAVOURITE_INDICATORS_KEY = 'merix.indicatorFavourites';
@@ -32,14 +26,17 @@ function readIds(storage: Storage | null, key: string): BuiltinId[] {
 
 function writeIds(storage: Storage | null, key: string, ids: BuiltinId[]): BuiltinId[] {
     const owner = storage ?? NO_STORAGE;
-    try {
-        if (storage === null) throw new Error('no storage');
-        storage.setItem(key, JSON.stringify({ version: 1, ids }));
-        // Danh sách dùng gần đây không đồng bộ.
-        if (key === FAVOURITE_INDICATORS_KEY) announceWrite(key);
-        unsaved.get(owner)?.delete(key);
-    } catch {
-        // Tiện ích, không phải hồ sơ: lưu không được thì vẫn nhớ trong phiên này.
+    // Danh sách gần đây không đồng bộ, và mất thì không cần bản sao.
+    const recents = key === RECENT_INDICATORS_KEY;
+    const save = () =>
+        saveDoc(
+            storage,
+            key,
+            { version: 1, ids },
+            (old) => recents || (Array.isArray(old.ids) && old.ids.every(isBuiltinId)),
+        );
+    if ((recents ? quietly(save) : save()) === 'saved') unsaved.get(owner)?.delete(key);
+    else {
         if (!unsaved.has(owner)) unsaved.set(owner, new Map());
         unsaved.get(owner)!.set(key, ids);
     }
@@ -50,7 +47,7 @@ export function loadFavouriteIndicators(storage: Storage | null): BuiltinId[] {
     return readIds(storage, FAVOURITE_INDICATORS_KEY);
 }
 
-/** Gắn hay bỏ sao một chỉ báo; trả danh sách mới (theo thứ tự gắn), đã lưu. */
+/** Trả danh sách mới (theo thứ tự gắn), đã lưu. */
 export function toggleFavouriteIndicator(id: BuiltinId, storage: Storage | null): BuiltinId[] {
     const current = readIds(storage, FAVOURITE_INDICATORS_KEY);
     const next = current.includes(id) ? current.filter((each) => each !== id) : [...current, id];
@@ -61,7 +58,7 @@ export function loadRecentIndicators(storage: Storage | null): BuiltinId[] {
     return readIds(storage, RECENT_INDICATORS_KEY).slice(0, RECENT_LIMIT);
 }
 
-/** Đưa `id` lên đầu (mới nhất trước, không trùng, tối đa 8); trả danh sách mới, đã lưu. */
+/** Mới nhất trước, không trùng; trả danh sách mới, đã lưu. */
 export function pushRecentIndicator(id: BuiltinId, storage: Storage | null): BuiltinId[] {
     const rest = loadRecentIndicators(storage).filter((each) => each !== id);
     return writeIds(storage, RECENT_INDICATORS_KEY, [id, ...rest].slice(0, RECENT_LIMIT));

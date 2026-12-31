@@ -65,7 +65,7 @@ describe('where a drawing sits on screen', () => {
             const id = chart.drawings().all().at(-1)!.id;
             const bounds = chart.drawings().bounds(id)!;
 
-            // The stem rises 18px and the text sits on top of it.
+            // Thân cao 18px, chữ nằm trên nó.
             expect(bounds.y, kind).toBeLessThan(300 - 23);
             expect(bounds.y + bounds.height, kind).toBeCloseTo(300, 0);
         }

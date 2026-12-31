@@ -1,8 +1,7 @@
 ---
 /**
- * Khung gắn terminal và script của nó. Tách khỏi trang để trang chỉ render component này ở nhánh
- * có terminal: Astro không xử lý `<script>` đặt trong biểu thức, nên trang 404 vẫn tải gói nếu
- * script nằm ở trang.
+ * Tách khỏi trang vì Astro không xử lý `<script>` đặt trong biểu thức: để ở trang thì trang 404 vẫn
+ * tải gói terminal.
  */
 import type { SymbolSeed } from './components/symbol/overview';
 

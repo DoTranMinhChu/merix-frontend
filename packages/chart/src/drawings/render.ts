@@ -44,29 +44,26 @@ import {
 import type { ChartTheme } from '../theme.js';
 import type { Rect } from '../types.js';
 
-/** How much thicker a hovered drawing is stroked. */
 const HOVER_WIDTH_BOOST = 1;
 
-/** How wide a position tool's bands are drawn, in pixels. */
+/** Px. */
 const POSITION_WIDTH = 160;
 
-/** The two sides of a trade, so they read apart at a glance. */
 const RISK_COLOR = '#EF4444';
 const REWARD_COLOR = '#22C55E';
 
-/** How far a note floats above the bar it points at. */
+/** Phải bằng khoảng mà phần bấm tính (`NOTE_TEXT_RISE`). */
 const NOTE_STEM = NOTE_TEXT_RISE;
 
-/** Room between a note's words and the box behind them. */
+/** Px. */
 const TEXT_BOX_PADDING = 4;
 
 const FLAG_HEIGHT = 20;
 const FLAG_WIDTH = 14;
 
-/** How big a stamp's glyph is drawn, in pixels — bigger than body text, because it is the whole point of the mark. */
+/** Px. */
 const STAMP_SIZE = 20;
 
-/** Turning-point labels for each labelled-path kind, in anchor order. */
 const TURNING_POINT_LABELS: Partial<Record<DrawingKind, readonly string[]>> = {
     elliottImpulse: ['0', '1', '2', '3', '4', '5'],
     elliottCorrection: ['0', 'A', 'B', 'C'],
@@ -83,44 +80,41 @@ const TURNING_POINT_LABELS: Partial<Record<DrawingKind, readonly string[]>> = {
 export interface DrawingRenderArgs {
     readonly drawings: readonly Drawing[];
     readonly selectedId: string | null;
-    /** What the pointer is over; drawn with a heavier stroke rather than a different color. */
     readonly hoveredId?: string | null;
-    /** Pointed out from outside the chart (the object tree): drawn with handles, as if selected. */
+    /** Host chỉ ra từ ngoài biểu đồ: vẽ có tay nắm như đang chọn. */
     readonly highlightedId?: string | null;
     readonly projection: DrawingProjection;
     readonly rect: Rect;
     readonly locale: string;
     readonly handleColor?: string;
-    /** Radius of the selected drawing's handles. Bigger for a finger. */
     readonly handleRadius?: number;
     readonly labelColor?: string;
     readonly theme?: ChartTheme;
-    /** Màu lưu trong hình hay của công cụ, lúc vẽ trên nền đang mở; `least`: tương phản tối thiểu. */
+    /** Chỉnh màu cho đọc được trên nền đang mở; `least`: tương phản tối thiểu. */
     readonly ink?: (color: string, least?: number) => string;
     readonly fontFamily?: string;
-    /** The bars this pane is showing, needed only by the regression tool. Omitted when unused. */
+    /** Chỉ đường hồi quy cần. */
     readonly bars?: readonly Bar[];
-    /** The chart's bars read in place, by index: what a forecast is judged on. Never copied per frame. */
+    /** Đọc tại chỗ theo chỉ số, không chép mỗi khung hình. */
     readonly series?: BarSource;
-    /** Which of `series` a time falls on; absent, the projection's bar index. */
+    /** Chỉ số trong `series` của một thời điểm; vắng thì theo phép chiếu. */
     readonly seriesIndex?: (time: number) => number;
-    /** A fixed-range volume profile's rows; the chart computes and keeps them. Omitted when unused. */
+    /** Biểu đồ tính và giữ các hàng này. */
     readonly profileOf?: (drawing: Drawing) => VolumeProfile | null;
 }
 
-/** How far across its range a fixed-range profile's busiest row reaches. */
 const FIXED_PROFILE_WIDTH = 0.4;
 
 const DEFAULT_HANDLE_COLOR = '#F9FAFB';
 const DEFAULT_LABEL_COLOR = '#9CA3AF';
 
-/** Chữ mà công cụ tự chọn màu: đọc được ở nền nào cũng vậy. */
+/** Cho chữ mà công cụ tự chọn màu. */
 const TEXT_CONTRAST = 4.5;
 
-/** Words in a drawing's own colour may stand on its 12% tint, which costs them about a fifth. */
+/** Cao hơn vì chữ có thể nằm trên lớp tô 12% cùng màu. */
 const WORD_CONTRAST = 5.3;
 
-/** Tint applied to a filled shape, relative to its stroke opacity. */
+/** Nhân với độ đục của nét. */
 const FILL_ALPHA = 0.12;
 
 interface Point {
@@ -132,7 +126,7 @@ function toPixels(anchor: DrawingAnchor, projection: DrawingProjection): Point {
     return { x: projection.timeToX(anchor.time), y: projection.priceToY(anchor.price) };
 }
 
-/** Push a point far enough along a direction to leave the pane; the clip trims it to the rect. */
+/** Đẩy điểm ra khỏi khung theo hướng cho trước; vùng cắt lo phần thừa. */
 function project(from: Point, through: Point, rect: Rect, sign = 1): Point {
     const dx = through.x - from.x;
     const dy = through.y - from.y;
@@ -150,7 +144,6 @@ function strokeSegment(ctx: CanvasRenderingContext2D, from: Point, to: Point): v
     ctx.stroke();
 }
 
-/** A filled triangle at `tip`, pointing away from `from`. */
 function arrowHead(ctx: CanvasRenderingContext2D, from: Point, tip: Point, size: number): void {
     const angle = Math.atan2(tip.y - from.y, tip.x - from.x);
     const spread = Math.PI / 7;
@@ -163,10 +156,7 @@ function arrowHead(ctx: CanvasRenderingContext2D, from: Point, tip: Point, size:
     ctx.fill();
 }
 
-/**
- * What a drawing writes in its own colour, in the light theme dark enough to read: the default blue
- * is a fine line on white but 2.5:1 as text. The dark theme shows every colour as picked.
- */
+/** Màu của hình khi dùng cho chữ. Giao diện tối giữ nguyên màu đã chọn. */
 function wordColor({ ink, theme }: DrawingRenderArgs, color: string): string {
     return theme === 'light' && ink ? ink(color, WORD_CONTRAST) : color;
 }
@@ -211,8 +201,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             return;
         }
 
-        // One path, so where the stroke crosses itself it is not painted twice
-        // darker; round ends and joins, as a marker pen leaves them.
+        // Một path duy nhất, để chỗ nét tự cắt không đậm gấp đôi.
         case 'highlighter': {
             ctx.lineCap = 'round';
             ctx.lineJoin = 'round';
@@ -225,7 +214,6 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             return;
         }
 
-        // Draws the pattern's turning points joined, labelled with its own names.
         case 'elliottImpulse':
         case 'elliottCorrection':
         case 'elliottTriangle':
@@ -250,9 +238,8 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             return;
         }
 
-        // Two triangles, XAB and BCD, tinted; its legs; dashed X-B and X-C
-        // with AB/XA and XC/XA at their middles, dashed B-D closing BCD, and
-        // CD/XC on the C-D leg it measures.
+        // Hai tam giác XAB và BCD; tỉ lệ AB/XA và XC/XA ghi giữa hai đường đứt X-B, X-C, và CD/XC
+        // ghi trên cạnh C-D.
         case 'cypherPattern': {
             const [x, a, b, c, d] = points as [Point, Point, Point, Point, Point];
             if (style.fill) {
@@ -303,8 +290,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             return;
         }
 
-        // The zigzag A-B-C-D between its two sides, dashed from A and B to
-        // where they meet (or to C and D when they do not), the inside tinted.
+        // Hai cạnh kéo tới chỗ gặp nhau, hoặc dừng ở C và D khi không gặp.
         case 'trianglePattern': {
             const [[a, endA], [b, endB]] = triangleSides(points);
             if (style.fill) {
@@ -337,7 +323,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             return;
         }
 
-        // Same as the other labelled paths, plus a dashed neckline between points 2 and 6.
+        // Thêm đường cổ đứt nét giữa điểm 2 và 6.
         case 'harmonicHeadShoulders': {
             ctx.beginPath();
             ctx.moveTo(first.x, first.y);
@@ -367,8 +353,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             strokeSegment(ctx, ...trendSegment(first, end, style, rect));
             drawLineOptions(ctx, drawing, first, end, args, font);
 
-            // Mid-line, because that is where the eye is while the gesture is
-            // still happening.
+            // Giữa đường, nơi đang nhìn khi kéo.
             ctx.font = font;
             ctx.textAlign = 'center';
             ctx.textBaseline = 'bottom';
@@ -383,7 +368,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
         }
 
         case 'horizontalChannel': {
-            // Two horizontal levels: prices from the first and third anchors, span from the first two.
+            // Giá lấy từ neo thứ nhất và thứ ba, bề ngang từ hai neo đầu.
             const end = points[1]!;
             const other = points[2]!;
             const left = Math.min(first.x, end.x);
@@ -406,12 +391,9 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
         }
 
         case 'barsPattern': {
-            // The copied bars, spread evenly from one corner's time to the
-            // other's, their highest high on the first corner's price and their
-            // lowest low on the second's: stretched or squeezed with the box, and
-            // upside down if its corners are swapped. Mapped in price and drawn
-            // through the scale, so on a log scale the copy still lands on its
-            // originals. OHLC bars, in one colour.
+            // Nến chép rải đều giữa hai góc, giá cao nhất nằm ở góc đầu và thấp nhất ở góc sau, nên
+            // co giãn theo hộp và lật ngược khi đổi góc. Nội suy theo giá rồi mới qua thang, để
+            // thang log vẫn khớp nến gốc.
             const [a, b] = points as [Point, Point];
             const bars = drawing.pattern ?? [];
             if (bars.length === 0) {
@@ -451,9 +433,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
         }
 
         case 'forecast': {
-            // The call: a line from the source bar's close to the target, a dot
-            // where it was made, a ring where it aims, and above the target its
-            // move, ticked or crossed once the market has answered it.
+            // Chấm ở nguồn, vòng ở đích; có dấu đúng hoặc sai khi đã có kết quả.
             const [from, to] = drawing.anchors as [DrawingAnchor, DrawingAnchor];
             const target = points[1]!;
             strokeSegment(ctx, first, target);
@@ -530,7 +510,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             const stopY = points[1]!.y;
             const targetY = points[2]!.y;
 
-            // Fixed width from the entry; the horizontal extent is just framing.
+            // Bề rộng cố định, không mang nghĩa thời gian.
             const left = first.x;
             const right = left + POSITION_WIDTH;
 
@@ -573,8 +553,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             ctx.textAlign = 'left';
             ctx.textBaseline = 'middle';
 
-            // A stem, so the note points at the bar it is about rather than
-            // floating near it.
+            // Thân nối chữ với nến.
             strokeSegment(ctx, first, { x: first.x, y: first.y - NOTE_STEM });
             noteText(ctx, text, first.x + 4, first.y - NOTE_STEM, drawing);
             return;
@@ -605,7 +584,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             return;
         }
 
-        // A single glyph centered on the bar it marks.
+        // Tâm ở nến.
         case 'stamp': {
             ctx.setLineDash([]);
             ctx.font = `${STAMP_SIZE}px ${args.fontFamily ?? DEFAULT_FONT_FAMILY}`;
@@ -616,7 +595,6 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
         }
 
         case 'horizontalRay':
-            // Runs forward only, from where it was placed.
             strokeSegment(ctx, first, { x: rect.x + rect.width, y: first.y });
             return;
 
@@ -668,7 +646,6 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
         }
 
         case 'parallelChannel': {
-            // Two parallels through the first two anchors, offset to the third.
             const [a, b, c] = points as [Point, Point, Point];
             const offsetX = c.x - b.x;
             const offsetY = c.y - b.y;
@@ -695,7 +672,6 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
         }
 
         case 'disjointChannel': {
-            // Two independent lines, each on its own pair of anchors.
             const [a, b, c, d] = points as [Point, Point, Point, Point];
 
             strokeSegment(ctx, a, b);
@@ -722,7 +698,6 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             const width = Math.abs(second.x - first.x);
             const height = Math.abs(second.y - first.y);
 
-            // Filled then stroked as one path.
             ctx.beginPath();
             ctx.rect(x, y, width, height);
             if (style.fill) {
@@ -781,7 +756,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
                 if (!level.visible) continue;
 
                 const y = first.y + span * level.ratio;
-                // Use the level's own colour if set, falling back to the drawing's.
+                // Màu riêng của mức, không thì màu của hình.
                 if (level.color !== undefined) ctx.strokeStyle = ink(level.color);
                 strokeSegment(ctx, { x: left, y }, { x: right, y });
                 ctx.strokeStyle = style.color;
@@ -806,7 +781,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
         }
 
         case 'fibExtension': {
-            // Levels of the first leg, projected from the third anchor.
+            // Tính từ đoạn đầu, chiếu từ neo thứ ba.
             const [a, b, c] = drawing.anchors as [DrawingAnchor, DrawingAnchor, DrawingAnchor];
             const legPrice = b.price - a.price;
             const originY = projection.priceToY(c.price);
@@ -842,7 +817,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
         }
 
         case 'fibChannel': {
-            // Same two boundaries as a parallel channel, plus fib-ratio lines between them.
+            // Hai biên như kênh song song, thêm các đường theo tỉ lệ Fibonacci.
             const [a, b, c] = points as [Point, Point, Point];
             const offsetX = c.x - b.x;
             const offsetY = c.y - b.y;
@@ -890,7 +865,6 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
         }
 
         case 'fibTimeZone': {
-            // Verticals at Fibonacci multiples of the base interval between the two anchors.
             const [a, b] = points as [Point, Point];
             const unit = b.x - a.x;
 
@@ -902,19 +876,16 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
         }
 
         case 'fibSpeedFan': {
-            // A fan of lines and a set of arcs, both scaled off the span between the anchors.
             const [a, b] = points as [Point, Point];
             const radius = Math.hypot(b.x - a.x, b.y - a.y);
 
             for (const ratio of FIB_LEVELS) {
                 if (ratio === 0) continue;
 
-                // Fan: a line from the origin to the point that divides the
-                // opposite vertical edge at this ratio.
+                // Quạt: từ gốc tới điểm chia cạnh dọc đối diện theo tỉ lệ này.
                 strokeSegment(ctx, a, { x: b.x, y: a.y + (b.y - a.y) * ratio });
 
-                // Arc: the same ratio, read as a fraction of the distance between
-                // the anchors instead of a fraction of the vertical edge.
+                // Cung: cùng tỉ lệ, tính trên khoảng cách giữa hai neo.
                 ctx.beginPath();
                 ctx.arc(a.x, a.y, radius * ratio, 0, Math.PI * 2);
                 ctx.stroke();
@@ -923,7 +894,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
         }
 
         case 'pitchfork': {
-            // A median through the midpoint of anchors 2 and 3, with two parallel teeth through each.
+            // Đường giữa qua trung điểm của neo 2 và 3, thêm hai đường song song qua chúng.
             const [p0, p1, p2] = points as [Point, Point, Point];
             const mid = { x: (p1.x + p2.x) / 2, y: (p1.y + p2.y) / 2 };
             const dir = { x: mid.x - p0.x, y: mid.y - p0.y };
@@ -934,14 +905,12 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             return;
         }
 
-        // Same median-and-teeth shape as a plain pitchfork; only the median's start and target differ.
+        // Chỉ khác điểm đầu và điểm đích của đường giữa.
         case 'pitchforkSchiff':
         case 'pitchforkModifiedSchiff':
         case 'pitchforkInside': {
             const [a0, a1, a2] = points as [Point, Point, Point];
-            // Schiff and modified Schiff start from the midpoint of the first two
-            // anchors; "inside" reads the same three anchors from the other end,
-            // starting at the last one instead of the first.
+            // Hai kiểu Schiff bắt đầu ở trung điểm hai neo đầu; `inside` bắt đầu ở neo cuối.
             const origin =
                 drawing.kind === 'pitchforkInside'
                     ? a2
@@ -977,11 +946,11 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
         }
 
         case 'rotatedRectangle': {
-            // Edge length and angle from the first two anchors; the third gives the perpendicular width.
+            // Cạnh theo hai neo đầu; neo thứ ba cho bề rộng vuông góc.
             const [p0, p1, p2] = points as [Point, Point, Point];
             const edge = { x: p1.x - p0.x, y: p1.y - p0.y };
             const edgeLength = Math.hypot(edge.x, edge.y) || 1;
-            // Unit vector perpendicular to the edge, for projecting the third anchor's offset into a width.
+            // Vectơ đơn vị vuông góc với cạnh.
             const perpUnit = { x: -edge.y / edgeLength, y: edge.x / edgeLength };
             const toThird = { x: p2.x - p1.x, y: p2.y - p1.y };
             const width = toThird.x * perpUnit.x + toThird.y * perpUnit.y;
@@ -1005,7 +974,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             return;
         }
 
-        // Bulges the chord between two anchors by a fixed fraction of its length, via a quadratic Bezier.
+        // Độ phồng là một phần cố định của dây cung, vẽ bằng Bezier bậc hai.
         case 'arc': {
             const [p0, p1] = points as [Point, Point];
             const dx = p1.x - p0.x;
@@ -1015,7 +984,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             const bulge = length * ARC_SAGITTA_RATIO;
             const mid = { x: (p0.x + p1.x) / 2, y: (p0.y + p1.y) / 2 };
             const peak = { x: mid.x + perp.x * bulge, y: mid.y + perp.y * bulge };
-            // B(0.5) = 0.25 p0 + 0.5 control + 0.25 p1 = peak, solved for control.
+            // Giải B(0.5) = 0.25·p0 + 0.5·control + 0.25·p1 = peak theo control.
             const control = { x: 2 * peak.x - mid.x, y: 2 * peak.y - mid.y };
 
             ctx.beginPath();
@@ -1025,7 +994,6 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             return;
         }
 
-        // Two endpoints and one control point, passed straight to Canvas.
         case 'curve': {
             const [p0, control, p1] = points as [Point, Point, Point];
             ctx.beginPath();
@@ -1035,7 +1003,6 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             return;
         }
 
-        // Two endpoints and two independent control points, drawn as a cubic Bezier.
         case 'doubleCurve': {
             const [p0, c1, c2, p1] = points as [Point, Point, Point, Point];
             ctx.beginPath();
@@ -1046,7 +1013,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
         }
 
         case 'gannFan': {
-            // A fan from the first anchor, each line's rise scaled against the 1x1 line to the second anchor.
+            // Độ dốc tính theo đường 1x1 tới neo thứ hai.
             const [a, b] = points as [Point, Point];
             const dx = b.x - a.x;
             const dy = b.y - a.y;
@@ -1058,7 +1025,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             return;
         }
 
-        // Rectangle between the two anchors, gridded at eighths, plus both diagonals.
+        // Lưới chia tám, thêm hai đường chéo.
         case 'gannBox': {
             const [a, b] = points as [Point, Point];
             const left = Math.min(a.x, b.x);
@@ -1077,7 +1044,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             return;
         }
 
-        // Same rectangle as a Gann box, gridded into equal squares sized off the shorter side.
+        // Lưới ô vuông theo cạnh ngắn hơn.
         case 'gannSquare': {
             const [a, b] = points as [Point, Point];
             const left = Math.min(a.x, b.x);
@@ -1095,7 +1062,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             return;
         }
 
-        // One anchor, rays at the classic Gann angles, mirrored above and below.
+        // Các tia đối xứng trên và dưới.
         case 'gannAngles': {
             const [a] = points as [Point];
             for (const ratio of gannRatios(drawing)) {
@@ -1106,7 +1073,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
         }
 
         case 'regressionTrend': {
-            // A least-squares fit over the closes between the two anchors, not the raw anchor prices.
+            // Khớp trên giá đóng giữa hai neo, không theo giá của neo.
             const bars = args.bars ?? [];
 
             const fromIndex = Math.round(projection.timeToIndex(drawing.anchors[0]!.time));
@@ -1114,7 +1081,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             const fit = regressionLine(bars, fromIndex, toIndex);
             if (fit === null) return;
 
-            // Keep the anchors' x pixels; only their y (price) comes from the fit.
+            // Giữ x của neo, chỉ y lấy từ đường khớp.
             const left = points[0]!;
             const right = points[1]!;
             const leftY = projection.priceToY(fit.valueAt(fromIndex));
@@ -1122,8 +1089,6 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
 
             strokeSegment(ctx, { x: left.x, y: leftY }, { x: right.x, y: rightY });
 
-            // The channel: one standard deviation either side, dashed so the fit
-            // itself stays the one solid line.
             if (fit.stdev > 0) {
                 ctx.setLineDash(dashPattern('dashed', style.lineWidth));
                 ctx.globalAlpha = style.opacity * 0.7;
@@ -1149,8 +1114,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
         }
 
         case 'fixedRangeVolumeProfile': {
-            // The range it reads, as a box between the anchors, then the volume
-            // traded in it growing from its left edge.
+            // Khung giữa hai neo, rồi các hàng mọc từ mép trái.
             const [a, b] = points as [Point, Point];
             const left = Math.min(a.x, b.x);
             const right = Math.max(a.x, b.x);
@@ -1166,9 +1130,8 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
 
             const profile = args.profileOf?.(drawing) ?? null;
             if (profile === null) return;
-            // Placed and moved, the box sits on the rows' edges; a forming bar or a
-            // new row count can still move them, and the box stays what bounds it.
-            // A pixel of slack, so a VAH or VAL on the box's own edge still shows.
+            // Cắt theo khung, vì nến đang chạy hay số hàng mới có thể đẩy hàng ra ngoài. Dư một px
+            // để VAH, VAL nằm ngay trên mép vẫn hiện.
             ctx.save();
             ctx.beginPath();
             ctx.rect(left - 1, top - 1, right - left + 2, bottom - top + 2);
@@ -1188,7 +1151,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
         }
 
         case 'projection': {
-            // Replays the move between the first two anchors, starting from the third.
+            // Lặp lại đoạn giữa hai neo đầu, bắt đầu từ neo thứ ba.
             const [p0, p1, p2] = points as [Point, Point, Point];
             const move = { x: p1.x - p0.x, y: p1.y - p0.y };
 
@@ -1200,8 +1163,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
 
         case 'text': {
             const text = drawing.text ?? '';
-            // An empty note draws nothing rather than an invisible click target the
-            // user cannot see but can still hit.
+            // Không có chữ thì không vẽ: vùng bấm vô hình.
             if (text === '') return;
             ctx.font = font;
             ctx.textAlign = 'left';
@@ -1215,7 +1177,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
             const box = points[1]!;
             const text = drawing.text ?? '';
 
-            // Pointer line is drawn even for an empty callout, since it shows which bar the note is about.
+            // Chú thích rỗng vẫn vẽ đường chỉ.
             strokeSegment(ctx, tip, box);
 
             if (text === '') return;
@@ -1248,10 +1210,7 @@ function drawOne(ctx: CanvasRenderingContext2D, drawing: Drawing, args: DrawingR
     }
 }
 
-/**
- * A trend line's own options: each anchor's price, the move's stats, and the
- * analyst's text along the line. All off unless asked for (K-84).
- */
+/** Giá ở mỗi neo, số đo và chữ dọc đường. */
 function drawLineOptions(
     ctx: CanvasRenderingContext2D,
     drawing: Drawing,
@@ -1262,7 +1221,7 @@ function drawLineOptions(
 ): void {
     const { style } = drawing;
     const text = drawing.text ?? '';
-    // The info line always shows its stats; asking again would print them twice.
+    // Đường thông tin đã luôn có số đo.
     const stats = style.showStats === true && drawing.kind !== 'infoLine';
     if (style.showPriceLabels !== true && !stats && text === '') return;
 
@@ -1276,7 +1235,7 @@ function drawLineOptions(
         ctx.textBaseline = 'middle';
         drawing.anchors.forEach((anchor, index) => {
             const point = index === 0 ? a : b;
-            // Outside the line's own span, so the label never sits on the stroke.
+            // Ngoài đoạn thẳng, để nhãn không đè lên nét.
             ctx.textAlign = point === left ? 'right' : 'left';
             ctx.fillText(format.format(anchor.price), point.x + (point === left ? -6 : 6), point.y);
         });
@@ -1302,11 +1261,7 @@ function drawLineOptions(
     }
 }
 
-/**
- * A note's words at (x, y) as the context is aligned (left, and a bottom or
- * middle baseline), with the box behind them the analyst asked for: a
- * background at its own opacity and a frame in the drawing's colour (K-90).
- */
+/** Canh theo `textAlign` và `textBaseline` hiện có của context. */
 function noteText(
     ctx: CanvasRenderingContext2D,
     text: string,
@@ -1361,12 +1316,7 @@ function drawHandles(
     }
 }
 
-/**
- * Draw every visible drawing, then the selected one's handles.
- *
- * Insertion order is z-order, so a drawing added later lands on top — matching
- * what hit-testing picks when they overlap.
- */
+/** Theo thứ tự chèn, nên hình thêm sau nằm trên, khớp với phần bấm. Tay nắm vẽ sau cùng. */
 export function drawDrawings(ctx: CanvasRenderingContext2D, args: DrawingRenderArgs): void {
     const { drawings, rect, selectedId, highlightedId } = args;
     if (rect.width <= 0 || rect.height <= 0) return;
@@ -1382,11 +1332,11 @@ export function drawDrawings(ctx: CanvasRenderingContext2D, args: DrawingRenderA
         drawOne(ctx, drawing, args);
     }
 
-    // Leaving a reduced alpha set would dim whatever is drawn next.
+    // Trả độ đục về 1, kẻo thứ vẽ sau bị mờ.
     ctx.globalAlpha = 1;
 
     const selected = drawings.find((drawing) => drawing.id === selectedId);
-    // Skip handles for a locked drawing — there's nothing to grab.
+    // Hình khoá không có gì để cầm.
     if (selected !== undefined && selected.visible && !selected.locked) {
         drawHandles(ctx, selected, args);
     }

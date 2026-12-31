@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// Dựa trên broker_intelligence `frontend/test/indicator-states.test.tsx` (`750b1eb`), các ca của hộp
-// cài đặt; đã sửa: Solid, `IndicatorInstance` thật qua `patchInstance` (không mock `resolve.ts`).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
 import { createSignal, Show } from 'solid-js';

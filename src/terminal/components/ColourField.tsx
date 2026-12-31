@@ -1,7 +1,6 @@
 /**
- * Chọn màu: tám ô màu của `palette.ts` và ô nhập hex, dùng chung cho bảng thuộc tính hình vẽ và hộp
- * cài đặt chỉ báo (PF11). Tách từ `DrawingProperties.tsx` (1c). Màu ghi ra luôn là `#RRGGBB` hoa,
- * dạng của bảng màu, để ô màu trùng sáng lên và kho chỉ báo đọc được.
+ * Màu ghi ra luôn là `#RRGGBB` hoa, dạng của bảng màu, để ô màu trùng sáng lên và kho chỉ báo đọc
+ * được.
  */
 import {
     createEffect,
@@ -20,7 +19,7 @@ const HEX = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 
 export function ColourField(props: {
     value: string;
-    /** Tên nhóm ô màu ("Màu", "Màu Basis"). */
+    /** Tên nhóm ô màu. */
     label: string;
     disabled?: boolean;
     onColour(colour: string): void;
@@ -73,7 +72,8 @@ export function ColourField(props: {
                     }}
                 />
             </label>
-            {/* Viền đỏ không đủ: câu nói rõ dạng đúng, gắn vào ô qua `aria-describedby`. */}
+            {/* Viền đỏ không đủ cho trình đọc màn hình: câu nói rõ dạng đúng, qua
+               `aria-describedby`. */}
             <Show when={bad()}>
                 <p id={errorId} class="props-error">
                     {props.t('style.hexInvalid')}

@@ -1,7 +1,6 @@
 /**
- * Bảng kiểm thử và dò tham số. Không bao giờ tự chạy: đổi cài đặt thì kết quả cũ mờ đi và có nút
- * chạy lại. Mỗi việc giữ kết quả riêng, chuyển qua lại không mất. Đóng rồi mở lại cũng còn (`kept.ts`):
- * trên điện thoại, muốn đổi mã là phải đóng bảng.
+ * Không tự chạy: đổi cài đặt thì kết quả cũ mờ đi và có nút chạy lại. Kiểm thử và dò tham số giữ
+ * kết quả riêng, còn cả sau khi đóng rồi mở lại (`kept.ts`).
  */
 import {
     batch,
@@ -54,7 +53,6 @@ export interface TesterPanelProps {
     target: ToolTarget | null;
     signedIn: boolean;
     loadHost(): Promise<Workbench>;
-    /** Mã và khung của ô đang chọn. */
     chart: { symbol: string; timeframe: string } | null;
     /** Chỉ báo có `buy()` ở ô đang chọn. */
     choices(): readonly ToolTarget[];
@@ -65,7 +63,7 @@ const MODES: readonly Mode[] = ['test', 'sweep'];
 const YEARS = { '1': 1, '3': 3, '5': 5, '10': 10, all: null } as const;
 type Years = keyof typeof YEARS;
 
-/** Cài đặt của một lần chạy; `rev` đổi khi công thức bị sửa. */
+/** `rev` đổi khi công thức bị sửa. */
 interface Settings {
     readonly name: string;
     /** Nhãn của các tham số có `title`. */
@@ -108,13 +106,11 @@ const keyOf = ({ defId, params }: ToolTarget) => JSON.stringify([defId, params])
 export function TesterPanel(props: TesterPanelProps): JSX.Element {
     const t: TesterT = (key, params) => testerT(props.locale)(key, params);
     const tt: TerminalT = (key, params) => terminalT(props.locale)(key, params);
-    /** Khung khác (3D) không kiểm thử được, có câu riêng nói thế: giữ nguyên mã của nó. */
+    /** Khung khác (3D) không kiểm thử được, có câu riêng: giữ nguyên mã của nó. */
     const frameName = (timeframe: string) =>
         isDailyTimeframe(timeframe) ? t(`tester.timeframe.${timeframe}`) : timeframe;
     let root!: HTMLElement;
     let runButton!: HTMLButtonElement;
-
-    /* ------------------------------------------------ nạp host và bộ kiểm thử */
 
     const [loaded, setLoaded] = createSignal<Awaited<ReturnType<typeof load>> | null>(null);
     const [loadFailed, setLoadFailed] = createSignal(false);
@@ -141,8 +137,6 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
     }
     void open();
 
-    /* ------------------------------------------------------------- cài đặt */
-
     const [mode, setMode] = createKept<Mode>('tester.mode', 'test');
     // Terminal bỏ `target` khi bảng gỡ, nên bảng tự nhớ nó cho lần mở sau.
     const [given, setGiven] = createKept<ToolTarget | null>('tester.given', null);
@@ -168,7 +162,7 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
         'tester.edits',
         { key: undefined, params: {} },
     );
-    /** Lời báo gần nhất ở dòng trạng thái: chạy xong, hay vừa lấy tham số từ một dòng của lượt dò. */
+    /** Lời báo gần nhất ở dòng trạng thái. */
     const [news, setNews] = createSignal<string | null>(null);
     /** `key`: công thức mà các trục này thuộc về. */
     const [sweepOf, setSweepOf] = createKept<{ key: string; axes: readonly AxisDraft[] }>(
@@ -200,8 +194,8 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
     const setOverrides = (params: Params) => setEdits({ key: selectedKey(), params });
     createEffect(
         on(
-            // Theo đối tượng: mỗi lần mở bảng cho một công thức là một đối tượng mới, còn tham số của
-            // nó đổi trên biểu đồ thì không được giật lựa chọn của người dùng.
+            // Theo đối tượng: mỗi lần mở bảng cho một công thức là một đối tượng mới, còn tham số
+            // của nó đổi trên biểu đồ thì không được giật lựa chọn của người dùng.
             () => props.target,
             take,
             { defer: true },
@@ -227,7 +221,7 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
     const labelOf = (name = '') => labels()[name] ?? name;
     const numeric = () =>
         inputs().filter(({ type: { kind } }) => kind === 'int' || kind === 'number');
-    /** Tham số giữ một giá trị; lúc dò thì trừ các tham số đang dò. */
+    /** Lúc dò thì trừ các tham số đang dò. */
     const fixed = () =>
         inputs().filter(
             ({ name }) => mode() === 'test' || !axes().some((axis) => axis.name === name),
@@ -325,8 +319,6 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
         return isDailyTimeframe(props.chart.timeframe) ? null : explain('timeframe');
     });
 
-    /* ---------------------------------------------------------------- chạy */
-
     const [running, setRunning] = createSignal<{ mode: Mode; done: number; total: number } | null>(
         null,
     );
@@ -393,7 +385,7 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
         });
         const crashed = () => failed('crashed');
         const { source } = selected()!.target;
-        // Chỉ công thức từ trình soạn mới phải hỏi: mã ở đó đổi được dưới chân bảng này.
+        // Chỉ công thức từ trình soạn mới phải hỏi: mã ở đó đổi được trong khi bảng này mở.
         const held =
             source === undefined
                 ? null
@@ -418,7 +410,7 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
                 setSwept,
             );
     }
-    /* Nút "Chạy thử ví dụ": lưu nháp, chọn nó, rồi chạy ngay khi nó nạp xong. */
+    /* Lưu nháp, chọn nó, rồi chạy ngay khi nó nạp xong. */
     const [exampleFailed, setExampleFailed] = createSignal(false);
     const [opening, setOpening] = createSignal<string | null>(null);
     function tryExample() {
@@ -507,8 +499,6 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
         ].join(' ');
     };
 
-    /* ----------------------------------------------------------------- vẽ */
-
     const day = (iso: string) => writeDate(iso, props.locale);
     const ProblemNote = (own: { problem: Problem }) => (
         <div class="tester-problem">
@@ -543,7 +533,7 @@ export function TesterPanel(props: TesterPanelProps): JSX.Element {
             </Show>
         </div>
     );
-    /** Tên, khoảng ngày và phần thân của một kết quả, mờ đi khi cài đặt đã khác. */
+    /** Mờ đi khi cài đặt đã khác. */
     const Outcome = <Result extends TestResult | SweepResult>(own: {
         done: Done<Result>;
         dates(result: Result): string;

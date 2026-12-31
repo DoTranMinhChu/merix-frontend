@@ -3,17 +3,11 @@ import type { TimeScale } from '../scales/time-scale.js';
 import type { Rect } from '../types.js';
 import { dashPattern, type LineStyle as DashStyle } from '../drawings/types.js';
 
-/**
- * One plotted value, addressed by bar index.
- *
- * `null` is a gap, not a zero: an indicator inside its warm-up period, or a
- * session with no value. The difference matters — drawing a null as zero puts
- * a line through prices that never existed.
- */
+/** `null` là khoảng trống, không phải 0. */
 export interface LinePoint {
     readonly index: number;
     readonly value: number | null;
-    /** This point's own colour, or absent to use the series' colour. */
+    /** Vắng: màu của series. */
     readonly color?: string;
 }
 
@@ -22,7 +16,7 @@ export interface LineStyle {
     readonly lineWidth: number;
     readonly areaTopColor?: string;
     readonly areaBottomColor?: string;
-    /** Solid unless said: a formula's `hline(50, lineStyle = "dotted")`. */
+    /** Vắng: nét liền. */
     readonly dash?: DashStyle;
 }
 
@@ -38,20 +32,19 @@ export interface LineDrawArgs {
     readonly rect: Rect;
     readonly style: LineStyle;
     readonly overscan?: number;
-    /** Tỉ lệ điểm ảnh thiết bị của canvas; thiếu là 1. Cột giảm điểm tính theo điểm ảnh thiết bị. */
+    /** Vắng: 1. Giảm điểm tính theo px thiết bị. */
     readonly dpr?: number;
-    /** Màu riêng của điểm, lúc vẽ trên nền đang mở; `style` thì nơi gọi đã đổi sẵn. */
+    /** Chỉ cho màu riêng của điểm; màu trong `style` thì nơi gọi đã đổi. */
     readonly ink?: (color: string) => string;
 }
 
-/** Màu của một điểm: màu riêng của nó, không thì của cả đường. */
+/** Màu riêng của điểm, không thì của cả đường. */
 export function pointColor({ ink, style }: LineDrawArgs, { color }: LinePoint): string {
     return color === undefined ? style.color : (ink?.(color) ?? color);
 }
 
 const DEFAULT_OVERSCAN = 2;
 
-/** Lowest array position whose index is >= `target`. Points are sorted by index. */
 function lowerBound(points: readonly LinePoint[], target: number): number {
     let low = 0;
     let high = points.length;
@@ -64,25 +57,20 @@ function lowerBound(points: readonly LinePoint[], target: number): number {
 }
 
 /**
- * Giảm điểm theo cột điểm ảnh thiết bị: nhiều điểm rơi vào một cột thì chỉ giữ điểm đầu, thấp nhất,
- * cao nhất và cuối của cột, theo thứ tự chỉ số. Nét qua cột ấy phủ đúng khoảng dọc cũ và nối đúng
- * hai cột bên cạnh, nên hình không đổi (PF18 của kế hoạch 1d). Một đoạn liền (không có khoảng
- * trống) vào, một đoạn liền ra. `columnOf` cho toạ độ x đã nhân tỉ lệ điểm ảnh thiết bị.
- *
- * Với `minBarSpacing` mặc định 0,5 px, mỗi cột có tối đa hai nến, nên không bỏ được điểm nào và hàm
- * trả nguyên đoạn. Nó chỉ có tác dụng khi host đặt `minBarSpacing` nhỏ hơn.
+ * Nhiều điểm rơi vào một cột px thiết bị thì chỉ giữ điểm đầu, thấp nhất, cao nhất và cuối, nên
+ * hình không đổi. Nhận và trả một đoạn liền; `columnOf` cho toạ độ x theo px thiết bị. Chỉ có tác
+ * dụng khi `minBarSpacing` dưới 0,5 px.
  */
 function decimateRun(
     run: readonly LinePoint[],
     columnOf: (index: number) => number,
 ): readonly LinePoint[] {
-    // Thang thời gian tuyến tính: cách nhau từ nửa điểm ảnh trở lên thì mỗi cột tối đa hai điểm, mà
-    // hai điểm thì đều là điểm đầu và điểm cuối của cột: không có gì để bỏ.
+    // Cách nhau từ nửa px trở lên thì mỗi cột tối đa hai điểm: không có gì để bỏ.
     if (run.length < 3) return run;
     if ((columnOf(run[run.length - 1]!.index) - columnOf(run[0]!.index)) * 2 >= run.length - 1)
         return run;
-    // Mỗi đoạn tô theo màu điểm cuối của nó: bỏ điểm là mất hay dời ranh giới màu.
-    // shortcut: đoạn nhiều màu không giảm điểm; nâng cấp nếu đường nhiều màu dài làm chậm khung hình.
+    // Mỗi đoạn tô theo màu điểm cuối của nó, nên bỏ điểm làm dời ranh giới màu. shortcut: đoạn
+    // nhiều màu không giảm điểm; nâng cấp nếu đường nhiều màu dài làm chậm khung hình.
     if (run.some((point) => point.color !== run[0]!.color)) return run;
     const out: LinePoint[] = [];
     let column = Number.NaN;
@@ -90,11 +78,11 @@ function decimateRun(
     let low = first;
     let high = first;
     let last = first;
-    // Bỏ điểm vừa đẩy: các điểm trùng nhau luôn đứng liền nhau vì đã theo thứ tự chỉ số.
+    // Bỏ điểm vừa đẩy: các điểm trùng luôn đứng liền nhau.
     const push = (point: LinePoint) => {
         if (out[out.length - 1] !== point) out.push(point);
     };
-    // Điểm đầu có chỉ số nhỏ nhất, điểm cuối lớn nhất; thấp và cao nằm giữa, theo thứ tự chỉ số.
+    // Thấp và cao nằm giữa điểm đầu và điểm cuối, theo thứ tự chỉ số.
     const flush = () => {
         push(first);
         if (low.index <= high.index) {
@@ -122,10 +110,10 @@ function decimateRun(
     return out;
 }
 
-/** Contiguous runs of non-null values inside the visible window, decimated per pixel column. */
+/** Các đoạn liền không có null trong khung nhìn, đã giảm điểm. */
 function visibleRuns(args: LineDrawArgs): (readonly LinePoint[])[] {
     const { points, timeScale, rect } = args;
-    // Canvas vẽ theo px CSS sau `setTransform(dpr)`: một cột CSS trùm nhiều cột thiết bị.
+    // Canvas vẽ theo px CSS sau `setTransform(dpr)`, một px CSS gồm nhiều cột thiết bị.
     const dpr = args.dpr ?? 1;
     const xOf = (index: number) => (rect.x + timeScale.indexToX(index)) * dpr;
     const overscan = args.overscan ?? DEFAULT_OVERSCAN;
@@ -137,8 +125,7 @@ function visibleRuns(args: LineDrawArgs): (readonly LinePoint[])[] {
     const runs: (readonly LinePoint[])[] = [];
     let run: LinePoint[] = [];
 
-    // Binary search in, then walk only the visible span: cost follows the window,
-    // not the length of history.
+    // Tìm nhị phân điểm đầu rồi chỉ duyệt phần đang thấy.
     for (let i = lowerBound(points, first); i < points.length; i += 1) {
         const point = points[i]!;
         if (point.index > last) break;
@@ -179,7 +166,6 @@ function withClip(ctx: CanvasRenderingContext2D, rect: Rect, body: () => void): 
     ctx.restore();
 }
 
-/** Draws a line series. A run of fewer than two points draws nothing. */
 export function drawLine(ctx: CanvasRenderingContext2D, args: LineDrawArgs): void {
     const { rect, style } = args;
     if (rect.width <= 0 || rect.height <= 0 || args.points.length === 0) return;
@@ -195,8 +181,7 @@ export function drawLine(ctx: CanvasRenderingContext2D, args: LineDrawArgs): voi
         ctx.setLineDash(dashPattern(style.dash ?? 'solid', style.lineWidth));
 
         for (const run of runs) {
-            // A run that shares one colour draws as a single stroke; a run with
-            // mixed colours draws one stroke per segment.
+            // Một màu thì một nét; nhiều màu thì mỗi đoạn một nét.
             const colors = new Set(run.map((point) => pointColor(args, point)));
             if (colors.size === 1) {
                 ctx.strokeStyle = [...colors][0] ?? style.color;
@@ -214,7 +199,6 @@ export function drawLine(ctx: CanvasRenderingContext2D, args: LineDrawArgs): voi
     });
 }
 
-/** Draw a line with the space beneath it filled down to the pane floor. */
 export function drawArea(ctx: CanvasRenderingContext2D, args: LineDrawArgs): void {
     const { rect, style } = args;
     if (rect.width <= 0 || rect.height <= 0 || args.points.length === 0) return;

@@ -57,7 +57,7 @@ describe('replaceAll and group ids', () => {
         );
     }
 
-    /** Vẽ một đường xu hướng đi qua điểm (300, 250) và trả về nó. */
+    /** Đường xu hướng đi qua (300, 250). */
     function drawLine(): Drawing {
         drawings.activate('trendline');
         pointer('pointerdown', 200, 200);
@@ -174,7 +174,6 @@ describe('replaceAll and group ids', () => {
     it('DRAWING_KINDS lists every kind once', () => {
         expect(DRAWING_KINDS).toHaveLength(64);
         expect(new Set(DRAWING_KINDS).size).toBe(DRAWING_KINDS.length);
-        // Host không sửa được danh sách của engine.
         expect(Object.isFrozen(DRAWING_KINDS)).toBe(true);
         expect(() => (DRAWING_KINDS as DrawingKind[]).push('nope' as DrawingKind)).toThrow();
         expect(isDrawingKind('nope')).toBe(false);

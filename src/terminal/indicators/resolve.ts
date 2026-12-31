@@ -1,11 +1,6 @@
-// Dựa trên broker_intelligence `frontend/src/indicators/{resolve,types}.ts`,
-// `frontend/src/indicators/volume-profile.ts` (`fits`) và `frontend/src/panes/legend-label.ts`
-// (`750b1eb`); đã sửa: chỉ chỉ báo dựng sẵn (bỏ chỉ báo tự viết, chỉ báo ẩn, nguồn là chỉ báo khác,
-// marker, khoá pane), cache biên dịch theo `defId`, kiểu theo chỉ số đường thay id đường, tham số
-// không hợp khai báo về mặc định, tên tắt kèm tham số định dạng theo locale.
-// Chỉ báo của người dùng (`UserDefId`) không bao giờ biên dịch hay chạy ở đây: mọi điều biết về nó
-// đọc từ `userInfo`, còn kết quả thì `layer.ts` nhận từ worker rồi đưa qua `styled`.
-// Không import Solid hay catalog chữ: trang mã cũng dùng file này.
+// Công thức của người dùng (`UserDefId`) không biên dịch hay chạy ở đây: mọi điều biết về nó đọc từ
+// `userInfo`, kết quả thì `layer.ts` nhận từ worker rồi đưa qua `styled`.
+// Không import Solid hay catalog chữ: gói nhẹ của trang mã cũng dùng file này.
 import type { Bar, PlotShape } from '@merix/chart';
 import {
     compile,
@@ -38,11 +33,11 @@ export interface ResolvedPlot {
     readonly shape: PlotShape | 'line' | 'area';
     /** Theo chỉ số nến; `null` là khoảng trống. */
     readonly values: readonly (number | null)[];
-    /** Màu theo nến (SuperTrend), hoặc `null` khi cả đường một màu. */
+    /** Màu theo nến, hoặc `null` khi cả đường một màu. */
     readonly colors: readonly (string | null)[] | null;
-    /** Vẽ lệch bao nhiêu nến so với nến được tính (Ichimoku). */
+    /** Vẽ lệch bao nhiêu nến so với nến được tính. */
     readonly offset: number;
-    /** Tắt trong thẻ kiểu: vẫn giữ để hộp cài đặt liệt kê, nhưng không vẽ. */
+    /** Vẫn giữ để hộp cài đặt liệt kê, nhưng không vẽ. */
     readonly hidden: boolean;
 }
 
@@ -56,7 +51,7 @@ export interface ResolvedLevel {
 export interface ResolvedFill {
     /** Khoá kiểu của vùng tô trong `IndicatorInstance.fills`. */
     readonly key: string;
-    /** Tiêu đề trong công thức ("Band", "Cloud"), cho hộp cài đặt. */
+    /** Tiêu đề trong công thức. */
     readonly title: string;
     readonly lower: readonly (number | null)[];
     readonly upper: readonly (number | null)[];
@@ -83,7 +78,7 @@ const BAR_FIELDS: ReadonlySet<unknown> = new Set(['open', 'high', 'low', 'close'
 const NO_INPUTS: readonly InputDeclaration[] = [];
 export const EMPTY: Resolved = { plots: [], levels: [], fills: [], shapes: [], error: false };
 
-/** Thông tin của chỉ báo người dùng khi đã chạy được; `null` khi đang tải, hỏng, hay là dựng sẵn. */
+/** `null` khi đang tải, hỏng, hay là dựng sẵn. */
 function readyInfo(defId: DefId) {
     const info = isUserDefId(defId) ? userInfo(defId) : null;
     return info?.state === 'ready' ? info : null;
@@ -92,8 +87,8 @@ function readyInfo(defId: DefId) {
 const compiled = new Map<BuiltinId, CompileResult>();
 
 /**
- * Biên dịch một lần mỗi `defId`; `null` với Khối lượng (engine tự vẽ, không có công thức) và với
- * chỉ báo của người dùng (chỉ biên dịch trong worker).
+ * Biên dịch một lần mỗi `defId`; `null` với Khối lượng (không có công thức) và chỉ báo của người
+ * dùng (chỉ biên dịch trong worker).
  */
 function compiledOf(defId: DefId): CompileResult | null {
     if (isUserDefId(defId)) return null;
@@ -114,7 +109,7 @@ export function definitionInputs(defId: DefId): readonly InputDeclaration[] {
     return (readyInfo(defId) ?? compiledOf(defId))?.inputs ?? NO_INPUTS;
 }
 
-/** Giá trị đã lưu có phải giá trị hộp cài đặt có thể đặt cho input này không (`fits` của BI). */
+/** Hộp cài đặt có thể đặt ra giá trị này cho input này không. */
 function fits(input: InputDeclaration, value: ParameterValue): boolean {
     if (input.type.kind === 'series') return BAR_FIELDS.has(value);
     if (input.type.kind === 'bool') return typeof value === 'boolean';
@@ -129,7 +124,7 @@ function fits(input: InputDeclaration, value: ParameterValue): boolean {
     );
 }
 
-/** Tham số dùng để tính: giá trị đã lưu nếu hợp khai báo `input`, không thì mặc định. */
+/** Giá trị đã lưu nếu hợp khai báo `input`, không thì mặc định. */
 export function effectiveParams(inst: IndicatorInstance): Record<string, ParameterValue> {
     const out: Record<string, ParameterValue> = {};
     for (const input of definitionInputs(inst.defId)) {
@@ -141,8 +136,8 @@ export function effectiveParams(inst: IndicatorInstance): Record<string, Paramet
 }
 
 /**
- * Khung của phiên bản: người dùng chuyển thì theo đó, không thì theo `overlay` của công thức. Chỉ
- * báo của người dùng chưa chạy được thì nằm tạm ở khung giá, không mở một khung trống.
+ * Người dùng chuyển thì theo đó, không thì theo `overlay` của công thức. Chỉ báo người dùng chưa
+ * chạy được nằm tạm ở khung giá, không mở khung trống.
  */
 export function placementOf(inst: IndicatorInstance): 'main' | 'own' {
     if (isUserDefId(inst.defId)) {
@@ -155,7 +150,7 @@ export function placementOf(inst: IndicatorInstance): 'main' | 'own' {
     return inst.pane ?? (compiledOf(inst.defId)?.declaration?.overlay === true ? 'main' : 'own');
 }
 
-/** Chạy công thức như BI: gửi cả `time` để nhóm thời gian (Pivots theo tháng) có dữ liệu (PF2). */
+/** Gửi cả `time` để nhóm thời gian (Pivots theo tháng) có dữ liệu. */
 function runOf(inst: IndicatorInstance, bars: readonly Bar[]): RunOutcome | null {
     const program = compiledOf(inst.defId)?.program;
     if (program == null) return null;
@@ -174,11 +169,10 @@ function runOf(inst: IndicatorInstance, bars: readonly Bar[]): RunOutcome | null
 }
 
 /**
- * Khoá kiểu đã lưu của từng đường hay vùng tô. Chỉ báo dựng sẵn theo vị trí ("0", "1"): công thức
- * cố định. Chỉ báo của người dùng theo tên và lần thứ mấy của đúng tên ấy ("1:Nhanh", "2:Nhanh"), vì
- * nhánh `if` không chạy thì đường của nó vắng mặt và vị trí dồn lên (đường không đặt tên thì engine
- * đánh số theo chỗ đứng trong mã nguồn, nên tên "plot 2" không dồn theo). Không dùng `plotId` của
- * engine: nó đánh số chung mọi tên cùng phần a-z0-9, nên bỏ đường "Đỏ" là đổi id của đường "Đà".
+ * Khoá kiểu đã lưu. Chỉ báo dựng sẵn theo vị trí ("0", "1"); của người dùng theo tên và lần thứ mấy
+ * của tên ấy ("1:Nhanh", "2:Nhanh"), vì nhánh `if` không chạy thì vị trí dồn lên.
+ * Không dùng `plotId` của engine: nó đánh số chung mọi tên cùng phần a-z0-9, nên bỏ đường "Đỏ" là
+ * đổi id của đường "Đà".
  */
 function styleKeys(defId: DefId, items: readonly { readonly title: string }[]): string[] {
     if (!isUserDefId(defId)) return items.map((_, i) => String(i));
@@ -198,9 +192,8 @@ const drawn = (out: FormulaOutput) =>
     });
 
 /**
- * Tiêu đề của các mức đã lưu. Trước hết theo giá trị; mức chưa có tên thì lấy tên của mức công
- * thức cùng chỉ số, nếu tên đó chưa được mức nào khớp giá trị (RSI 70 → 80 vẫn là "Overbought",
- * thêm rồi bỏ mức không đặt "Middle" lên 30). Còn lại `''`: hộp cài đặt hiện con số.
+ * Khớp theo giá trị trước; mức chưa có tên thì lấy tên của mức công thức cùng chỉ số, nếu tên đó
+ * chưa được mức nào khớp. Còn lại `''`: hộp cài đặt hiện con số.
  */
 function titlesOf(formula: FormulaOutput['levels'], stored: readonly LevelStyle[]): string[] {
     const byValue = stored.map(
@@ -212,14 +205,11 @@ function titlesOf(formula: FormulaOutput['levels'], stored: readonly LevelStyle[
     });
 }
 
-// Runtime công thức đã coi mọi giá trị không hữu hạn là thiếu; đây chỉ là chốt chặn cuối (PF4).
+// Runtime công thức đã coi giá trị không hữu hạn là thiếu; đây là chốt chặn cuối.
 const gaps = (values: readonly (number | null)[]) =>
     values.map((v) => (v !== null && Number.isFinite(v) ? v : null));
 
-/**
- * Không chạy ở đây: Khối lượng và VPVR do engine vẽ thẳng từ nến, chỉ báo của người dùng
- * (`builtinById` không biết) chạy trong worker.
- */
+/** Khối lượng và VPVR do engine vẽ thẳng từ nến, chỉ báo của người dùng chạy trong worker. */
 function runsElsewhere(defId: DefId): boolean {
     const def = builtinById(defId);
     return def === undefined || def.source === null || def.volumeProfile === true;
@@ -232,7 +222,7 @@ export function resolveInstance(inst: IndicatorInstance, bars: readonly Bar[]): 
     return out === null ? { ...EMPTY, error: true } : styled(inst, out);
 }
 
-/** Áp kiểu theo `withStyle` của BI: màu người chọn là màu cả đường, thay màu theo nến. */
+/** Màu người chọn là màu cả đường, thay màu theo nến. */
 export function styled(inst: IndicatorInstance, out: FormulaOutput): Resolved {
     const lines = drawn(out);
     const plotKeys = styleKeys(
@@ -293,10 +283,7 @@ export function styled(inst: IndicatorInstance, out: FormulaOutput): Resolved {
     return { plots, levels, fills, shapes: out.shapes, error: false };
 }
 
-/**
- * Tên tắt kèm tham số ("SMA 20", "Env 20 2,5"); Khối lượng không có tên tắt nên là `''`. Chỉ báo của
- * người dùng là tên tác giả đặt, chưa biết tên thì `''`.
- */
+/** Tên tắt kèm tham số ("Env 20 2,5"). Khối lượng, và chỉ báo người dùng chưa biết tên, là `''`. */
 export function shortLabel(inst: IndicatorInstance, locale: Locale): string {
     if (isUserDefId(inst.defId)) return userInfo(inst.defId).name ?? '';
     const def = builtinById(inst.defId);
@@ -310,7 +297,7 @@ export function shortLabel(inst: IndicatorInstance, locale: Locale): string {
     return [def.short, ...args].join(' ');
 }
 
-/** Tên cho thông báo và aria-label: tên tắt, không có thì tên trong catalog (PF12). */
+/** Tên tắt, không có thì tên trong catalog. */
 export function indicatorName(inst: IndicatorInstance, locale: Locale, t: TerminalT): string {
     const short = shortLabel(inst, locale);
     if (short !== '') return short;
@@ -326,27 +313,27 @@ const SAMPLE: readonly Bar[] = [
 
 interface Sample {
     readonly key: string;
-    /** `null`: engine tự vẽ (Khối lượng, VPVR), công thức lỗi, hay chỉ báo người dùng chưa tải. */
+    /** `null`: engine tự vẽ, công thức lỗi, hay chỉ báo người dùng chưa tải. */
     readonly out: FormulaOutput | null;
     /** Mức của công thức ở dạng lưu. */
     readonly levels: readonly LevelStyle[];
 }
 
 /**
- * Một lần chạy trên nến giả mỗi `defId`, giữ lần gần nhất theo tham số: hộp cài đặt hỏi lại cùng
- * phiên bản mỗi lần sửa kiểu, còn kiểu thì áp lại trên kết quả đã giữ.
+ * Giữ lần chạy gần nhất theo tham số: hộp cài đặt hỏi lại cùng phiên bản mỗi lần sửa kiểu, còn kiểu
+ * thì áp lại trên kết quả đã giữ.
  */
 const samples = new Map<BuiltinId, Sample>();
 
 /**
- * Kết quả chạy thật gần nhất của chỉ báo người dùng (`IndicatorReading.output`), thay cho mẫu: mẫu
- * chạy trên một nến với tham số mặc định nên thiếu các đường, các mức của nhánh `if` khác.
+ * Kết quả chạy thật (`IndicatorReading.output`), thay cho mẫu: mẫu chạy trên một nến với tham số
+ * mặc định nên thiếu các đường, mức của nhánh `if` khác.
  */
 export type RealOutput = FormulaOutput | null | undefined;
 
 function sampleOf(inst: IndicatorInstance, real?: RealOutput): Sample {
     if (real) return sampleFrom('', real);
-    // Host đã chạy sẵn (theo tham số mặc định) và thay cả mẫu khi công thức đổi: không giữ ở đây.
+    // Host đã chạy sẵn và thay cả mẫu khi công thức đổi: không giữ ở đây.
     if (isUserDefId(inst.defId)) return sampleFrom('', readyInfo(inst.defId)?.sample ?? null);
     const key = JSON.stringify(effectiveParams(inst));
     const cached = samples.get(inst.defId);
@@ -370,18 +357,18 @@ function sampleFrom(key: string, out: FormulaOutput | null): Sample {
     };
 }
 
-/** Kiểu đang áp (đường, màu, độ dày, vùng tô) trên nến giả: hộp cài đặt hiện mà không cần nến thật. */
+/** Kiểu đang áp trên nến giả: hộp cài đặt hiện mà không cần nến thật. */
 export function resolveSample(inst: IndicatorInstance, real?: RealOutput): Resolved {
     const { out } = sampleOf(inst, real);
     return out === null ? EMPTY : styled(inst, out);
 }
 
-/** Mức của công thức ở dạng lưu, để hộp cài đặt mở danh sách mức khi người dùng chưa đổi. */
+/** Mức của công thức ở dạng lưu, khi người dùng chưa đổi. */
 export function defaultLevels(inst: IndicatorInstance, real?: RealOutput): readonly LevelStyle[] {
     return sampleOf(inst, real).levels;
 }
 
-/** Tiêu đề của mức thứ `index` trong hộp cài đặt, theo cùng luật với `resolveInstance`. */
+/** Theo cùng luật với `resolveInstance`. */
 export function levelTitle(inst: IndicatorInstance, index: number, real?: RealOutput): string {
     const sample = sampleOf(inst, real);
     return titlesOf(sample.out?.levels ?? [], inst.levels ?? sample.levels)[index] ?? '';

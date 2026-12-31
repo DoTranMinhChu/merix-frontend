@@ -18,13 +18,13 @@ import { hasLevels, levelsFor } from '../src/drawings/levels.js';
 
 const RECT: Rect = { x: 0, y: 0, width: 800, height: 400 };
 
-/** time -> x and price -> y one to one, so assertions read as coordinates. */
+/** Thời gian là x, giá là y, để đọc phép thử như toạ độ. */
 const projection: DrawingProjection = {
     timeToX: (time) => RECT.x + time,
     priceToY: (price) => RECT.y + price,
     xToTime: (x) => x - RECT.x,
     yToPrice: (y) => y - RECT.y,
-    // These fixtures use linear time, so one bar is one step of it.
+    // Thời gian tuyến tính: một nến là một bước.
     timeToIndex: (time: number) => time / 1_000,
 };
 
@@ -82,7 +82,7 @@ const ALL_KINDS: DrawingKind[] = [
     'harmonicHeadShoulders',
 ];
 
-/** The anchors every kind above draws with; "regressionTrend" wants real bars too. */
+/** Chỉ `regressionTrend` cần nến. */
 function barsFor(count: number): Bar[] {
     return Array.from({ length: count }, (_value, i) => ({
         time: 100 + i * 100,
@@ -130,9 +130,7 @@ describe('drawing kinds', () => {
     it('every kind can be created and drawn without throwing', () => {
         for (const kind of ALL_KINDS) {
             const own = new DrawingStore();
-            // A regression trend needs its two anchors to land on different bar
-            // indices under this projection's time-to-index scale, which the
-            // shared, closely-spaced fixture does not give it.
+            // Hai neo phải rơi vào hai nến khác nhau, mà bộ neo chung thì quá sát.
             const kindAnchors =
                 kind === 'regressionTrend'
                     ? [
@@ -150,8 +148,7 @@ describe('drawing kinds', () => {
                         projection,
                         rect: RECT,
                         locale: 'en',
-                        // Harmless for every other kind; "regressionTrend" is the one
-                        // that needs it to draw anything at all.
+                        // Chỉ `regressionTrend` cần.
                         bars: barsFor(10),
                     }),
                 kind,
@@ -212,7 +209,7 @@ describe('drawing kinds', () => {
                 ],
             });
             draw();
-            // Shaft plus two head strokes.
+            // Thân và hai nét đầu mũi tên.
             expect(recording.callsTo('moveTo').length).toBeGreaterThanOrEqual(2);
             expect(
                 recording.callsTo('fill').length + recording.callsTo('stroke').length,
@@ -299,7 +296,6 @@ describe('drawing kinds', () => {
         });
     });
 
-    // Two lines with independent slopes, defined by all four anchors.
     describe('the disjoint channel', () => {
         function disjoint(): {
             a: DrawingAnchor;
@@ -320,8 +316,7 @@ describe('drawing kinds', () => {
             store.add({ kind: 'disjointChannel', anchors: [a, b, c, d] });
             draw();
 
-            // A parallel channel's two lines share one dx/dy; these do not, and
-            // the test would pass by accident for a parallel channel otherwise.
+            // Hai đường của kênh song song có cùng độ dốc; ở đây phải khác.
             const slope1 = (b.price - a.price) / (b.time - a.time);
             const slope2 = (d.price - c.price) / (d.time - c.time);
             expect(slope1).not.toBeCloseTo(slope2, 6);
@@ -344,8 +339,7 @@ describe('drawing kinds', () => {
         it('is not hit between the two lines where neither passes', () => {
             const { a, b, c, d } = disjoint();
             const drawing = store.add({ kind: 'disjointChannel', anchors: [a, b, c, d] });
-            // Well inside the quadrilateral the two lines bound, but on neither
-            // line itself.
+            // Giữa hai đường, không nằm trên đường nào.
             expect(hitTest({ x: 200, y: 500 }, [drawing], projection, RECT)).toBeNull();
         });
 
@@ -364,7 +358,6 @@ describe('drawing kinds', () => {
         });
     });
 
-    // A parallel channel with the fib ratios drawn as lines between its sides.
     describe('the fib channel', () => {
         function channel(): [DrawingAnchor, DrawingAnchor, DrawingAnchor] {
             return [
@@ -378,8 +371,7 @@ describe('drawing kinds', () => {
             store.add({ kind: 'fibChannel', anchors: channel() });
             draw();
 
-            // Two boundaries plus at least one intermediate level — more strokes
-            // than a plain two-line parallel channel draws for the same anchors.
+            // Hai biên và ít nhất một mức ở giữa.
             expect(recording.callsTo('moveTo').length).toBeGreaterThan(2);
             expect(recording.callsTo('fillText').length).toBeGreaterThan(0);
         });
@@ -392,14 +384,12 @@ describe('drawing kinds', () => {
 
         it('is hit anywhere in the band between its two sides', () => {
             const drawing = store.add({ kind: 'fibChannel', anchors: channel() });
-            // Between the two boundary lines, not on either of the seven hairlines
-            // a reader would have to land on by chance.
+            // Giữa hai biên, không trúng đường mảnh nào.
             expect(hitTest({ x: 200, y: 200 }, [drawing], projection, RECT)).not.toBeNull();
         });
     });
 
-    // The first two anchors set a base interval; verticals follow at
-    // Fibonacci multiples of it rather than evenly spaced.
+    // Hai neo đầu cho khoảng gốc; các đường sau ở bội Fibonacci của nó.
     describe('fib time zones', () => {
         it('draws more than two verticals from a two-anchor base', () => {
             store.add({
@@ -430,8 +420,7 @@ describe('drawing kinds', () => {
                 .map((call) => call.args[0] as number)
                 .sort((a2, b2) => a2 - b2);
 
-            // Evenly spaced zones would have one constant gap; Fibonacci spacing
-            // does not, and the gap itself grows.
+            // Khoảng cách phải tăng dần, không đều.
             const gaps = xs.slice(1).map((x, i) => x - xs[i]!);
             expect(new Set(gaps.map((g) => Math.round(g))).size).toBeGreaterThan(1);
             expect(gaps.at(-1)!).toBeGreaterThan(gaps[0]!);
@@ -445,12 +434,11 @@ describe('drawing kinds', () => {
                     { time: 100, price: 100 },
                 ],
             });
-            // The second zone (2 units out), not the first anchor itself.
+            // Vùng thứ hai (cách 2 đơn vị), không phải neo đầu.
             expect(hitTest({ x: 200, y: 50 }, [drawing], projection, RECT)).not.toBeNull();
         });
     });
 
-    // Both the arcs and the fan are scaled off the same two anchors and ratios.
     describe('fib speed resistance arcs and fan', () => {
         function anchors2(): [DrawingAnchor, DrawingAnchor] {
             return [
@@ -507,8 +495,7 @@ describe('drawing kinds', () => {
         });
     });
 
-    // A median line through the midpoint of the second and third anchors,
-    // plus two teeth through those anchors parallel to it.
+    // Đường giữa qua trung điểm của neo 2 và 3, và hai đường song song qua hai neo ấy.
     describe('the pitchfork', () => {
         function fork(): [DrawingAnchor, DrawingAnchor, DrawingAnchor] {
             return [
@@ -535,8 +522,7 @@ describe('drawing kinds', () => {
             }
 
             const slopes = [0, 1, 2].map(slopeOf);
-            // All three the same slope: a pitchfork whose teeth were not parallel
-            // to its own median would not be a pitchfork.
+            // Ba đường cùng độ dốc.
             expect(slopes[1]).toBeCloseTo(slopes[0]!, 3);
             expect(slopes[2]).toBeCloseTo(slopes[0]!, 3);
         });
@@ -545,9 +531,7 @@ describe('drawing kinds', () => {
             const [p0, p1, p2] = fork();
             const drawing = store.add({ kind: 'pitchfork', anchors: [p0, p1, p2] });
 
-            // A point further along each tooth's own direction — (200, 100) from
-            // p0 to the midpoint of p1 and p2 — not merely past the anchor on a
-            // flat line, which a bug that ignored the slope would also pass.
+            // Lấy điểm xa hơn dọc theo hướng của từng răng, để bắt lỗi bỏ qua độ dốc.
             expect(
                 hitTest({ x: p1.time + 20, y: p1.price + 10 }, [drawing], projection, RECT),
             ).not.toBeNull();
@@ -580,7 +564,7 @@ describe('drawing kinds', () => {
 
         it('is hit inside its body, not only on an edge', () => {
             const drawing = store.add({ kind: 'triangle', anchors: tri() });
-            // The centroid: well inside, on none of the three edges.
+            // Trọng tâm: bên trong, không trên cạnh nào.
             expect(hitTest({ x: 200, y: 167 }, [drawing], projection, RECT)).not.toBeNull();
         });
 
@@ -602,8 +586,6 @@ describe('drawing kinds', () => {
         });
     });
 
-    // One edge's length and angle come from the first two anchors, then a
-    // perpendicular width from the third.
     describe('the rotated rectangle', () => {
         function rotated(): [DrawingAnchor, DrawingAnchor, DrawingAnchor] {
             return [
@@ -622,7 +604,7 @@ describe('drawing kinds', () => {
 
         it('is hit inside the body the three anchors describe', () => {
             const drawing = store.add({ kind: 'rotatedRectangle', anchors: rotated() });
-            // Halfway along the first edge, halfway into the width.
+            // Giữa cạnh đầu, giữa bề rộng.
             expect(hitTest({ x: 200, y: 125 }, [drawing], projection, RECT)).not.toBeNull();
         });
 
@@ -632,10 +614,8 @@ describe('drawing kinds', () => {
         });
 
         it('is a true rectangle: opposite sides equal and angles square', () => {
-            // Flat in this fixture (the first edge runs along one axis), so a
-            // correct rotated rectangle's third and fourth corners read straight
-            // off the width — this would fail for an implementation that drew a
-            // skewed quadrilateral instead of an actual perpendicular offset.
+            // Cạnh đầu nằm ngang nên góc 3 và 4 đọc thẳng từ bề rộng; hình bình hành lệch sẽ sai ở
+            // đây.
             store.add({ kind: 'rotatedRectangle', anchors: rotated() });
             draw();
 
@@ -643,14 +623,13 @@ describe('drawing kinds', () => {
                 .callsTo('lineTo')
                 .slice(-2)
                 .map((call) => call.args as [number, number]);
-            // The far corners sit directly above the first two anchors, since the
-            // base edge is horizontal and the width is vertical in this fixture.
+            // Hai góc xa nằm thẳng trên hai neo đầu.
             expect(corners[0]![1]).toBeCloseTo(150, 6);
             expect(corners[1]![1]).toBeCloseTo(150, 6);
         });
     });
 
-    // The move between the first two anchors, replayed from the third anchor.
+    // Đoạn giữa hai neo đầu, lặp lại từ neo thứ ba.
     describe('the projection', () => {
         function move(): [DrawingAnchor, DrawingAnchor, DrawingAnchor] {
             return [
@@ -663,7 +642,7 @@ describe('drawing kinds', () => {
         it('draws the original move and a copy of it', () => {
             store.add({ kind: 'projection', anchors: move() });
             draw();
-            // One stroke for the original segment, one for the projected copy.
+            // Một nét cho đoạn gốc, một nét cho bản lặp.
             expect(recording.callsTo('moveTo').length).toBeGreaterThanOrEqual(2);
         });
 
@@ -673,7 +652,7 @@ describe('drawing kinds', () => {
             draw();
 
             const second = recording.callsTo('lineTo')[1]!.args as [number, number];
-            // c + (b - a): the same move, replayed from a different start.
+            // c + (b - a).
             expect(second[0]).toBeCloseTo(c.time + (b.time - a.time), 6);
             expect(second[1]).toBeCloseTo(c.price + (b.price - a.price), 6);
         });
@@ -705,14 +684,9 @@ describe('drawing kinds', () => {
         });
     });
 
-    // A least-squares fit over the closes between two anchors, with a
-    // one-standard-deviation channel. The only drawing kind that needs bars
-    // it was not given directly.
+    // Loại hình duy nhất cần nến truyền riêng.
     describe('the regression trend', () => {
-        // A projection of its own: one bar per unit of time, spread out enough
-        // in pixels to stay readable, over a pane wide enough to hold a run of
-        // several bars — independent of the shared fixtures' tighter scale,
-        // which this tool's bar-indexed math does not share.
+        // Phép chiếu riêng: một nến mỗi đơn vị thời gian, đủ rộng để chứa nhiều nến.
         const wideRect: Rect = { x: 0, y: 0, width: 2_000, height: 1_000 };
         const wideProjection: DrawingProjection = {
             timeToX: (time) => time * 50,
@@ -758,9 +732,8 @@ describe('drawing kinds', () => {
 
         it('draws nothing when it was given no bars at all', () => {
             const drawing = store.add({ kind: 'regressionTrend', anchors: range() });
-            // Not a check on the total call count: the frame still clips to its
-            // rect and sets up the stroke style regardless of what any one
-            // drawing does. What must not happen is an actual line.
+            // Không đếm tổng lời gọi, vì khung hình luôn đặt vùng cắt và kiểu nét; chỉ không được
+            // có đường nào.
             expect(drawRegression(drawing, undefined).callsTo('moveTo')).toHaveLength(0);
         });
 
@@ -781,7 +754,7 @@ describe('drawing kinds', () => {
             });
             const noisy = barsOf([100, 140, 90, 160, 80, 150, 70]);
 
-            // The fit plus the two band lines: three strokes, not one.
+            // Đường khớp và hai đường dải.
             expect(drawRegression(drawing, noisy).callsTo('moveTo').length).toBeGreaterThanOrEqual(
                 3,
             );
@@ -791,8 +764,7 @@ describe('drawing kinds', () => {
             const drawing = store.add({ kind: 'regressionTrend', anchors: range() });
             const straight = barsOf([10, 20, 30, 40, 50]);
 
-            // Zero spread, zero channel: a line with no scatter has nothing for a
-            // deviation band to show.
+            // Không có độ lệch thì không có dải.
             expect(drawRegression(drawing, straight).callsTo('moveTo').length).toBe(1);
         });
 
@@ -811,8 +783,7 @@ describe('drawing kinds', () => {
         });
     });
 
-    // A fan of angled lines from one anchor, each scaled against the 1x1
-    // line the second anchor sets.
+    // Mỗi tia có độ dốc theo tỉ lệ với đường 1x1 tới neo sau.
     describe('the Gann fan', () => {
         function fan(): [DrawingAnchor, DrawingAnchor] {
             return [
@@ -842,7 +813,7 @@ describe('drawing kinds', () => {
                 anchors: [a, b],
                 style: { allAngles: true },
             });
-            // On the 8x1 ray.
+            // Trên tia 8x1.
             expect(hitTest({ x: 110, y: 180 }, [fanDefault], projection, RECT)).toBeNull();
             expect(hitTest({ x: 110, y: 180 }, [full], projection, RECT)).not.toBeNull();
         });
@@ -852,8 +823,7 @@ describe('drawing kinds', () => {
             store.add({ kind: 'gannFan', anchors: [a, b] });
             draw();
 
-            // The 1x1 ratio is exactly 1, so that ray passes through b on its way
-            // out of the pane — the one line a reader can check by eye.
+            // Tia 1x1 đi qua b.
             const oneToOne = recording
                 .callsTo('lineTo')
                 .map((call) => call.args as [number, number])
@@ -869,15 +839,14 @@ describe('drawing kinds', () => {
                 const [x, y] = call.args as [number, number];
                 return (y - 100) / (x - 100);
             });
-            // Nine ratios, nine different slopes — a fan that drew the same line
-            // nine times would pass a count check and fail this one.
+            // Chín độ dốc khác nhau, không chỉ chín đường.
             expect(new Set(slopes.map((s) => s.toFixed(4))).size).toBe(GANN_RATIOS.length);
         });
 
         it('is hit on any one of its rays', () => {
             const [a, b] = fan();
             const drawing = store.add({ kind: 'gannFan', anchors: [a, b] });
-            // On the 1x1 ray, past b but still inside the pane.
+            // Trên tia 1x1, quá b nhưng còn trong khung.
             expect(hitTest({ x: 350, y: 350 }, [drawing], projection, RECT)).not.toBeNull();
         });
 
@@ -888,8 +857,6 @@ describe('drawing kinds', () => {
         });
     });
 
-    // A labelled path through the wave's turning points: impulse counts 0
-    // through 5, correction names 0, A, B, C.
     describe('Elliott wave tools', () => {
         it('labels an impulse wave 0 through 5', () => {
             store.add({ kind: 'elliottImpulse', anchors: anchors(6) });
@@ -904,15 +871,13 @@ describe('drawing kinds', () => {
         it('joins every anchor of an impulse wave, not only the ends', () => {
             store.add({ kind: 'elliottImpulse', anchors: anchors(6) });
             draw();
-            // Five segments joining six points.
             expect(recording.callsTo('lineTo').length).toBe(5);
         });
 
         it('is hit on any segment of an impulse wave', () => {
             const points = anchors(6);
             const drawing = store.add({ kind: 'elliottImpulse', anchors: points });
-            // On the third segment, which a tool that only tested the ends would
-            // miss.
+            // Trên đoạn thứ ba, không phải hai đầu.
             const mid = points[3]!;
             expect(
                 hitTest({ x: mid.time, y: mid.price }, [drawing], projection, RECT),
@@ -936,9 +901,7 @@ describe('drawing kinds', () => {
         });
     });
 
-    // The same labelled-path shape as an Elliott wave, with harmonic names.
-    // XABCD covers Gartley, Bat, Butterfly, Crab and Cypher, which all share
-    // this five-point shape and differ only in the ratios between legs.
+    // Các mẫu năm điểm chỉ khác nhau ở tỉ lệ nên dùng chung một loại.
     describe('harmonic patterns', () => {
         it('labels an ABCD pattern A, B, C, D', () => {
             store.add({ kind: 'harmonicABCD', anchors: anchors(4) });
@@ -1021,7 +984,7 @@ describe('drawing kinds', () => {
             const [fromX, fromY] = recording.callsTo('moveTo')[0]!.args as [number, number];
             const [toX, toY] = recording.callsTo('lineTo')[0]!.args as [number, number];
             const slope = (toY - fromY) / (toX - fromX);
-            // From (200, 125) toward (300, 250): rise 125 over run 100.
+            // Từ (200, 125) tới (300, 250).
             expect(fromX).toBeCloseTo(200, 6);
             expect(fromY).toBeCloseTo(125, 6);
             expect(slope).toBeCloseTo(1.25, 6);
@@ -1060,11 +1023,10 @@ describe('drawing kinds', () => {
         });
     });
 
-    // All three read off Canvas's quadratic and cubic curve primitives.
+    // Cả ba dựa trên Bezier bậc hai và bậc ba của canvas.
     describe('arc, curve and double curve', () => {
         it('an arc bulges through the midpoint its own chord implies', () => {
-            // A flat 200-wide chord; a quarter of that is the bulge this engine
-            // chose, so the curve's own midpoint sits 50px off the chord.
+            // Dây cung rộng 200, phồng một phần tư: đỉnh cách dây cung 50px.
             store.add({
                 kind: 'arc',
                 anchors: [
@@ -1074,8 +1036,8 @@ describe('drawing kinds', () => {
             });
             draw();
             const [controlX, controlY] = recording.callsTo('quadraticCurveTo')[0]!.args as number[];
-            // The control point that makes a quadratic pass through (200, 150) at
-            // its own midpoint, given endpoints (100, 100) and (300, 100).
+            // Điểm điều khiển để đường bậc hai qua (200, 150) ở giữa, với hai đầu (100, 100) và
+            // (300, 100).
             expect(controlX).toBeCloseTo(200, 6);
             expect(controlY).toBeCloseTo(200, 6);
         });
@@ -1088,8 +1050,7 @@ describe('drawing kinds', () => {
                     { time: 300, price: 100 },
                 ],
             });
-            // The chord's own midpoint in y (100) is nowhere near the curve once
-            // it has bulged 50px away from it.
+            // Trung điểm của dây cung cách đường cong 50px.
             expect(hitTest({ x: 200, y: 150 }, [drawing], projection, RECT)).not.toBeNull();
             expect(hitTest({ x: 200, y: 100 }, [drawing], projection, RECT)).toBeNull();
         });
@@ -1116,8 +1077,7 @@ describe('drawing kinds', () => {
                     { time: 300, price: 100 },
                 ],
             });
-            // B(0.5) for this control point is (200, 75) — on the bow, well off
-            // the straight line between the two ends.
+            // B(0.5) là (200, 75), xa đoạn thẳng nối hai đầu.
             expect(hitTest({ x: 200, y: 75 }, [drawing], projection, RECT)).not.toBeNull();
         });
 
@@ -1147,14 +1107,13 @@ describe('drawing kinds', () => {
                     { time: 300, price: 100 },
                 ],
             });
-            // B(0.5) for a cubic with these four points is exactly (200, 100).
+            // B(0.5) của đường bậc ba này là (200, 100).
             expect(hitTest({ x: 200, y: 100 }, [drawing], projection, RECT)).not.toBeNull();
             expect(hitTest({ x: 600, y: 600 }, [drawing], projection, RECT)).toBeNull();
         });
     });
 
-    // A box grids its rectangle at eighths; a square grids it at equal cells;
-    // angles are rays at the arctangent of each Gann ratio from one anchor.
+    // `gannBox` chia tám, `gannSquare` chia ô vuông, `gannAngles` là các tia từ một neo.
     describe('Gann box, square and angles', () => {
         function corners(): [DrawingAnchor, DrawingAnchor] {
             return [
@@ -1166,7 +1125,7 @@ describe('drawing kinds', () => {
         it('a Gann box grids both axes at eighths, plus both diagonals', () => {
             store.add({ kind: 'gannBox', anchors: corners() });
             draw();
-            // Nine vertical lines, nine horizontal lines, two diagonals.
+            // Chín đường dọc, chín đường ngang, hai đường chéo.
             expect(recording.callsTo('moveTo').length).toBe(20);
         });
 
@@ -1188,9 +1147,7 @@ describe('drawing kinds', () => {
         it('a Gann square divides its shorter side into equal cells, both ways', () => {
             store.add({ kind: 'gannSquare', anchors: corners() });
             draw();
-            // Shorter side is the 200-tall price span; four equal divisions make
-            // 50px cells, which land on nine vertical and five horizontal lines
-            // across this particular rectangle.
+            // Cạnh ngắn 200 chia bốn thành ô 50px: chín đường dọc và năm đường ngang.
             expect(recording.callsTo('moveTo').length).toBe(14);
         });
 
@@ -1200,9 +1157,7 @@ describe('drawing kinds', () => {
             const moves = recording.callsTo('moveTo').map((call) => call.args as [number, number]);
             const lines = recording.callsTo('lineTo').map((call) => call.args as [number, number]);
 
-            // A vertical line's moveTo and lineTo share an x; a horizontal line's
-            // share a y. Sorted, each kind's own coordinate should step by the
-            // same 50px cell.
+            // Đường dọc có hai đầu cùng x, đường ngang cùng y; mỗi loại cách đều 50px.
             const verticalXs = moves
                 .filter((move, i) => move[0] === lines[i]![0])
                 .map((move) => move[0])
@@ -1260,13 +1215,12 @@ describe('drawing kinds', () => {
 
         it('is hit on one of the Gann angle rays', () => {
             const drawing = store.add({ kind: 'gannAngles', anchors: [{ time: 200, price: 200 }] });
-            // The 1x1 ray: slope exactly 1 from the anchor.
+            // Tia 1x1.
             expect(hitTest({ x: 250, y: 250 }, [drawing], projection, RECT)).not.toBeNull();
         });
     });
 
-    // The same labelled-path machinery as impulse and correction waves: the
-    // triangle uses A-through-E, the combination uses 0-W-X-Y.
+    // Tam giác dùng nhãn A tới E, tổ hợp dùng 0-W-X-Y.
     describe('Elliott triangle and combination', () => {
         it('labels a triangle wave A through E', () => {
             store.add({ kind: 'elliottTriangle', anchors: anchors(5) });
@@ -1302,8 +1256,7 @@ describe('drawing kinds', () => {
         });
     });
 
-    // Three Drives is the same labelled path as every other harmonic tool;
-    // Head & Shoulders adds a neckline between its two troughs.
+    // `harmonicHeadShoulders` có thêm đường cổ giữa hai đáy.
     describe('Three Drives and Head & Shoulders', () => {
         it('labels a Three Drives pattern 0, 1, A, 2, B, 3', () => {
             store.add({ kind: 'harmonicThreeDrives', anchors: anchors(6) });
@@ -1333,9 +1286,7 @@ describe('drawing kinds', () => {
             const points = anchors(7);
             store.add({ kind: 'harmonicHeadShoulders', anchors: points });
             draw();
-            // The path alone joins seven points with six segments; the neckline
-            // between points 2 and 6 is the seventh, and it is that pair
-            // specifically — not merely a seventh segment to anywhere.
+            // Bảy điểm nối bằng sáu đoạn; đoạn thứ bảy phải là đường cổ giữa điểm 2 và 6.
             const lineTos = recording
                 .callsTo('lineTo')
                 .map((call) => call.args as [number, number]);

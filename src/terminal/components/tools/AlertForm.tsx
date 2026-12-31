@@ -1,7 +1,6 @@
 /**
- * Biểu mẫu đặt hay sửa một cảnh báo. Giá gần nhất, mốc giá và mức của đường vẽ ở phiên tới đọc từ lịch
- * sử ngày dùng chung với biểu đồ. Bản đang điền của cảnh báo mới được giữ qua lần tải lại và lần đăng
- * nhập; hỏng ở đâu thì biểu mẫu cũng ở lại.
+ * Giá gần nhất, mốc giá và mức của đường vẽ đọc từ lịch sử ngày dùng chung với biểu đồ. Bản đang
+ * điền của cảnh báo mới được giữ qua lần tải lại và lần đăng nhập.
  */
 import {
     createEffect,
@@ -57,7 +56,7 @@ import { echoNumber } from '../numberText';
 import type { AlertsPanelProps } from './AlertsPanel';
 import type { AlertDraft } from './types';
 
-/** Biểu mẫu đang mở: một cảnh báo mới, có khi lấy lại từ `sessionStorage`, hoặc một cái đang sửa. */
+/** Một cảnh báo mới, có khi lấy lại từ `sessionStorage`, hoặc một cái đang sửa. */
 export type FormSubject =
     | { readonly draft: AlertDraft; readonly kept?: KeptForm; readonly alert?: undefined }
     | { readonly alert: AlertView; readonly draft?: undefined; readonly kept?: undefined };
@@ -69,7 +68,6 @@ export interface AlertFormProps extends Pick<
     subject: FormSubject;
     owner: number | null;
     tools: ToolsClient;
-    /** Đang có bao nhiêu cảnh báo, khi đã biết. */
     counts(): { count: number; formulas: number } | null;
     /** Chờ các lệnh xoá đang hẹn: chúng chiếm chỗ trong hạn mức. */
     beforeSend(): Promise<void>;
@@ -78,7 +76,7 @@ export interface AlertFormProps extends Pick<
     onSaved(alert: AlertView): void;
     onRefused(code: string): void;
     onClose(): void;
-    /** Phiên đăng nhập đã hết: bản đang điền ở lại, lưu được sau khi đăng nhập ở thẻ khác. */
+    /** Bản đang điền ở lại, lưu được sau khi đăng nhập ở thẻ khác. */
     signedOut: boolean;
     signInLink(text: string): JSX.Element;
 }
@@ -91,7 +89,7 @@ const EMPTY: Omit<FormState, 'against'> = {
     message: '',
 };
 
-/** Phần của khung cuộn mà bàn phím điện thoại đang che: chân biểu mẫu đứng trên nó. */
+/** Chân biểu mẫu đứng trên phần mà bàn phím ảo đang che. */
 function followKeyboard(form: HTMLElement): void {
     const view = window.visualViewport;
     if (!view) return;
@@ -127,8 +125,6 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
     let alive = true;
     onCleanup(() => (alive = false));
 
-    // ── Giá ────────────────────────────────────────────────────────────────────────────────────
-
     let history: DailyHistory;
     const [loaded, setLoaded] = createSignal<Pick<
         DailyHistory,
@@ -148,8 +144,8 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
     void load();
 
     /**
-     * Mốc giá của ô được bấm: hình vẽ và mức lấy từ biểu đồ đúng với mốc ấy, dù sau đó biểu đồ tải lại
-     * theo mốc mới. `undefined`: không lấy gì từ biểu đồ, dùng mốc của lịch sử vừa tải.
+     * Mốc giá của ô được bấm: hình vẽ và mức lấy từ biểu đồ đúng với mốc ấy, dù sau đó biểu đồ tải
+     * lại theo mốc mới. `undefined`: dùng mốc của lịch sử vừa tải.
      */
     const [seen, setSeen] = createSignal(
         kept ? kept.basis : draft && 'priceBasis' in draft ? draft.priceBasis : undefined,
@@ -178,8 +174,6 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
             line: line(),
         };
     };
-
-    // ── Ô nhập ─────────────────────────────────────────────────────────────────────────────────
 
     const start: Omit<FormState, 'against'> =
         kept?.form ??
@@ -219,7 +213,7 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
     const [problems, setProblems] = createSignal<AlertProblems>({});
     const [refusal, setRefusal] = createSignal<string | null>(null);
     const [busy, setBusy] = createSignal(false);
-    // Đang gửi cũng vậy: gửi hỏng thì bản này phải còn.
+    // Đang gửi cũng tính: gửi hỏng thì bản này phải còn.
     createEffect(() => props.onTouched(touched() || busy()));
     const change = (patch: Partial<typeof start>) => {
         setTyped((now) => ({ ...now, ...patch }));
@@ -235,10 +229,9 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
         draft ? conditionOf(draft, state(), prices()) : (state().condition ?? CONDITIONS[0]);
     const far = () => kind === 'PRICE' && isFar(parseNumber(state().level), prices().last);
 
-    // ── Giữ bản đang điền ──────────────────────────────────────────────────────────────────────
+    // Từ trình soạn thì mã đã đi cùng. Từ biểu đồ thì mã sau `custom:` đổi theo bản nháp: giữ chính
+    // mã lúc bấm nút. `lib:` và chỉ báo dựng sẵn thì không đổi.
 
-    // Từ trình soạn thì mã đã đi cùng. Từ biểu đồ thì mã sau `custom:` đổi theo bản nháp: giữ chính mã lúc
-    // bấm nút. `lib:` là một bản đã đăng, không đổi, và chỉ báo dựng sẵn cũng vậy.
     const source = target?.source;
     const editable =
         source === undefined &&
@@ -307,11 +300,9 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
     onMount(() => {
         followKeyboard(form);
         const level = document.getElementById(field('level')) as HTMLInputElement | null;
-        // Ô mức còn trống là việc duy nhất phải làm; còn lại thì đừng bật bàn phím điện thoại.
+        // Ô mức còn trống thì tới đó; còn lại thì không bật bàn phím ảo.
         (level?.value === '' ? level : form).focus();
     });
-
-    // ── Lưu ────────────────────────────────────────────────────────────────────────────────────
 
     const reject = (found: AlertProblems) => {
         setProblems(found);
@@ -335,7 +326,7 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
         );
         if (code !== BASIS_CHANGED) return;
         forgetDailyHistory(history);
-        // Đường vẽ thì không tự đổi theo mốc mới được: để nguyên, máy chủ sẽ từ chối tiếp.
+        // Đường vẽ không tự đổi theo mốc mới được: để nguyên, máy chủ sẽ từ chối tiếp.
         if (kind !== 'DRAWING') setSeen(undefined);
         setLoaded(null);
         await load();
@@ -388,8 +379,6 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
         props.onClose();
     };
 
-    // ── Hiện ───────────────────────────────────────────────────────────────────────────────────
-
     const Field = (own: { name: string; label: string; children: JSX.Element }) => (
         <div class="props-field">
             <label class="props-label" for={field(own.name)}>
@@ -413,7 +402,7 @@ export function AlertForm(props: AlertFormProps): JSX.Element {
         const unit = loaded()?.unit;
         return kind === 'PRICE' && unit ? t(`alerts.form.level${unit}`) : t('alerts.form.level');
     };
-    /** Đặt trên gì. Điều kiện và mức đã nằm trong các ô, nên chỉ nêu tên; giá thì không cần tên. */
+    /** Điều kiện và mức đã nằm trong các ô, nên chỉ nêu tên; giá thì không cần tên. */
     const subjectName = () => {
         if (!alert) return target ? target.name : 'name' in draft && draft.name;
         if (kind === 'PRICE') return null;

@@ -1,5 +1,4 @@
 // @vitest-environment happy-dom
-// Ca mẫu kiểu gộp từ broker_intelligence `test/drawing-templates-ui.test.tsx` (`750b1eb`).
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, within } from '@solidjs/testing-library';
 import { Show } from 'solid-js';

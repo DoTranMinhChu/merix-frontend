@@ -1,4 +1,4 @@
-/** Catalog chữ terminal (tiếng Anh). Phải đủ khoá của `vi`, không có dấu tiếng Việt. */
+/** Phải đủ khoá của `vi`, không có dấu tiếng Việt. */
 import type { TerminalKey } from './vi';
 
 export const en: Record<TerminalKey, string> = {
@@ -323,9 +323,7 @@ export const en: Record<TerminalKey, string> = {
     'drawing.rebaseFailed':
         'Drawings could not be recalculated for the new price adjustment; reload the page to try again',
 
-    // Phần vẽ: khoá và chữ chép theo tên từ broker_intelligence `frontend/src/i18n/en.ts`
-    // (`750b1eb`), cùng thứ tự. Riêng `tool.forecast` đổi chữ (catalog này cấm chữ "forecast") và
-    // dời xuống cuối khối; các khoá sau nó là của MERIX.
+    // Catalog này cấm chữ "forecast", kể cả ở `tool.forecast`.
     'tool.cursor': 'Cursor',
     'tool.cursorModes': 'Cursor modes',
     'cursor.cross': 'Cross',

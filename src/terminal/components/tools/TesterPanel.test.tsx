@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-// Bảng kiểm thử với `createTester` giả: mỗi lần chạy chờ tới khi test trả lời. `planSweep` là thật.
+// `createTester` giả: mỗi lần chạy chờ tới khi test trả lời. `planSweep` là thật.
 import { createSignal } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';

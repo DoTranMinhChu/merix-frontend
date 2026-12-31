@@ -87,7 +87,7 @@ describe('PinchTracker', () => {
         expect(step?.ratio).toBeCloseTo(0.5, 9);
         expect(step?.anchorX).toBe(150);
         expect(step?.dx).toBe(50);
-        // The next step starts from where the last one ended.
+        // Bước sau tính từ chỗ bước trước dừng.
         expect(pinch.move(1, { x: 200, y: 100 })?.anchorX).toBe(200);
     });
 
@@ -154,7 +154,7 @@ describe('LongPress', () => {
         const press = new LongPress();
         press.start({ x: 10, y: 10 }, fired);
         press.move({ x: 10, y: 10 + LONG_PRESS_SLOP });
-        // Coming back does not revive it: the gesture was a drag.
+        // Quay về chỗ cũ vẫn là kéo.
         press.move({ x: 10, y: 10 });
         vi.advanceTimersByTime(LONG_PRESS_MS * 2);
         expect(fired).not.toHaveBeenCalled();
@@ -186,7 +186,7 @@ describe('VelocityTracker', () => {
     it('measures speed over the last 100ms, in pixels per millisecond', () => {
         const tracker = new VelocityTracker();
         tracker.add({ x: 0, y: 0 }, 0);
-        // Old samples are outside the window and do not dilute the release speed.
+        // Mẫu cũ nằm ngoài cửa sổ, không làm loãng tốc độ lúc nhấc.
         tracker.add({ x: 10, y: 0 }, 200);
         tracker.add({ x: 60, y: 0 }, 250);
         tracker.add({ x: 110, y: 20 }, 300);
@@ -227,9 +227,9 @@ describe('Momentum', () => {
 
         expect(momentum.running()).toBe(false);
         expect(steps.length).toBeGreaterThan(10);
-        // Each frame is shorter than the last: friction, not a constant glide.
+        // Mỗi bước ngắn hơn bước trước.
         for (let i = 1; i < steps.length; i += 1) expect(steps[i]!).toBeLessThan(steps[i - 1]!);
-        // 0.95 per 16ms frame from 1 px/ms: about 16 / (1 - 0.95) = 320 px in all.
+        // 0,95 mỗi 16ms từ 1 px/ms: tổng khoảng 16 / (1 - 0,95) = 320 px.
         const total = steps.reduce((sum, dx) => sum + dx, 0);
         expect(total).toBeGreaterThan(250);
         expect(total).toBeLessThan(330);

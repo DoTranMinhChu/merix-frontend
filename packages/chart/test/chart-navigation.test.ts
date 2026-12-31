@@ -16,14 +16,8 @@ const WIDTH = 1000;
 const HEIGHT = 600;
 const INITIAL = 220;
 const PAGE = 300;
-/** Every bar the source holds: six and a half years of daily bars. */
 const ALL: readonly Bar[] = makeBars(2_400, { startTime: Date.UTC(2019, 0, 1) });
 
-/**
- * Navigation through the chart's public surface (WP-06): going to a date or
- * a preset before the loaded history, Home and End, the reset, the clamp at
- * the data's ends, keyboard zoom and the crosshair a finger pinned.
- */
 describe('chart navigation', () => {
     let container: HTMLElement;
     let raf: FakeRaf;
@@ -31,7 +25,7 @@ describe('chart navigation', () => {
     let layers: Map<string, RecordingContext>;
     let requests: number;
 
-    /** Answers at once with what is older than asked, as the generated feed does. */
+    /** Trả lời ngay với các nến cũ hơn mốc. */
     const source: ChartDataSource = {
         loadHistory: (request) => {
             requests += 1;
@@ -106,8 +100,8 @@ describe('chart navigation', () => {
             expect(chart.bars().length).toBe(before);
         });
 
-        // Bỏ nguồn giữa chừng (phát lại, nạp lại): lệnh đang chờ trang không được đặt khung lên
-        // nến mới, và không tải thêm trang nào.
+        // Gỡ nguồn giữa chừng: lệnh đang chờ không được đặt khung lên nến mới, và không tải thêm
+        // trang.
         it('a preset or a jump waiting for history is dropped when the source is detached', async () => {
             attachSource();
             const preset = chart.applyRangePreset('5Y');
@@ -135,8 +129,7 @@ describe('chart navigation', () => {
             expect(Math.abs(bars[centre]!.time - target)).toBeLessThanOrEqual(ONE_DAY_MS);
         });
 
-        // Ngày không có phiên (nghỉ lễ): giữa khung là phiên liền trước, như thị trường hôm ấy, không
-        // phải phiên sau đó (không nhìn trước).
+        // Ngày không có nến thì lấy nến liền trước, không lấy nến sau.
         it('centres the session before a date that has none', async () => {
             attachSource();
             const target = ALL[200]!.time + ONE_DAY_MS / 2;
@@ -162,7 +155,7 @@ describe('chart navigation', () => {
 
             expect(result.reached).toBe(false);
             expect(result.earliest).toBe(ALL[0]!.time);
-            // The first bar at the left edge, not centred over half a screen of nothing.
+            // Nến đầu ở mép trái, không ở giữa.
             const range = chart.timeScale().visibleLogicalRange();
             expect(Math.ceil(range.from) + 0).toBe(0);
             expect(range.from).toBeLessThan(0);
@@ -211,7 +204,7 @@ describe('chart navigation', () => {
             chart.setDataSource(endless, { instrumentId: 'VN30', timeframe: '1D' }, PAGE);
             const before = requests;
             await chart.goToTime(0);
-            // Twenty pages, and at most the one the landing view asks for itself.
+            // Hai mươi trang, cộng tối đa một trang do chính khung nhìn xin.
             expect(requests - before).toBeLessThanOrEqual(21);
         });
     });
@@ -241,12 +234,11 @@ describe('chart navigation', () => {
         });
 
         it('anchors a span too short for the spacing limits at the right edge', async () => {
-            // Five daily bars cannot fill 1000px at 120px a bar: the newest stays.
+            // Năm nến không lấp đầy 1000px ở 120px mỗi nến: nến mới nhất được giữ.
             await chart.applyRangePreset('5D');
             const range = chart.timeScale().visibleLogicalRange();
             expect(range.to).toBeGreaterThanOrEqual(INITIAL - 1);
-            // The newest bar, then at most the right margin: never the left-anchored
-            // frame that left a third of the chart empty.
+            // Nến mới nhất rồi tối đa là lề phải.
             expect(range.to).toBeLessThanOrEqual(INITIAL - 1 + 5);
         });
     });
@@ -336,7 +328,7 @@ describe('chart navigation', () => {
         });
 
         it('a glide stops where the data ends instead of spinning against it', () => {
-            // A hard flick toward the future from close to it.
+            // Vuốt mạnh về phía tương lai.
             chart.timeScale().pan(600);
             finger('pointerdown', 700, 300);
             for (let step = 1; step <= 8; step += 1) finger('pointermove', 700 - step * 60, 300);
@@ -359,7 +351,7 @@ describe('chart navigation', () => {
         }
 
         it('left past the newest bar, moves with the chart rather than staying on screen', () => {
-            // The empty margin after the newest bar.
+            // Trong lề trống sau nến mới nhất.
             const x = chart.timeScale().indexToX(INITIAL + 1);
             pinAt(x, 300);
             const pins = vi.fn();

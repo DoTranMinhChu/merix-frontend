@@ -1,15 +1,11 @@
 /**
- * Khung chung của menu mở tại con trỏ (`drawing/ContextMenu`, `settings/PriceScaleMenu`): kẹp trong
- * khung nhìn, tiêu điểm vào mục đầu, mũi tên đi giữa các mục. Mỗi lúc một menu (sự kiện
- * `merix:menu-open`, như `MenuButton`). Đóng khi Esc, Tab, bấm hay cuộn ra ngoài, đổi cỡ cửa sổ.
- * `onClose(true)`: trả tiêu điểm về biểu đồ (Esc, Tab); bấm ra ngoài thì tiêu điểm đã sang chỗ bấm.
- * Chỉ nằm trong chunk nạp chậm.
+ * Khung chung của menu mở tại con trỏ. `onClose(true)`: trả tiêu điểm về biểu đồ (Esc, Tab); bấm ra
+ * ngoài thì tiêu điểm đã sang chỗ bấm. Chỉ nằm trong chunk nạp chậm.
  */
 import { createEffect, onCleanup, onMount, type JSX } from 'solid-js';
 import { Portal } from 'solid-js/web';
 import { menuArrowKey, OPEN_EVENT } from './MenuButton';
 
-/** Khoảng chừa với mép khung nhìn. */
 const MARGIN = 8;
 
 export function MenuShell(props: {
@@ -63,8 +59,8 @@ export function MenuShell(props: {
     });
 
     const onKey = (event: KeyboardEvent): void => {
-        // Như menu của APG: Tab rời menu (đóng nó) thay vì đi qua từng mục; tiêu điểm về khung biểu
-        // đồ rồi Tab của trình duyệt đi tiếp từ đó.
+        // Theo mẫu menu của APG: Tab đóng menu; tiêu điểm về khung biểu đồ rồi Tab của trình duyệt
+        // đi tiếp từ đó.
         if (event.key === 'Tab') return props.onClose(true);
         menuArrowKey(event, items());
     };

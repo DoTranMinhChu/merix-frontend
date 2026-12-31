@@ -1,9 +1,6 @@
 /**
- * Chú giải của một ô: dòng đầu là mã, khung, kiểu biến đổi, ngày và giá của nến đang đọc (nến dưới con trỏ, của
- * ô này hay ô liên kết, không thì nến cuối); dưới là dòng của mỗi chỉ báo ở khung giá. Mỗi khung con
- * có khối chú giải riêng ở góc trên trái của nó, như AmiBroker và BI. Dựa trên broker_intelligence
- * `components/ChartLegend.tsx` và dòng trạng thái, nút thu gọn của `ChartPanel.tsx` (`750b1eb`);
- * không có cửa sổ dữ liệu. Dòng của mã so sánh nằm ngay dưới dòng đầu, không tính là chỉ báo.
+ * Dòng đầu là nến đang đọc: dưới con trỏ (của ô này hay ô liên kết), không thì nến cuối. Mỗi khung
+ * con có khối chú giải riêng ở góc trên trái của nó.
  */
 import { createSignal, For, lazy, Show, type JSX } from 'solid-js';
 import type { Rect } from '@merix/chart';
@@ -23,32 +20,30 @@ import type { NoticeStore } from '../state/notices';
 import { LegendRow, type LegendRowCallbacks } from './indicators/LegendRow';
 import { LazyPanel } from './LazyPanel';
 
-// Dòng so sánh nạp chậm, lần đầu ô có mã so sánh (ngân sách tải của `/chart`).
+// Nạp chậm, lần đầu ô có mã so sánh.
 const CompareRows = lazy(() => import('./CompareRows').then((m) => ({ default: m.CompareRows })));
 
 export interface LegendProps extends LegendRowCallbacks {
     readout: CellReadout;
     symbol: string;
     timeframe: ChartTimeframe;
-    /** Kiểu biến đổi của ô; khác `regular` thì tên kiểu đứng sau khung. */
     chartType?: ChartDataType;
     unit: 'VND' | 'POINT' | null;
     locale: Locale;
-    /** Chỉ báo của ô, để đặt tên dòng theo `readout.indicators`. */
+    /** Để đặt tên dòng theo `readout.indicators`. */
     indicators: readonly IndicatorInstance[];
     /**
      * Mọi khung của `chart.panes()` theo id, theo toạ độ của ô (đã cộng `host.offsetTop`): khối của
-     * khung con đặt tuyệt đối theo đó (PF8). `main` cho bề rộng, chiều cao của khung giá.
+     * khung con đặt tuyệt đối theo đó.
      */
     paneRects: Readonly<Record<string, Rect>>;
     /** Bề rộng khung biểu đồ chứa khung giá. */
     containerWidth: number;
-    /** Bố cục điện thoại: chú giải chỉ báo mặc định thu gọn. */
+    /** Chú giải chỉ báo mặc định thu gọn. */
     phone: boolean;
-    /** Nút mắt và nút × của dòng so sánh; không có thì dòng không có nút. */
+    /** Không có thì dòng so sánh không có nút. */
     onCompareToggle?(symbol: string): void;
     onCompareRemove?(symbol: string): void;
-    /** Chunk dòng so sánh không tải được thì báo `panel.loadFailed`. */
     notices?: Pick<NoticeStore, 'push'>;
 }
 
@@ -56,10 +51,7 @@ const NO_RECT: Rect = { x: 0, y: 0, width: 0, height: 0 };
 
 /** Khung giá thấp hơn mức này thì bỏ khối lượng: dòng đầu xuống hàng sẽ đè lên nến. */
 const SMALL_PANE = 220;
-/**
- * Khung giá hẹp hơn mức này thì dòng đầu gọn một hàng (thừa thì cắt bằng dấu ba chấm), chỉ còn mã,
- * giá đóng cửa và thay đổi % của nến đang đọc.
- */
+/** Khung giá hẹp hơn mức này thì dòng đầu gọn một hàng. */
 const NARROW_PANE = 360;
 
 export function Legend(props: LegendProps): JSX.Element {
@@ -67,12 +59,12 @@ export function Legend(props: LegendProps): JSX.Element {
     const tt = terminalT(props.locale);
     const price = (v: number) => formatNumber(v, props.locale, { precision: 2 });
     const bar = () => props.readout.bar;
-    // Mọi giá theo chiều của nến, như chú giải của TradingView.
+    // Mọi giá theo chiều của nến.
     const tone = () => {
         const b = bar();
         return b && b.close < b.open ? 'down' : 'up';
     };
-    // Mức đổi thật: nến thật mà nến vẽ đại diện, so với nến thật trước nó (`prevClose`).
+    // Mức đổi thật: nến thật mà nến vẽ đại diện, so với nến thật trước nó.
     const change = () => {
         const b = props.readout.real ?? bar();
         const prev = props.readout.prevClose;
@@ -80,7 +72,7 @@ export function Legend(props: LegendProps): JSX.Element {
     };
     const mainRect = () => props.paneRects['main'] ?? NO_RECT;
     const narrow = () => mainRect().width < NARROW_PANE;
-    // Thu gọn: mọi dòng chỉ báo (cả khối khung con) thành một dòng đếm. Không lưu.
+    // Mọi dòng chỉ báo (cả khối khung con) thành một dòng đếm. Không lưu.
     const [collapsed, setCollapsed] = createSignal(props.phone);
     const rows = () => props.readout.indicators;
     // Khung con chưa có toạ độ (vừa thêm, chưa đo) thì dòng tạm nằm ở khối khung giá.
@@ -88,15 +80,15 @@ export function Legend(props: LegendProps): JSX.Element {
         row.paneId !== 'main' && props.paneRects[row.paneId] ? row.paneId : 'main';
     const rowsIn = (block: string) => rows().filter((row) => blockOf(row) === block);
     const subBlocks = () => [...new Set(rows().map(blockOf))].filter((id) => id !== 'main');
-    /** Còn phiên bản có khung riêng ở phía `delta` (cùng luật với `moveIndicator`, PF14). */
+    /** Còn phiên bản có khung riêng ở phía `delta`; cùng luật với `moveIndicator`. */
     const canMove = (inst: IndicatorInstance, delta: -1 | 1) => {
         const list = props.indicators;
         const at = list.findIndex((each) => each.id === inst.id);
         const side = delta < 0 ? list.slice(0, at) : list.slice(at + 1);
         return hasOwnPane(inst, list) && side.some((each) => hasOwnPane(each, list));
     };
-    // Theo id: mỗi lần đọc là đối tượng mới, DOM (và tiêu điểm của nút) vẫn giữ, chỉ đổi chữ. Không
-    // `Index`: dòng rời khối thì chỉ báo sau nó sẽ nhận nút đang có tiêu điểm của nó.
+    // Theo id: mỗi lần đọc là đối tượng mới mà DOM (và tiêu điểm của nút) vẫn giữ. Không dùng
+    // `Index`: dòng rời khối thì chỉ báo sau nó nhận nút đang có tiêu điểm.
     const indicatorRows = (block: string) => (
         <For each={rowsIn(block).map((row) => row.id)}>
             {(id) => (
@@ -130,13 +122,13 @@ export function Legend(props: LegendProps): JSX.Element {
             )}
         </For>
     );
-    // Dòng chỉ báo Khối lượng đã có số khối lượng: dòng đầu không nhắc lại.
+    // Dòng chỉ báo Khối lượng đã có số: dòng đầu không nhắc lại.
     const showVolume = () =>
         mainRect().height >= SMALL_PANE &&
         !narrow() &&
         !props.indicators.some((each) => each.defId === 'volume' && !each.hidden);
-    // Chữ và màu là accessor: `field()` không đọc tín hiệu nào nên dựng span một lần, rê chuột chỉ
-    // đổi chữ (đọc thẳng giá trị thì mỗi lần rê chuột dựng lại mọi ô giá).
+    // Chữ và màu là accessor để span chỉ dựng một lần: đọc thẳng giá trị thì mỗi lần rê chuột dựng
+    // lại mọi ô giá.
     const field = (label: string, text: () => string, cls: () => string = tone) => (
         <span class="field">
             <span class="field-label">{label}</span>
@@ -146,7 +138,6 @@ export function Legend(props: LegendProps): JSX.Element {
 
     return (
         <>
-            {/* Chừa bên phải đúng phần không thuộc khung giá (trục giá), đo chứ không đoán độ rộng. */}
             <div
                 class="chart-legend"
                 style={{
@@ -155,7 +146,7 @@ export function Legend(props: LegendProps): JSX.Element {
             >
                 <div class="chart-header" classList={{ 'one-line': narrow() }}>
                     <span class="chart-symbol">{props.symbol}</span>
-                    {/* Ô hẹp chỉ giữ mã, giá đóng cửa và thay đổi %: phần còn lại cần chỗ rộng hơn. */}
+                    {/* Ô hẹp chỉ giữ mã, giá đóng cửa và thay đổi %. */}
                     <Show when={!narrow()}>
                         <span class="legend-sep">·</span>
                         <span class="chart-meta">
@@ -171,12 +162,11 @@ export function Legend(props: LegendProps): JSX.Element {
                             <>
                                 <Show when={!narrow()}>
                                     <span class="legend-sep">·</span>
-                                    {/* Đủ năm theo mẫu của ngôn ngữ: kéo về năm cũ vẫn biết năm. */}
+                                    {/* Đủ năm: kéo về năm cũ vẫn biết năm. */}
                                     <span class="chart-meta">
                                         {writeDate(dayOf(b().time), props.locale)}
                                     </span>
                                 </Show>
-                                {/* Cổ phiếu tính theo nghìn đồng: nói rõ khi rê chuột lên giá. */}
                                 <span
                                     class="chart-fields"
                                     title={props.unit === 'VND' ? t('board.unit') : undefined}
@@ -231,9 +221,8 @@ export function Legend(props: LegendProps): JSX.Element {
                         )}
                     </Show>
                 </div>
-                {/* Mỗi mã so sánh một dòng: giá của chính mã ở nến đang đọc, % từ đầu khung nhìn. */}
                 <Show when={props.readout.compare.length > 0}>
-                    {/* Chunk hỏng: không có dòng so sánh, có thông báo; lần có mã sau thử lại. */}
+                    {/* Chunk hỏng: không có dòng so sánh; lần có mã sau thử lại. */}
                     <LazyPanel onFail={() => {}} notices={props.notices}>
                         <CompareRows
                             rows={props.readout.compare}
@@ -245,8 +234,7 @@ export function Legend(props: LegendProps): JSX.Element {
                 </Show>
                 <Show when={rows().length > 0}>
                     <Show when={!collapsed()}>{indicatorRows('main')}</Show>
-                    {/* Một nút cho cả hai trạng thái: bấm xong tiêu điểm vẫn ở đó. Thu gọn thì tên
-                        nút là chính chữ đếm thấy được; `aria-expanded` nói nó mở ra. */}
+                    {/* Một nút cho cả hai trạng thái: bấm xong tiêu điểm vẫn ở đó. */}
                     <button
                         type="button"
                         class="legend-toggle"
@@ -264,7 +252,6 @@ export function Legend(props: LegendProps): JSX.Element {
                     </button>
                 </Show>
             </div>
-            {/* Mỗi khung con một khối ở góc trên trái của khung đó. */}
             <Show when={!collapsed()}>
                 <For each={subBlocks()}>
                     {(block) => {

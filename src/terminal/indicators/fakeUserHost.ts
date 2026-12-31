@@ -1,7 +1,4 @@
-/**
- * Host công thức giả cho test: trạng thái của từng chỉ báo đặt bằng tay, và mỗi lần `run` chờ tới
- * khi test trả lời. Chỉ test import file này.
- */
+/** Host công thức giả cho test: mỗi lần `run` chờ tới khi test trả lời. */
 import type { Bar } from '@merix/chart';
 import type {
     BarsRef,
@@ -123,7 +120,7 @@ export function fakeUserHost(infos: Record<string, UserInfo> = {}) {
         host,
         runs,
         listeners,
-        /** Đổi trạng thái của `defId` rồi báo, như khi bản nháp được lưu lại. */
+        /** Đổi trạng thái của `defId` rồi báo. */
         change(defId: UserDefId, info: UserInfo) {
             infos[defId] = info;
             for (const listener of listeners) listener(defId);

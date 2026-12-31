@@ -1,4 +1,4 @@
-/** Chữ để so khi tìm: chữ thường, bỏ dấu tiếng Việt; `đ` không tách dấu được nên đổi tay (PF17). */
+/** Để so khi tìm: chữ thường, bỏ dấu tiếng Việt; `đ` không tách dấu được nên đổi tay. */
 export function foldVi(text: string): string {
     return text
         .normalize('NFD')

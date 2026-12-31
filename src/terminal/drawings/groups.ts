@@ -1,7 +1,3 @@
-/**
- * Dựa trên broker_intelligence `frontend/src/drawings/groups.ts` (`750b1eb`); đã sửa: kiểu
- * `IconName` thành `ToolIconName` của `toolIcons.tsx`, `TranslationKey` thành `TerminalKey`.
- */
 import type { DrawingKind } from '@merix/chart';
 import type { ToolIconName as IconName } from '../components/drawing/toolIcons';
 import type { TerminalKey as TranslationKey } from '../i18n';
@@ -19,19 +15,8 @@ export interface ToolGroup {
 }
 
 /**
- * Tools grouped the way a trader reaches for them.
- *
- * A flat list of fourteen buttons is a list to read; a group that remembers
- * the last tool you used from it is a button you reach for without looking.
- * That is the whole difference between this rail and a row of icons.
- *
- * One list for both places a reader picks a tool: the desktop rail
- * (`DrawingToolbar`) and the phone's pencil palette (`DrawingPalette`), so a
- * tool added here is offered in both.
- *
- * TradingView's own grouping (K-86): lines; channels and pitchforks; fib and
- * Gann; patterns; projection and measure; shapes and brushes; text and
- * notes. Each tool has an icon of its own, so no two in a flyout look alike.
+ * Một danh sách cho cả thanh công cụ của máy tính và bảng công cụ của điện thoại, nên công cụ thêm
+ * ở đây có ở cả hai.
  */
 export const TOOL_GROUPS: readonly ToolGroup[] = [
     {
@@ -162,7 +147,7 @@ export const TOOL_GROUPS: readonly ToolGroup[] = [
     },
 ];
 
-/** The group a tool belongs to, and its entry; for naming an armed tool. */
+/** Để đặt tên cho công cụ đang cầm. */
 export function toolEntry(kind: DrawingKind): { group: ToolGroup; tool: ToolEntry } | null {
     for (const group of TOOL_GROUPS) {
         const tool = group.tools.find((each) => each.kind === kind);

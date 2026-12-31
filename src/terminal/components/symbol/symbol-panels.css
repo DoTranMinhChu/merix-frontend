@@ -1,10 +1,10 @@
-/* Ngăn của mã đang xem; cũng là ngăn máy chủ dựng sẵn trong lúc biểu đồ đang tải (`.symbol-aside`). */
+/* Cũng cho ngăn máy chủ dựng sẵn trong lúc biểu đồ đang tải (`.symbol-aside`). */
 .symbol-panels {
     display: flex;
     flex: 1 1 auto;
     flex-direction: column;
     min-height: 0;
-    /* Bảng và tiêu đề dính của nó cùng nền với các trang khác của thanh bên. */
+    /* Bảng và tiêu đề dính cùng nền với các trang khác của thanh bên. */
     --color-surface: var(--color-panel);
     background: var(--color-panel);
     container-type: inline-size;
@@ -58,7 +58,7 @@
     padding-left: var(--sp-4);
 }
 
-/* Tiêu đề hai dòng; cột ngày hẹp hơn để nhường cho số. */
+/* Cột ngày hẹp hơn để nhường cho số. */
 .symbol-panels .grid-table thead th {
     height: 40px;
     padding-bottom: 6px;
@@ -67,7 +67,6 @@
     white-space: normal;
 }
 
-/* Bảng dự báo: dòng nói các số bên dưới tính từ giá nào, và phần phụ so với giá đóng cửa. */
 .symbol-panels [data-table='forecast'] .group > * {
     height: auto;
     padding-top: var(--sp-2);
@@ -95,7 +94,7 @@
     }
 }
 
-/* Thanh bên bị kéo hẹp: bỏ cột giá trị, số còn lại vẫn đọc trọn. */
+/* Thanh bên bị kéo hẹp: bỏ cột giá trị. */
 @container (max-width: 289px) {
     .symbol-panels [data-table='sessions'] :is(th, td):nth-child(4) {
         display: none;
@@ -159,7 +158,6 @@
     border-top: 1px solid var(--color-line-strong);
 }
 
-/* Vạch trong cột icon: trên là trang của biểu đồ, dưới là trang của mã. */
 .widget-bar hr {
     width: 26px;
     margin: 3px 0;

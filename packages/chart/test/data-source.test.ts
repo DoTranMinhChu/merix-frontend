@@ -8,7 +8,6 @@ import { ONE_DAY_MS, makeBars } from './helpers/fixtures.js';
 const PAGE_SIZE = 200;
 const BASE = { instrumentId: 'VN30', timeframe: '1D' } as const;
 
-/** Bars immediately older than `before`, ending one step earlier. */
 function olderThan(before: Bar, count: number): Bar[] {
     return makeBars(count, { startTime: before.time - count * ONE_DAY_MS, seed: 11 });
 }
@@ -113,8 +112,8 @@ describe('HistoryLoader', () => {
         });
 
         it('does not prefetch a page larger than what is held while a screen of headroom remains', async () => {
-            // Trang đầu nhỏ (500 nến), các trang sau lớn (1.500): nửa trang là 750 nến, lớn hơn cả
-            // lịch sử đang có, nên ngưỡng nửa trang tải trang thứ hai ngay sau khung đầu tiên.
+            // Trang đầu 500 nến, các trang sau 1.500: nửa trang (750) lớn hơn cả lịch sử đang có,
+            // nên nếu không chặn thì tải ngay trang thứ hai.
             loader = new HistoryLoader(source, BASE, 1500, {
                 store,
                 timeScale,
@@ -137,7 +136,7 @@ describe('HistoryLoader', () => {
                 onLoaded,
                 onStateChange,
             });
-            // 700 nến tới mép trái, khung 120 nến: còn dưới nửa trang (750) thì tải tiếp.
+            // Còn 700 nến tới mép trái, dưới nửa trang (750) thì tải tiếp.
             timeScale.setVisibleLogicalRange({ from: 700, to: 820 });
             await loader.maybeLoadOlder();
             expect(source.loadHistory).toHaveBeenCalledTimes(1);
@@ -204,8 +203,7 @@ describe('HistoryLoader', () => {
             );
             timeScale.setVisibleLogicalRange({ from: 10, to: 110 });
             const automatic = loader.maybeLoadOlder();
-            // Trang tự tải còn đang bay; đích đã có sẵn thì xong ngay, không chờ trang ấy (mốc
-            // thời gian của ô được đặt trước khi hình vẽ gắn vào, chứ không nhảy sau đó).
+            // Trang tự tải còn đang bay mà đích đã có sẵn: xong ngay, không chờ.
             const outcome = await Promise.race([
                 loader.loadUntil(() => true, 20),
                 new Promise((resolve) => setTimeout(() => resolve('waited'), 50)),
@@ -304,7 +302,6 @@ describe('HistoryLoader', () => {
         });
     });
 
-    /** Loading state changes are reported as events, not sampled on a timer. */
     describe('announcing its state', () => {
         beforeEach(() => {
             timeScale.setVisibleLogicalRange({ from: 10, to: 110 });
@@ -341,7 +338,7 @@ describe('HistoryLoader', () => {
         });
 
         it('stays quiet when a trigger is dropped', async () => {
-            // A dropped trigger (nothing changed) does not announce a state change.
+            // Lần gọi bị bỏ qua thì không báo.
             timeScale.setVisibleLogicalRange({ from: 300, to: 400 });
             await loader.maybeLoadOlder();
             expect(onStateChange).not.toHaveBeenCalled();

@@ -1,8 +1,6 @@
 /**
- * Chữ tiếng Việt của các phần terminal nạp chậm (bảng, hộp, menu, phím tắt, phát lại): nhập file
- * này là thêm chúng vào catalog `vi`, nên `terminalT` và `key in vi` dùng như mọi khoá khác. Màn
- * hình đầu không được dùng khoá ở đây; phần nạp chậm dùng khoá nào thì phải nhập file này
- * (`asset.imports.test.ts` canh cả hai). Quy tắc viết chữ: xem `vi.ts`.
+ * Nhập file này là thêm chữ của các phần nạp chậm vào `vi`. Khoá ở đây không dùng được trước lúc
+ * đó.
  */
 import { vi } from './vi';
 
@@ -45,7 +43,6 @@ export const viPanels = {
     'nav.loadedOnlyBackTo': 'Đã tải tới {date}',
     'nav.historyFailed': 'Không tải được lịch sử cũ hơn. Đang hiển thị từ {date}',
 
-    // Trình duyệt chỉ báo: khoá và chữ BI; `indicators.once` là của MERIX.
     'indicators.title': 'Chỉ báo',
     'indicators.search': 'Tìm chỉ báo…',
     'indicators.none': 'Không có chỉ báo nào khớp',
@@ -59,8 +56,6 @@ export const viPanels = {
     'indicators.tab.momentum': 'Động lượng',
     'indicators.tab.volatility': 'Biến động',
     'indicators.tab.volume': 'Khối lượng',
-    // Bộ chỉ báo (task 8): khoá BI `indicators.template*`, nhưng chữ "bộ chỉ báo" thay "mẫu" của BI
-    // để khỏi lẫn với mẫu hình vẽ (PF10); `setsFull`, `notSaved` là của MERIX.
     'indicators.tab.templates': 'Bộ chỉ báo',
     'indicators.templateSave': 'Lưu các chỉ báo đang có',
     'indicators.templateName': 'Tên bộ',
@@ -80,9 +75,6 @@ export const viPanels = {
     'indicators.noRecent': 'Chỉ báo bạn đã thêm sẽ hiện ở đây',
     'indicators.once': 'Biểu đồ đã có {name}',
 
-    // Hộp cài đặt chỉ báo: khoá và chữ BI; `settings.cancel`, `settings.done`, `settings.noInputs`,
-    // `indicators.vpvrNote` là của MERIX. Màu, độ dày, nét, độ mờ dùng lại `style.*` của 1c.
-    // `settings.removeLevel` viết "Xoá" như cả catalog, không theo "Xóa" của BI.
     'settings.inputsTab': 'Tham số',
     'settings.styleTab': 'Kiểu',
     'settings.reset': 'Về mặc định',
@@ -131,7 +123,6 @@ export const viPanels = {
     'names.save': 'Lưu',
     'names.cancel': 'Huỷ',
 
-    // Phần vẽ, menu và cài đặt biểu đồ: khoá và chữ theo broker_intelligence, như `vi.ts`.
     'drawing.properties': 'Thuộc tính hình vẽ',
     'drawing.appliesTo': 'Hiện trên',
     'drawing.thisTimeframe': 'Chỉ khung thời gian này',
@@ -267,14 +258,12 @@ export const viPanels = {
     'objects.otherTimeframe': 'Ở khung khác',
     'menu.group': 'Nhóm lại',
     'menu.ungroup': 'Bỏ nhóm',
-    // Bảng thuộc tính: hai khoá hồ sơ khối lượng giữ tên và chữ BI, hai khoá sau là của MERIX.
     'indicator.input.rows': 'Số hàng',
     'indicator.input.valueArea': 'Vùng giá trị (%)',
     'drawing.close': 'Đóng bảng thuộc tính',
     'style.hex': 'Mã màu (hex)',
     'style.hexInvalid': 'Mã màu phải có dạng #RGB hoặc #RRGGBB, ví dụ #60A5FA',
     'drawing.textNotSaved': 'Chưa lưu được chữ của ghi chú: hình đang khoá hoặc đang tải lại',
-    // Tên tám màu của `drawings/palette.ts` (BI không có khoá này): trình đọc màn hình đọc tên.
     'colour.blue': 'Xanh dương',
     'colour.green': 'Xanh lá',
     'colour.red': 'Đỏ',
@@ -285,7 +274,6 @@ export const viPanels = {
     'colour.white': 'Trắng',
     'colour.black': 'Đen',
 
-    // Tên input của công thức dựng sẵn: khoá và chữ BI; ba input cuối là của MERIX.
     'indicator.user.server': 'Tính trên máy chủ MERIX',
     'indicator.input.length': 'Độ dài',
     'indicator.input.src': 'Nguồn',
@@ -328,8 +316,6 @@ export const viPanels = {
     'panel.tab.data': 'Dữ liệu',
     'panel.tab.results': 'Kết quả',
 
-    // Phím tắt: khoá và chữ theo broker_intelligence. Tên lệnh chỉ là khoá trong
-    // `shortcuts/registry.ts`; chữ hiện ở bảng phím tắt và bảng lệnh.
     'shortcuts.rebind': 'Đổi',
     'shortcuts.listening': 'Nhấn một phím…',
     'shortcuts.reset': 'Về mặc định',

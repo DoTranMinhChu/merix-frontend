@@ -1,10 +1,4 @@
-/**
- * Thanh thẻ của điện thoại. Dựa trên broker_intelligence `components/MobileTabBar.tsx` (`750b1eb`);
- * đã sửa: viết lại bằng Solid; "Theo dõi / Biểu đồ / Chỉ báo / Thêm" (§7.2).
- *
- * Dọc thì nằm ở mép dưới; nằm ngang thì thành cột icon ở mép phải (`phone.css`), vì lúc đó chiều
- * cao mới là thứ biểu đồ thiếu. Mỗi nút luôn giữ `aria-label` vì nằm ngang chỉ còn icon.
- */
+/** Mỗi nút luôn giữ `aria-label` vì nằm ngang chỉ còn icon (`phone.css`). */
 import { For, type JSX } from 'solid-js';
 import type { TerminalKey, TerminalT } from '../i18n';
 import { Icon, type IconName } from './icons';

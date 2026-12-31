@@ -12,17 +12,13 @@ import type { Rect } from '../src/types.js';
 
 const RECT: Rect = { x: 0, y: 0, width: 800, height: 400 };
 
-/**
- * A projection with deliberately simple arithmetic: time 0 is x 0 and one unit
- * of time is one pixel; price maps straight to y. Assertions can then be read
- * as coordinates rather than decoded.
- */
+/** Một đơn vị thời gian là một px và giá là y, để đọc phép thử như toạ độ. */
 const projection: DrawingProjection = {
     timeToX: (time) => RECT.x + time,
     priceToY: (price) => RECT.y + price,
     xToTime: (x) => x - RECT.x,
     yToPrice: (y) => y - RECT.y,
-    // These fixtures use linear time, so one bar is one step of it.
+    // Thời gian tuyến tính: một nến là một bước.
     timeToIndex: (time: number) => time / 1_000,
 };
 
@@ -65,8 +61,7 @@ describe('hitTest', () => {
         });
 
         it('misses a point on the infinite line but past the segment', () => {
-            // Collinear with the trendline and inside the pane, but beyond the
-            // second anchor: a segment ends, an infinite line would not.
+            // Thẳng hàng với đường và trong khung, nhưng quá neo thứ hai: đoạn thẳng dừng ở đó.
             expect(hitTest({ x: 380, y: 380 }, drawings(), projection, RECT)).toBeNull();
         });
 
@@ -188,8 +183,7 @@ describe('hitTest', () => {
     });
 
     describe('cost', () => {
-        // Cost scales with the number of drawings, not with the bars behind
-        // them, so this counts projection calls instead of timing.
+        // Đếm số lần gọi phép chiếu thay vì đo thời gian.
         it('looks at no more drawings than exist', () => {
             let examined = 0;
             const counting = {
@@ -206,14 +200,12 @@ describe('hitTest', () => {
 
             hitTest({ x: 400, y: 250 }, drawings(), counting, RECT);
 
-            // A handful of projections per drawing is the shape of the work; a
-            // number in the thousands would mean it had started walking the series.
+            // Vài lần mỗi hình; hàng nghìn lần nghĩa là đã duyệt cả chuỗi nến.
             expect(examined).toBeLessThanOrEqual(500 * 4);
         });
 
         it('costs the same whatever the series behind it holds', () => {
-            // The projection is the only thing that knows about bars, and the hit
-            // test asks it once per anchor either way.
+            // Phép chiếu được gọi một lần cho mỗi neo.
             store.add({ kind: 'horizontal', anchors: [at(100, 200) as DrawingAnchor] });
 
             let short = 0;
@@ -253,13 +245,13 @@ describe('hitTest', () => {
         });
 
         it('leaves the mouse as precise as it was', () => {
-            // 6px from the segment for the body, 8px from an anchor for a handle.
+            // Px.
             expect(MOUSE_TOLERANCE).toEqual({ line: 6, handle: HANDLE_RADIUS + 3, slop: 3 });
             expect(hitTest({ x: 200, y: 215 }, drawings(), projection, RECT)).toBeNull();
         });
 
         it("reaches a line from a fingertip's width away", () => {
-            // 15px straight down from the segment is ~10.6px from it; 30px is ~21.2px.
+            // Thấp hơn đoạn 15px là cách nó khoảng 10,6px; 30px là khoảng 21,2px.
             expect(
                 hitTest({ x: 200, y: 230 }, drawings(), projection, RECT, TOUCH_TOLERANCE)
                     ?.drawingId,
@@ -289,12 +281,12 @@ describe('hitTest', () => {
         });
     });
 
-    // Review I-1: grabbable at the pane's edge with an anchor far off it.
+    // Bấm trúng ở mép khung dù neo nằm rất xa ngoài khung.
     describe('extended trend line with an anchor far off the pane', () => {
         const WIDE: Rect = { x: 0, y: 0, width: 1200, height: 600 };
         const far = at(-20000, 3000);
         const near = at(400, 250);
-        // y on the line through far and near, at x.
+        // y của đường qua `far` và `near` tại x.
         const yAt = (x: number, a = far, b = near): number =>
             a.price + ((b.price - a.price) * (x - a.time)) / (b.time - a.time);
 
@@ -337,9 +329,9 @@ describe('hitTest', () => {
         });
     });
 
-    // WP-11 (K-84): an extended trend line is grabbable wherever it is drawn.
+    // Đường kéo dài bấm trúng ở mọi chỗ nó được vẽ.
     describe('extended trend line', () => {
-        // y = 200 - (x - 200) / 10: at x = 795 the line is at 140.5, at x = 10 at 219.
+        // y = 200 - (x - 200) / 10: tại x = 795 là 140,5, tại x = 10 là 219.
         const anchors = [at(200, 200), at(400, 180)];
         const nearRight = { x: RECT.width - 5, y: 140.5 };
         const nearLeft = { x: 10, y: 219 };

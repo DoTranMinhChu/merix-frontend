@@ -1,18 +1,8 @@
 /**
- * Store vẽ của cả trang. Dựa trên broker_intelligence `frontend/src/App.tsx` (`750b1eb`:
- * `refreshFromEngine`, `drawingTools`, các lệnh phím của phần vẽ, thông báo xoá hết); đã sửa: viết
- * lại thành store Solid cho lưới nhiều ô thay vì một biểu đồ.
- *
- * - Mọi thao tác chạy trên engine của ô đang chọn (`activeSlot`). `view` đọc lại từ ô đó mỗi khi nó
- *   báo đổi, dồn lại bằng `queueMicrotask`.
- * - Công cụ đang cầm chỉ bật trên ô đang chọn; ô khác `cancel()`. Engine bỏ công cụ sau một hình
- *   (không giữ chế độ vẽ) thì `view.tool` về null theo.
- * - Nam châm, giữ chế độ vẽ và kiểu con trỏ áp cho mọi ô và lưu trong không gian làm việc.
- * - Tài liệu của ô chưa `ready` (đang tải, đang tính lại giá, hỏng) thì ô bị khoá: engine tắt tương
- *   tác (con trỏ và phím không đụng hình) và mọi action sửa hình của store không làm gì.
- * - Mọi thay đổi hình từ giao diện (tẩy, menu, bảng thuộc tính, cây đối tượng) phải đi qua `actions`
- *   của store, nơi kiểm `ready`; gọi thẳng `IDrawings` thì engine không chặn API.
- * - Bảng nhớ tạm là của cả trang: chép ở ô này, dán ở ô khác được.
+ * Mọi thao tác chạy trên engine của ô đang chọn (`activeSlot`); `view` đọc lại từ ô đó mỗi khi nó
+ * báo đổi, dồn lại bằng `queueMicrotask`.
+ * Ô có tài liệu chưa `ready` thì bị khoá. Engine không chặn API khi khoá, nên giao diện phải sửa
+ * hình qua `actions` (nơi kiểm `ready`), không gọi thẳng `IDrawings`.
  */
 import { batch, createComputed, on, onCleanup } from 'solid-js';
 import { createStore } from 'solid-js/store';
@@ -54,24 +44,24 @@ export interface DrawingView {
     readonly stay: boolean;
     readonly canUndo: boolean;
     readonly canRedo: boolean;
-    /** Có hình trên khung này và mọi hình đều khoá (không có hình thì không sáng). */
+    /** Không có hình thì là `false`. */
     readonly allLocked: boolean;
     readonly allHidden: boolean;
     /** Mọi hình của mã trên ô đang chọn (kể cả khung khác), hình vẽ trên cùng trước. */
     readonly objects: readonly Drawing[];
     readonly selectedIds: readonly string[];
-    /** Trạng thái tài liệu của ô đang chọn; khác `ready` thì giao diện khoá nút vẽ. */
+    /** Khác `ready` thì giao diện khoá nút vẽ. */
     readonly docState: CellDrawingState;
     readonly measure: Measurement | null;
     /** Engine của ô đang chọn đang cầm công cụ (đang đặt điểm). */
     readonly placing: boolean;
     readonly favourites: readonly DrawingKind[];
-    /** Công cụ dùng gần nhất của mỗi nhóm (`ToolGroup.id`), cho nút nhóm trên thanh công cụ. */
+    /** Công cụ dùng gần nhất của mỗi nhóm (`ToolGroup.id`). */
     readonly lastInGroup: Record<string, DrawingKind>;
     readonly clipboardSize: number;
     /**
-     * Hình đang mở bảng thuộc tính (nút bánh răng, mục "Thuộc tính" của menu, nhấn đúp); null là
-     * đóng. Tự về null khi hình mất khỏi ô (xoá, đổi mã) hay khi chọn ô khác.
+     * Hình đang mở bảng thuộc tính; `null` là đóng. Tự về `null` khi hình mất khỏi ô hay khi chọn ô
+     * khác.
      */
     readonly propertiesId: string | null;
 }
@@ -83,9 +73,9 @@ export interface DrawingActions {
     toggleStay(): void;
     undo(): void;
     redo(): void;
-    /** false khi không có hình nào được chọn. */
+    /** `false` khi không có hình nào được chọn. */
     copy(): boolean;
-    /** false khi bảng nhớ tạm trống. */
+    /** `false` khi bảng nhớ tạm trống. */
     paste(): boolean;
     deleteSelected(): void;
     /** Nhân bản hình `id` (chọn nó trước), hay hình đang chọn; engine nhân bản một hình mỗi lần. */
@@ -95,13 +85,13 @@ export interface DrawingActions {
     toggleHideAll(): void;
     toggleFavourite(kind: DrawingKind): void;
     select(id: string, mode: 'replace' | 'toggle' | 'range'): void;
-    /** Chọn đúng các hình này, bỏ các hình khác (dải Shift của cây đối tượng, theo thứ tự hiển thị). */
+    /** Chọn đúng các hình này, bỏ các hình khác. */
     selectMany(ids: readonly string[]): void;
     update(id: string, patch: DrawingPatch): void;
-    /** Sửa nhiều hình (cả nhóm) trong một bước hoàn tác. */
+    /** Trong một bước hoàn tác. */
     updateMany(ids: readonly string[], patch: DrawingPatch): void;
     setLevels(id: string, levels: readonly FibLevel[] | null): void;
-    /** false khi ô đang chọn bị khoá hay hình bị khoá (tẩy để sự kiện đi tiếp tới engine). */
+    /** `false` khi ô hay hình bị khoá, để sự kiện của tẩy đi tiếp tới engine. */
     remove(id: string): boolean;
     bringToFront(id: string): void;
     sendToBack(id: string): void;
@@ -109,24 +99,24 @@ export interface DrawingActions {
     ungroup(id: string): void;
     /** Tên trống thì bỏ tên. */
     rename(id: string, name: string): void;
-    /** Xong đường nhiều điểm; chưa đủ điểm thì báo `drawing.needTwoPoints` và trả false. */
+    /** Chưa đủ điểm thì báo `drawing.needTwoPoints` và trả `false`. */
     finish(): boolean;
     /** Bỏ công cụ và hình đang vẽ dở trên mọi ô. */
     cancel(): void;
     /** Chọn ô và chuyển công cụ sang đó ngay (gọi ở `pointerdown` pha capture). */
     activateOn(slot: number): void;
-    /** true khi đã làm gì đó (để `preventDefault`). */
+    /** `true` khi đã làm gì đó (để `preventDefault`). */
     run(command: DrawingCommand): boolean;
-    /** Mở bảng thuộc tính của hình `id`, hay đóng với null (bảng nạp chậm đọc `view.propertiesId`). */
+    /** Bảng nạp chậm đọc `view.propertiesId`; `null` là đóng. */
     openProperties(id: string | null): void;
-    /** Làm sáng một hình trên ô đang chọn mà không chọn nó (hàng dưới con trỏ của cây đối tượng). */
+    /** Làm sáng một hình trên ô đang chọn mà không chọn nó. */
     highlight(id: string | null): void;
 }
 
 export interface DrawingStore {
     readonly view: DrawingView;
     readonly actions: DrawingActions;
-    /** Gắn engine và tài liệu của một ô; trả hàm gỡ. */
+    /** Trả hàm gỡ. */
     register(slot: number, cell: ChartCell, binding: CellDrawings): () => void;
 }
 
@@ -242,7 +232,7 @@ export function createDrawingStore(deps: {
     createComputed(on(() => ws.activeSlot, follow));
     onCleanup(() => measureOff?.());
 
-    /** Engine của ô đang chọn nếu sửa được; không thì huỷ thao tác dở của ô và trả null. */
+    /** Engine của ô đang chọn nếu sửa được; không thì huỷ thao tác dở của ô và trả `null`. */
     function editable(): IDrawings | null {
         const e = entry();
         if (e && ready(e)) return e.drawings;
@@ -305,13 +295,13 @@ export function createDrawingStore(deps: {
             d.clear();
             schedule();
             const after = signature(d.all());
-            // Lần xoá vẫn là thay đổi sau cùng của ô: chưa vẽ thêm, chưa hoàn tác, lịch sử còn. Có gì
-            // vẽ thêm thì hoàn tác sẽ lấy mất cái đó chứ không đem lại hình đã xoá.
+            // Lần xoá vẫn là thay đổi sau cùng của ô. Có gì vẽ thêm thì hoàn tác sẽ lấy mất cái đó
+            // chứ không đem lại hình đã xoá.
             const last = () => d.canUndo() && signature(d.all()) === after;
-            // Như BI: hình đổi sau lần xoá thì nút thành thừa, tắt thông báo luôn. Chọn hay rê
-            // chuột không đổi hình nên không tắt. Thông báo tắt (hết giờ, bấm) thì thôi theo dõi.
+            // Hình đổi sau lần xoá thì nút thành thừa, tắt thông báo luôn. Chọn hay rê chuột không
+            // đổi hình nên không tắt.
             let off = () => {};
-            // Hoàn tác thay cho hỏi lại (K-92), trên đúng ô vừa xoá dù ô đang chọn đã đổi.
+            // Trên đúng ô vừa xoá, dù ô đang chọn đã đổi.
             const id = deps.notices.push(
                 count === 1 ? 'drawing.clearedOne' : 'drawing.cleared',
                 count === 1 ? undefined : { count },
@@ -363,12 +353,12 @@ export function createDrawingStore(deps: {
         update: (id, patch) => void edit((d) => d.update(id, patch)),
         updateMany: (ids, patch) => void edit((d) => d.updateMany(ids, patch)),
         setLevels: (id, levels) => void edit((d) => d.setLevels(id, levels)),
-        // Hình khoá không xoá được, như `deleteSelected` của engine (tẩy, menu đều qua đây).
+        // Hình khoá không xoá được, như `deleteSelected` của engine.
         remove(id) {
             const drawing = entry()?.drawings.get(id);
             if (drawing?.locked === true) return false;
-            // Ghi chú chưa có chữ là lần đặt chưa xong (ô sửa huỷ hay để trống): lấy lại lần đặt
-            // thay vì để "đặt rồi xoá" thành hai bước trong lịch sử hoàn tác.
+            // Ghi chú chưa có chữ là lần đặt chưa xong: lấy lại lần đặt thay vì để "đặt rồi xoá"
+            // thành hai bước trong lịch sử hoàn tác.
             const blank = drawing?.kind === 'text' && (drawing.text ?? '') === '';
             return edit((d) => {
                 if (!blank || !d.takeBack(id)) d.remove(id);

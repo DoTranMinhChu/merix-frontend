@@ -1,4 +1,3 @@
-// Chép từ broker_intelligence `frontend/test/editor-tools.test.ts` (`750b1eb`); ca thêm ở cuối là của MERIX.
 import { describe, expect, it } from 'vitest';
 import { findAll, replaceAll, replaceOne } from './find';
 

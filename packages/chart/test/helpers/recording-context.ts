@@ -6,14 +6,13 @@ export interface RecordedCall {
 export interface RecordingContext {
     readonly ctx: CanvasRenderingContext2D;
     readonly calls: RecordedCall[];
-    /** Calls to one method, in order. */
     callsTo(method: string): RecordedCall[];
-    /** Assignments to one property, in order — e.g. `assignmentsTo("fillStyle")`. */
+    /** Theo thứ tự gán. */
     assignmentsTo(property: string): unknown[];
     reset(): void;
 }
 
-/** Properties a renderer may read back; everything else is recorded as a call. */
+/** Thuộc tính mà hàm vẽ có thể đọc lại; còn lại được ghi như lời gọi. */
 const READABLE_DEFAULTS: Record<string, unknown> = {
     fillStyle: '#000000',
     strokeStyle: '#000000',
@@ -27,18 +26,14 @@ const READABLE_DEFAULTS: Record<string, unknown> = {
     miterLimit: 10,
 };
 
-/**
- * A fake `CanvasRenderingContext2D` that records draw calls instead of
- * performing them, so renderers can be tested in Node without a browser or
- * a native canvas binding.
- */
+/** `CanvasRenderingContext2D` giả, ghi lại lời gọi thay vì vẽ. */
 export function createRecordingContext(): RecordingContext {
     const calls: RecordedCall[] = [];
     const state: Record<string, unknown> = { ...READABLE_DEFAULTS };
 
     const handler: ProxyHandler<Record<string, unknown>> = {
         get(_target, property): unknown {
-            // Avoid answering "then" etc. with a function, or expect() treats this as a thenable.
+            // Không trả hàm cho `then`, kẻo `expect()` coi nó là promise.
             if (typeof property === 'symbol') return undefined;
             if (property === 'then' || property === 'nodeType' || property === 'constructor') {
                 return undefined;
@@ -48,7 +43,7 @@ export function createRecordingContext(): RecordingContext {
             if (property === 'measureText') {
                 return (text: string): TextMetrics => {
                     calls.push({ method: 'measureText', args: [text] });
-                    // Deterministic stand-in: tests assert on layout decisions, not on glyphs.
+                    // Cố định theo số ký tự.
                     return { width: text.length * 7 } as TextMetrics;
                 };
             }
@@ -95,12 +90,11 @@ export function createRecordingContext(): RecordingContext {
 export interface FakeRaf {
     request: (callback: FrameRequestCallback) => number;
     cancel: (handle: number) => void;
-    /** Run every callback queued for the next frame. */
     tick: (timestamp?: number) => void;
     pending: () => number;
 }
 
-/** Deterministic stand-in for requestAnimationFrame, so tests drive frames themselves. */
+/** Thay cho requestAnimationFrame, để test tự chạy từng khung hình. */
 export function createFakeRaf(): FakeRaf {
     let nextHandle = 1;
     let queue = new Map<number, FrameRequestCallback>();

@@ -1,10 +1,4 @@
-/**
- * Dựa trên broker_intelligence `frontend/src/components/icons.tsx` (`750b1eb`); đã sửa: viết lại
- * bằng Solid (thuộc tính SVG viết gạch nối), chỉ giữ hình của 64 công cụ vẽ (nút nhóm dùng hình của
- * công cụ), tách khỏi `icons.tsx` để nạp chậm được về sau.
- *
- * WP-12: one icon per drawing tool, so no two in a flyout look alike.
- */
+/** Tách khỏi `icons.tsx` để nạp chậm được. */
 import type { JSX } from 'solid-js';
 import { IconFrame } from '../icons';
 
@@ -57,7 +51,6 @@ export const TOOL_PATHS = {
     parallelChannel: () => <path d="M1 11L11 1M5 15L15 5" />,
     rectangle: () => <rect x="2.5" y="4.5" width="11" height="7" rx="1" />,
     ellipse: () => <ellipse cx="8" cy="8" rx="6" ry="4" />,
-    // Round, with the radius it is drawn from: centre to edge.
     circle: () => (
         <>
             <circle cx="8" cy="8" r="6" />
@@ -86,7 +79,6 @@ export const TOOL_PATHS = {
         </>
     ),
     freehand: () => <path d="M2 12q2-8 4-4t4-4 4 4" />,
-    // A chisel-tipped marker over the broad band it leaves.
     highlighter: () => (
         <>
             <path d="M9 2l4 4-5 5H4V7z" />
@@ -167,14 +159,12 @@ export const TOOL_PATHS = {
             <path d="M2 13l8-3" stroke-dasharray="1.5 1.5" />
         </>
     ),
-    // Two triangles meeting at B, their bases dashed: XAB and BCD.
     cypherPattern: () => (
         <>
             <path d="M1 13l3-10 4 6 4-7 3 10" />
             <path d="M1 13l7-4M8 9l7 4" stroke-dasharray="1.5 1.5" />
         </>
     ),
-    // A zigzag narrowing between two dashed sides that meet on the right.
     trianglePattern: () => (
         <>
             <path d="M2 3l3 10 4-7 2 5" />
@@ -227,7 +217,6 @@ export const TOOL_PATHS = {
             <circle cx="9" cy="13" r="1.2" />
         </>
     ),
-    // Two OHLC bars copied, dashed, beside the pair they were copied from.
     barsPattern: () => (
         <>
             <path d="M3 3v8M1.5 5H3M3 9h1.5M6 5v8M4.5 7H6M6 11h1.5" />
@@ -237,7 +226,6 @@ export const TOOL_PATHS = {
             />
         </>
     ),
-    // A call from a close up to a target, ringed, with the tick it earns.
     forecast: () => (
         <>
             <path d="M2 13l9-7" />
@@ -254,7 +242,6 @@ export const TOOL_PATHS = {
             <path d="M8 4v8M4 8h8" />
         </>
     ),
-    // Rows of a histogram growing from a range's left edge, the busiest one crossed by its POC.
     fixedRangeVolumeProfile: () => (
         <>
             <path d="M2 2v12M14 2v12" />

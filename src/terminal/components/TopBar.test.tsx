@@ -219,7 +219,7 @@ describe('TopBar', () => {
             expect(screen.getByRole('status').textContent).toBe('Mã này đã có trên biểu đồ');
         }
         expect(actions.addComparison).not.toHaveBeenCalled();
-        // Đã đủ 5 mã: store từ chối.
+        // Đã đủ `MAX_COMPARE`: store từ chối.
         pick('HPG');
         expect(actions.addComparison).toHaveBeenCalledWith(0, 'HPG');
         expect(screen.getByRole('status').textContent).toBe('Chỉ so sánh tối đa 5 mã');
@@ -387,7 +387,6 @@ describe('TopBar', () => {
         expect(button.textContent).toContain('Chỉ báo');
         fireEvent.click(button);
         expect(onIndicators).toHaveBeenCalledWith(button);
-        // Không còn menu bảy chỉ báo nhanh.
         expect(screen.queryByRole('menu')).toBeNull();
     });
 

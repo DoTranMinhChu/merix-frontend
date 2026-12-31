@@ -1,9 +1,4 @@
 // @vitest-environment happy-dom
-/**
- * Dựa trên broker_intelligence `frontend/test/shortcuts.test.ts` (`750b1eb`); đã sửa: bảng phím của
- * MERIX (bỏ `editor`, `deleteSelected`, khung 4–9), ô nhập chỉ cho Ctrl/Cmd+K đi qua, và chuyển vào
- * đây mọi trường hợp của `drawings/keys.test.ts` cũ.
- */
 import { afterEach, describe, expect, it } from 'vitest';
 import { vi as viCatalog } from '../i18n';
 import { en } from '../i18n/en';

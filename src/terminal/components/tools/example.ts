@@ -1,4 +1,4 @@
-/** Chiến lược mẫu cho người chưa có công thức nào: một nháp thường, xem và sửa được ở thẻ "Của tôi". */
+/** Một nháp thường, xem và sửa được ở thẻ "Của tôi". */
 import type { Locale } from '@core/i18n';
 import type { TesterT } from '../../i18n/tester';
 import { loadDrafts, newDraft, saveDraft } from '../../indicators/drafts';

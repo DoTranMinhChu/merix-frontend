@@ -67,6 +67,7 @@ describe('meta', () => {
         for (const unfit of [null, 3, { v: 1 }, { v: 1, size: 'x' }])
             expect(bad({ 'workspace/default': { v: 1, unfit } }, {})).toBeNull();
         expect(bad({}, { a: { v: 1, digest: 'd', error: 'other' } })).toBeNull();
+        expect(bad({}, { a: { v: 1, digest: 'd', base: 5 } })).toBeNull();
     });
 
     it('browser values not copied yet count as unsent and are checked on read', () => {

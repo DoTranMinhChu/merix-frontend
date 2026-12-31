@@ -1,4 +1,4 @@
-/** Liên kết của trang: chép liên kết chia sẻ, và nhận liên kết ở phần `#` của địa chỉ. */
+/** Chép liên kết chia sẻ, và nhận liên kết ở phần `#` của địa chỉ. */
 import { createSignal, onCleanup } from 'solid-js';
 import { unwrap } from 'solid-js/store';
 import { localePath, type Locale } from '@core/i18n';
@@ -37,7 +37,7 @@ interface PageLinksHost {
 export function createPageLinks(host: PageLinksHost) {
     const { ws, actions, notices, locale } = host;
     const tt = terminalT(locale);
-    // Khoảng thời gian của từng ô đang gắn, và khoảng của liên kết đang chờ ô đang chọn.
+    // Của từng ô đang gắn; `sharedRange` là khoảng của liên kết đang chờ ô đang chọn.
     const cellViews = new Map<number, CellView>();
     let sharedRange: ViewRange | null = null;
     const views: CellViews = {
@@ -137,7 +137,6 @@ export function createPageLinks(host: PageLinksHost) {
         const { added } = outcome;
         const undo = () => void actions.removeIndicator(slot, added.id);
         host.announceAdded(added, { labelKey: 'toast.undo', run: undo });
-        // Không đếm được thì thôi.
         import('../../library/client').then(
             (library) => library.recordUse(versionId),
             () => {},
@@ -180,8 +179,8 @@ export function createPageLinks(host: PageLinksHost) {
         prompt,
         closePrompt,
         /**
-         * Áp liên kết đang có trên địa chỉ, rồi nghe các liên kết dán vào tab đang mở (chỉ đổi hash,
-         * không tải lại trang). `saved`: bố cục mà nút hoàn tác của liên kết đầu trả về.
+         * Áp liên kết đang có trên địa chỉ, rồi nghe các liên kết dán vào tab đang mở (chỉ đổi
+         * hash, không tải lại trang). `saved`: bố cục mà nút hoàn tác của liên kết đầu trả về.
          */
         listen(saved: () => TerminalWorkspace): void {
             openLink(saved);

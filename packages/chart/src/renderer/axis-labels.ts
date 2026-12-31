@@ -5,7 +5,7 @@ import { CHART_FONT, CHART_FONT_FAMILY } from './font.js';
 export interface AxisLabelStyle {
     readonly background: string;
     readonly textColor: string;
-    /** Dùng thay `textColor` khi đọc rõ hơn trên nền của ô. */
+    /** Thay `textColor` khi tương phản với nền ô tốt hơn. */
     readonly altTextColor?: string;
     readonly font: string;
     readonly paddingX: number;
@@ -26,14 +26,12 @@ const labelText = ({ background, textColor, altTextColor }: AxisLabelStyle): str
         ? altTextColor
         : textColor;
 
-/** The height of one line of label text, before padding. */
+/** Px, chưa tính lề. */
 const LINE_HEIGHT = 16;
 
-/** The second line of a two-line price label — the countdown — is a size smaller. */
 const SUBTEXT_FONT = `11px ${CHART_FONT_FAMILY}`;
 const SUBTEXT_LINE_HEIGHT = 13;
 
-/** Corner rounding on every axis box. Small: a pill reads as a button. */
 const CORNER_RADIUS = 2;
 
 export interface PriceLabelArgs {
@@ -41,27 +39,18 @@ export interface PriceLabelArgs {
     readonly text: string;
     readonly rect: Rect;
     readonly style: AxisLabelStyle;
-    /**
-     * A second, smaller line under the price — the time left in the bar.
-     *
-     * The box grows downward from the price rather than re-centring on both
-     * lines, so the price itself still sits on the level it names.
-     */
+    /** Dòng nhỏ dưới giá. Ô nở xuống dưới, để giá vẫn ngang mức của nó. */
     readonly subtext?: string;
-    /**
-     * Where the box's top goes, when a collision resolver has already placed
-     * it. Left out, the box centres its first line on `y`.
-     */
+    /** Mép trên đã được `stackLabels` xếp. Vắng: dòng đầu canh giữa theo `y`. */
     readonly top?: number;
 }
 
-/** How tall a price label's box is, with or without its second line. */
 export function priceLabelHeight(style: AxisLabelStyle, subtext = false): number {
     const firstLine = LINE_HEIGHT + style.paddingY * 2;
     return subtext ? firstLine + SUBTEXT_LINE_HEIGHT : firstLine;
 }
 
-/** Where a price label's box would sit on its own, clamped inside the axis. */
+/** Mép trên khi không có nhãn nào khác, kẹp trong trục. */
 export function naturalLabelTop(
     y: number,
     height: number,
@@ -75,17 +64,15 @@ export function naturalLabelTop(
     );
 }
 
-/** One label asking for a place on a price axis. */
 export interface LabelRequest {
     readonly id: string;
-    /** The top it would take on its own (`naturalLabelTop`). */
+    /** Mép trên mong muốn (`naturalLabelTop`). */
     readonly top: number;
     readonly height: number;
-    /** Higher keeps its place; lower moves out of the way. */
+    /** Số lớn giữ chỗ, số nhỏ phải dời. */
     readonly priority: number;
 }
 
-/** Where a requested label ended up. */
 export interface PlacedLabel {
     readonly id: string;
     readonly top: number;
@@ -93,13 +80,8 @@ export interface PlacedLabel {
 }
 
 /**
- * Stack price labels so none covers another (K-40).
- *
- * The most important label keeps its own place; each one after it takes the
- * free spot nearest the place it asked for, directly above or below a label
- * already placed, inside `[minTop, maxBottom]`. With no free spot left it
- * is not placed at all: one half under another reads as neither, and one
- * pushed off the axis would name a level that is not there (WP-17).
+ * Xếp để không nhãn nào che nhãn nào: theo thứ tự ưu tiên, mỗi nhãn lấy chỗ trống gần chỗ mong muốn
+ * nhất trong `[minTop, maxBottom]`. Hết chỗ thì nhãn bị bỏ.
  */
 export function stackLabels(
     requests: readonly LabelRequest[],
@@ -124,7 +106,7 @@ export function stackLabels(
                 other.top + other.height,
             ]);
             let distance = Number.POSITIVE_INFINITY;
-            // The first only misses on an axis shorter than itself: it stays.
+            // Nhãn đầu chỉ không vừa khi trục thấp hơn chính nó: vẫn giữ.
             best = placed.length === 0 ? top : Number.NaN;
             for (const candidate of candidates) {
                 if (!free(candidate, height)) continue;
@@ -147,11 +129,7 @@ export interface TimeLabelArgs {
     readonly style: AxisLabelStyle;
 }
 
-/**
- * Fill a box with rounded corners where the platform can, and a plain
- * rectangle where it cannot — a missing `roundRect` is a square label, not a
- * missing one.
- */
+/** Không có `roundRect` thì vẽ hình chữ nhật thường. */
 function fillBox(
     ctx: CanvasRenderingContext2D,
     x: number,
@@ -168,20 +146,7 @@ function fillBox(
     ctx.fillRect(x, y, width, height);
 }
 
-/**
- * The boxed price on the axis — the crosshair's, the last price, a reference line's.
- *
- * This is the first thing the eye goes to when tracking a chart — the gridline
- * says roughly where you are, the box says exactly. Without it the crosshair is
- * decoration.
- *
- * It fills the gutter edge to edge, the way TradingView draws it: a box sized
- * to its own text jitters in width as the digits under the pointer change.
- *
- * The box is clamped inside the axis rather than allowed to overflow: near the
- * top or bottom of a pane an unclamped label slides out of the gutter and over
- * the chart.
- */
+/** Rộng bằng cả lề, để không giật theo số chữ số. Kẹp trong trục, để không tràn sang vùng vẽ. */
 export function drawPriceLabel(ctx: CanvasRenderingContext2D, args: PriceLabelArgs): void {
     const { y, text, rect, style, subtext } = args;
     if (rect.width <= 0 || rect.height <= 0) return;
@@ -215,7 +180,6 @@ export function drawPriceLabel(ctx: CanvasRenderingContext2D, args: PriceLabelAr
     ctx.restore();
 }
 
-/** The boxed timestamp that follows the crosshair along the time axis. */
 export function drawTimeLabel(ctx: CanvasRenderingContext2D, args: TimeLabelArgs): void {
     const { x, text, rect, style } = args;
     if (rect.width <= 0 || rect.height <= 0) return;

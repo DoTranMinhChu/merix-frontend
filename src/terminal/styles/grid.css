@@ -1,9 +1,6 @@
-/*
- * Lưới ô biểu đồ và một ô, từ các mục "chart area", "chart panel" và "multi-chart" của
- * broker_intelligence `styles.css` (`750b1eb`). Cột `minmax(0, 1fr)` để canvas không đẩy cột rộng ra.
- */
+/* Cột `minmax(0, 1fr)` để canvas không đẩy cột rộng ra. */
 
-/* Các ô cách nhau một đường mảnh màu nền trang, như lưới nhiều biểu đồ của TradingView. */
+/* Các ô cách nhau một đường mảnh màu nền trang. */
 .chart-grid {
     display: grid;
     min-height: 0;
@@ -20,7 +17,7 @@
     grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-/* Ba ô cạnh nhau, không phải hai trên một dưới: bố cục lẻ để so ba mã ngang hàng. */
+/* Ba ô cạnh nhau, không phải hai trên một dưới. */
 .chart-grid.layout-three {
     grid-template-columns: repeat(3, minmax(0, 1fr));
 }
@@ -37,7 +34,7 @@
     grid-template-columns: repeat(4, minmax(0, 1fr));
 }
 
-/* Máy tính bảng dọc: tối đa hai ô một hàng, mỗi hàng chia đều; không ô nào mất chiều cao. */
+/* Tối đa hai ô một hàng, mỗi hàng chia đều; không ô nào mất chiều cao. */
 @media (orientation: portrait) {
     .terminal[data-layout='tablet'] .chart-grid.layout-three {
         grid-template-columns: minmax(0, 1fr);
@@ -59,7 +56,7 @@
     background: var(--chart-surface);
 }
 
-/* Chỉ viền ô đang chọn khi có hơn một ô: một ô lẻ luôn là ô đang chọn. */
+/* Một ô lẻ luôn là ô đang chọn nên không cần viền. */
 .chart-grid:not(.layout-single) .chart-cell.active {
     box-shadow: inset 0 0 0 1px var(--color-accent);
 }

@@ -1,4 +1,3 @@
-/** Kiểu chuỗi giá, mốc thời gian và bộ mặc định của một ô biểu đồ mới, và chữ cho trạng thái của ô. */
 import type { DailyTimeframe } from '@merix/market';
 import type { Translate } from '@core/i18n';
 import type { CellStatus } from './chartCell';
@@ -21,7 +20,7 @@ export const DEFAULT_ASSET_CHART_STATE: Readonly<AssetChartState> = {
     quick: ['volume', 'ma20'],
 };
 
-/** Chữ cho từng trạng thái của ô biểu đồ; `ready` thì không có gì để nói. */
+/** Rỗng khi `ready`. */
 export function statusText(t: Translate, status: CellStatus): string {
     if (status.kind === 'loading') return t('load.priceShort');
     if (status.kind === 'empty') return t('chart.noPriceData');

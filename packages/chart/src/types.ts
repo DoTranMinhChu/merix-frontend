@@ -1,12 +1,7 @@
-/** UTC epoch milliseconds. The only time representation the engine accepts. */
+/** Mili giây UTC. */
 export type EpochMs = number;
 
-/**
- * One price bar.
- *
- * `isClosed` distinguishes a settled bar from one still forming. The distinction
- * reaches the indicator runtime, because look-ahead prevention depends on it.
- */
+/** `isClosed` false: nến còn đang chạy. */
 export interface Bar {
     readonly time: EpochMs;
     readonly open: number;
@@ -17,35 +12,26 @@ export interface Bar {
     readonly isClosed: boolean;
 }
 
-/**
- * A range in bar-index space, not in time.
- *
- * Positioning is by logical index throughout the engine so that weekends,
- * public holidays and trading halts leave the axis evenly spaced instead of
- * stretching it. Fractional values are meaningful: they address positions
- * between bars, which is what smooth panning and zooming produce.
- */
+/** Theo chỉ số nến, không theo thời gian; số lẻ là vị trí giữa hai nến. */
 export interface LogicalRange {
     readonly from: number;
     readonly to: number;
 }
 
-/** A single plotted value. `null` means "no value here" — a gap, not a zero. */
+/** `null` là khoảng trống, không phải 0. */
 export interface DataPoint {
     readonly time: EpochMs;
     readonly value: number | null;
 }
 
-/** An inclusive price span. */
 export interface PriceRange {
     readonly min: number;
     readonly max: number;
 }
 
-/** How the main price series is drawn. */
 export type ChartSeriesType = 'candlestick' | 'bar' | 'line' | 'area';
 
-/** A rectangle in CSS pixels, relative to the chart container's top-left. */
+/** Px CSS, tính từ góc trên trái của khung chứa. */
 export interface Rect {
     readonly x: number;
     readonly y: number;

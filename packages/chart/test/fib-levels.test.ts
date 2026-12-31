@@ -10,7 +10,7 @@ import { createRecordingContext, type RecordingContext } from './helpers/recordi
 
 const RECT: Rect = { x: 0, y: 0, width: 800, height: 400 };
 
-/** time -> x and price -> y one to one, so assertions read as coordinates. */
+/** Thời gian là x, giá là y, để đọc phép thử như toạ độ. */
 const projection: DrawingProjection = {
     timeToX: (time) => RECT.x + time,
     priceToY: (price) => RECT.y + price,
@@ -24,7 +24,6 @@ const FIB_ANCHORS = [
     { time: 400, price: 200 },
 ];
 
-/** A fib retracement whose level set the analyst can override. */
 describe('fib levels', () => {
     let store: DrawingStore;
     let recording: RecordingContext;
@@ -41,7 +40,6 @@ describe('fib levels', () => {
         });
     }
 
-    /** How many level lines were stroked. */
     function levelLines(): number {
         return recording.calls.filter((call) => call.method === 'moveTo').length;
     }
@@ -65,9 +63,7 @@ describe('fib levels', () => {
         });
 
         it('is inherited rather than copied in', () => {
-            // The same reasoning as an indicator override: a fib that was never
-            // edited has no levels of its own, so changing the default set reaches
-            // every one of them.
+            // Hình chưa sửa thì không mang mức riêng, để đổi mặc định thì nó đổi theo.
             expect(store.get(id)!.levels).toBeUndefined();
         });
     });
@@ -84,8 +80,7 @@ describe('fib levels', () => {
         });
 
         it('keeps them in order however they were handed over', () => {
-            // Levels are read off the chart top to bottom. A list in entry order
-            // would label the lines in a sequence nobody can follow.
+            // Phải sắp theo tỉ lệ, không theo thứ tự nhập.
             store.setLevels(id, [
                 { ratio: 1, visible: true },
                 { ratio: 0, visible: true },
@@ -134,8 +129,7 @@ describe('fib levels', () => {
 
             store.setLevels(line, [{ ratio: 0.5, visible: true }]);
 
-            // A trendline has no levels. Storing some would be state nothing reads,
-            // and the properties panel would offer an editor for a shape without one.
+            // Loại hình không có mức thì không được lưu mức.
             expect(store.get(line)!.levels).toBeUndefined();
         });
     });
@@ -160,8 +154,7 @@ describe('fib levels', () => {
             ]);
             draw();
 
-            // Hidden rather than deleted: switching 0.236 off for a week and back on
-            // should not mean typing it in again.
+            // Ẩn chứ không xoá mức.
             expect(levelLines()).toBe(2);
         });
 
@@ -186,7 +179,7 @@ describe('fib levels', () => {
             store.setLevels(id, [{ ratio: 0.618, visible: true }]);
             draw();
 
-            // The generated label is the ratio as a percentage plus the price it falls at.
+            // Nhãn tự sinh gồm phần trăm và giá.
             expect(labels().some((text) => text.includes('61.8%'))).toBe(true);
         });
     });
@@ -209,7 +202,7 @@ describe('fib levels', () => {
         });
 
         it('drops a level the payload wrote badly and keeps the rest', () => {
-            // This comes back from a browser any extension could have written to.
+            // Dữ liệu từ kho trình duyệt nên không tin được.
             const { drawings } = readDrawings([
                 {
                     ...store.get(id)!,

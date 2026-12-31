@@ -1,24 +1,12 @@
 /**
- * Gốc của terminal trên `/asset/[symbol]` (hay trong một trang khác, xem `mount.ts`): đọc không gian
- * làm việc đã lưu, đưa mã được giao vào ô đang chọn, rồi dựng thanh công cụ vẽ bên trái, lưới ô và thanh bên phải. Store vẽ và phím tắt vẽ là của
- * cả trang. Kho trình duyệt hỏng hay bị chặn thì chạy trong bộ nhớ.
+ * Gốc của terminal. Kho trình duyệt hỏng hay bị chặn thì chạy trong bộ nhớ.
  *
- * Điện thoại: thanh trên rút gọn, một engine (ô đang chọn), thanh thẻ "Theo dõi / Biểu đồ / Chỉ báo /
- * Thêm". Trang "Theo dõi" chính là thanh bên ở dạng ngăn kéo, phủ toàn màn hình (`phone.css`): thẻ
- * đang mở suy ra từ trạng thái thanh bên và các ngăn, không lưu riêng. Thẻ "Chỉ báo" mở trình duyệt
- * chỉ báo trong một ngăn kéo cùng kiểu "Thêm"; vẽ qua nút bút trên ô: bảng công cụ cũng vậy. Mỗi lúc
- * một ngăn, Back đóng nó.
+ * Điện thoại chỉ gắn một engine (ô đang chọn). Trang "Theo dõi" là thanh bên ở dạng ngăn kéo: thẻ
+ * đang mở suy ra từ trạng thái thanh bên và các ngăn, không lưu riêng. Mỗi lúc một ngăn, Back đóng
+ * nó.
  *
- * Trình duyệt chỉ báo (luôn nạp chậm) mở thành hộp thoại cho ô đang chọn, từ nút "Chỉ báo" của thanh
- * trên hay Alt+I; trên điện thoại Alt+I mở ngăn của thẻ "Chỉ báo".
- *
- * Bàn phím: một trình nghe ở `document`, bảng phím ở `shortcuts/registry`, phím người dùng đổi ở
- * `merix.shortcuts`. Gõ chữ trên biểu đồ mở ô tìm mã, gõ số mở ô nhập khung.
- *
- * Cửa sổ dữ liệu (Alt+D), trình soạn công thức, lọc mã và kiểm thử ở bảng dưới lưới, cảnh báo ở thanh
- * bên; trên điện thoại mỗi thứ là một ngăn mở từ "Thêm". Chụp, chép ảnh và xuất CSV làm trên ô đang chọn; mã của chúng nạp khi dùng.
- *
- * Chỉ báo do người dùng viết: host chạy chúng chỉ nạp khi có ô dùng, sau khi nến đã hiện.
+ * Bàn phím: một trình nghe ở `document`, bảng phím ở `shortcuts/registry`. Host chạy chỉ báo của
+ * người dùng chỉ nạp khi có ô dùng, sau khi nến đã hiện.
  */
 import {
     createEffect,
@@ -115,8 +103,7 @@ import {
 } from './TopBar';
 
 const LinkPrompt = lazy(() => import('./LinkPrompt').then((m) => ({ default: m.LinkPrompt })));
-// Hộp phím tắt (tải lần đầu bấm `?`), bảng lệnh (Ctrl/Cmd+K, cả danh sách lệnh nằm trong chunk)
-// và hộp "Cài đặt biểu đồ": mỗi thứ một chunk riêng, tải lần đầu mở.
+// Mỗi hộp dưới đây một chunk riêng, tải lần đầu mở.
 const ShortcutHelp = lazy(() =>
     import('./ShortcutHelp').then((m) => ({ default: m.ShortcutHelp })),
 );
@@ -126,7 +113,6 @@ const CommandPalette = lazy(() =>
 const ChartSettings = lazy(() =>
     import('./settings/ChartSettings').then((m) => ({ default: m.ChartSettingsHost })),
 );
-// Bảng dưới, cửa sổ dữ liệu và trình soạn công thức cũng nạp chậm.
 const BottomPanel = lazy(() =>
     import('./panel/BottomPanel').then((m) => ({ default: m.BottomPanel })),
 );
@@ -140,22 +126,20 @@ const DataWindow = lazy(() =>
     import('./panel/DataWindow').then((m) => ({ default: m.DataWindow })),
 );
 const Tools = lazy(() => import('./tools/Tools').then((m) => ({ default: m.Tools })));
-// Bảng công cụ của điện thoại luôn nạp chậm: chunk riêng, tải lần đầu bấm nút bút.
 const DrawingPalette = lazy(() =>
     import('./drawing/DrawingPalette').then((m) => ({ default: m.DrawingPalette })),
 );
 
 /** Chờ chunk câu báo đồng bộ nhiều nhất chừng này trước khi hiện câu chung. */
 const SYNC_NOTICE_MS = 5000;
-/** Hai thẻ của ngăn soạn công thức trên điện thoại. */
 const FORMULA_TABS = ['editor', 'results'] as const satisfies readonly PanelTab[];
 const isFormulaTab = (tab: PanelTab): tab is (typeof FORMULA_TABS)[number] =>
     tab === 'editor' || tab === 'results';
-/** Ngăn của điện thoại: mỗi lúc một. */
+/** Mỗi lúc một ngăn. */
 type Drawer = 'more' | 'palette' | 'indicators' | PanelTab | ToolKind;
 const isTool = (id: string | undefined): id is ToolKind => id === 'tester' || id === 'alerts';
 
-/** Không gian làm việc khi nằm trong trang khác: một ô, các bảng đóng, còn lại như người dùng đã chọn. */
+/** Khi nằm trong trang khác: một ô, các bảng đóng, còn lại như người dùng đã chọn. */
 const embedded = (ws: TerminalWorkspace): TerminalWorkspace => ({
     ...setLayout(ws, 'single'),
     sidebar: { ...ws.sidebar, collapsed: true },
@@ -165,7 +149,7 @@ const embedded = (ws: TerminalWorkspace): TerminalWorkspace => ({
 /** Thứ đang chiếm chỗ biểu đồ; `null` là một trang khác của terminal. */
 export type PageView = 'chart' | SymbolPage | null;
 
-/** Những gì trang chứa terminal cần để giữ dãy số, tiêu đề và hàng thẻ khớp với ô đang chọn. */
+/** Để trang chứa giữ dãy số, tiêu đề và hàng thẻ khớp với ô đang chọn. */
 export interface PageContext {
     about: SymbolAbout;
     mode(): LayoutMode;
@@ -175,9 +159,8 @@ export interface PageContext {
     panelReady(): boolean;
     lists: WatchlistStore;
     notices: Pick<NoticeStore, 'push'>;
-    /** Nơi chạy công thức của người dùng, nạp lần đầu được hỏi. */
     loadHost(): Promise<Workbench>;
-    /** Chỉ báo của ô đang chọn, trừ những cái trang này cho hiện tạm. */
+    /** Của ô đang chọn, trừ những cái trang này cho hiện tạm. */
     indicators(): readonly IndicatorInstance[];
     locale: Locale;
 }
@@ -185,11 +168,10 @@ export interface PageContext {
 export interface TerminalProps {
     symbol: string;
     locale: Locale;
-    /** Người dùng đổi mã của ô đang chọn. */
     onSymbol?(symbol: string): void;
-    /** Chỉ báo hiện tạm ở ô đang chọn, không bao giờ được lưu. */
+    /** Hiện tạm ở ô đang chọn, không được lưu. */
     transientIndicators?: readonly WantedIndicator[];
-    /** `false`: nằm trong trang khác. Một ô, không ghi không gian làm việc, không đụng địa chỉ. */
+    /** `false`: một ô, không ghi không gian làm việc, không đụng địa chỉ. */
     persist?: boolean;
     seed?: SymbolSeed;
     /** Mở lọc mã, có khi kèm một công thức. Không có thì sang trang Lọc mã. */
@@ -232,9 +214,9 @@ export function Terminal(props: TerminalProps): JSX.Element {
     });
     const link = new ChartLink();
     const notices = createNotices();
-    // Đồng bộ tài khoản: phần chọn câu báo ở chunk riêng, chỉ tải khi có sự kiện (đã đăng nhập).
-    // Xếp hàng: trong lúc chunk đang tải, Vite trả các `import()` sau trước lần đầu, mà `synced` phải tới
-    // sau câu báo nó đóng. Chunk treo thì như hỏng: mỗi việc hoặc có câu của nó, hoặc vào câu chung.
+    // Phần chọn câu báo ở chunk riêng, chỉ tải khi có sự kiện. Phải xếp hàng: trong lúc chunk đang
+    // tải, Vite trả các `import()` sau trước lần đầu, mà `synced` phải tới sau câu báo nó đóng.
+    // Chunk treo thì như hỏng: vào câu chung.
     let notLoaded = 0;
     let shown = Promise.resolve();
     const onSync = (detail: SyncEvent) => {
@@ -260,12 +242,11 @@ export function Terminal(props: TerminalProps): JSX.Element {
     takeEarlyEvents().forEach(onSync);
     window.addEventListener(SYNC_EVENT, listenSync);
     onCleanup(() => window.removeEventListener(SYNC_EVENT, listenSync));
-    // Một bộ tài liệu hình vẽ cho cả trang: mọi ô cùng mã dùng chung một tài liệu.
+    // Mọi ô cùng mã dùng chung một tài liệu.
     const docs = createDrawingDocs({ storage, fetchAdjustments, notify: notices.push });
     onCleanup(() => docs.dispose());
     const drawing = createDrawingStore({ workspace: { ws, actions }, storage, notices });
-    // Hộp chỉ báo của ô đang chọn, và chỗ đã mở nó: đóng thì tiêu điểm về đó (chạm trên iPad
-    // không đặt tiêu điểm lên nút, nên thanh trên đưa nút sang tường minh).
+    // Chỗ đã mở hộp được giữ tường minh: chạm trên iPad không đặt tiêu điểm lên nút.
     const [browser, setBrowser] = createSignal(false);
     let browserOpener: HTMLElement | null = null;
     const openBrowser = (opener: HTMLElement | null) => {
@@ -276,9 +257,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
         setBrowser(false);
         browserOpener?.focus();
     };
-    // Hộp cài đặt chỉ báo đang mở (ô, phiên bản, nút đã mở): chú giải và cây đối tượng cùng đặt.
-    // Hộp này và bảng thuộc tính hình vẽ cùng chỗ trong ô (cùng tấm đáy trên điện thoại): mở cái
-    // này thì đóng cái kia, không bao giờ chồng lên nhau.
+    // Hộp này và bảng thuộc tính hình vẽ cùng chỗ trong ô: mở cái này thì đóng cái kia.
     const settings = createSettingsChannel(() => drawing.actions.openProperties(null));
     createEffect(
         on(
@@ -290,7 +269,6 @@ export function Terminal(props: TerminalProps): JSX.Element {
         ),
     );
     const [mode, setMode] = createSignal(currentLayoutMode());
-    /** Ngăn đang mở của điện thoại. */
     const [drawer, setDrawer] = createSignal<Drawer>();
     const formulaDrawer = () => {
         const now = drawer();
@@ -303,8 +281,8 @@ export function Terminal(props: TerminalProps): JSX.Element {
     /** Chỉ đóng ngăn của người gọi: lệnh vừa chạy trong ngăn ấy có thể đã mở ngăn khác thế chỗ. */
     const closeDrawer = (...own: Drawer[]) =>
         setDrawer((now) => (now !== undefined && own.includes(now) ? undefined : now));
-    // Tẩy của điện thoại: bật từ bảng công cụ, chỉ sống trong trang (không như kiểu con trỏ đã lưu
-    // của máy tính, mà điện thoại không có chỗ tắt). Cầm công cụ vẽ thì thôi tẩy.
+    // Tẩy của điện thoại chỉ sống trong trang, không như kiểu con trỏ đã lưu của máy tính, mà điện
+    // thoại không có chỗ tắt. Cầm công cụ vẽ thì thôi tẩy.
     const [erasing, setErasing] = createSignal(false);
     createEffect(() => {
         if (drawing.view.tool !== null) setErasing(false);
@@ -321,7 +299,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
     );
     const tt = terminalT(props.locale);
     const active = () => ws.slots[ws.activeSlot]!.symbol;
-    // Mã từ trang chứa (danh sách của nó) và mã người dùng đổi trên biểu đồ.
+    // Mã từ trang chứa và mã người dùng đổi trên biểu đồ.
     createEffect(
         on(
             () => props.symbol.trim().toUpperCase(),
@@ -343,7 +321,6 @@ export function Terminal(props: TerminalProps): JSX.Element {
         ),
     );
 
-    // --- Số liệu của mã đang xem: dãy số của trang và các ngăn của mã.
     const symbolPage = (): SymbolPage | undefined =>
         !ws.sidebar.collapsed && isSymbolPage(ws.sidebar.page) ? ws.sidebar.page : undefined;
     /** Trang mã có dãy số; trang chỉ nhúng biểu đồ thì không. */
@@ -367,8 +344,8 @@ export function Terminal(props: TerminalProps): JSX.Element {
         if (ws.sidebar.collapsed) return 'chart';
         return symbolPage() ? null : 'watchlist';
     };
-    // Tấm cài đặt chỉ báo và tấm thuộc tính hình vẽ cũng tính là ngăn: nằm ngang, thanh thẻ vẫn chạm
-    // được khi tấm mở, và ngăn mới không được nằm dưới tấm cũ (một Back sẽ đóng cả hai).
+    // Các tấm cài đặt cũng tính là ngăn: nằm ngang, thanh thẻ vẫn chạm được khi tấm mở, và ngăn mới
+    // nằm dưới tấm cũ thì một Back sẽ đóng cả hai.
     const closeSheets = () => {
         settings.set(null);
         drawing.actions.openProperties(null);
@@ -379,15 +356,14 @@ export function Terminal(props: TerminalProps): JSX.Element {
     };
     const onTab = (next: PhoneTab) => {
         openDrawer(next === 'more' || next === 'indicators' ? next : undefined);
-        // Như ngăn kéo máy tính bảng: mở đóng trang "Theo dõi" không được lưu.
+        // Mở đóng trang "Theo dõi" không được lưu.
         actions.setSidebar(
             next === 'watchlist' ? { page: 'watchlist', collapsed: false } : { collapsed: true },
             false,
         );
     };
-    // Lần nạp dữ liệu ngày mới (`refreshedAt` đổi): bỏ lịch sử đã tải, nạp lại từng ô đang gắn
-    // (giữ khung đang xem). Ô đang phát lại tự hoãn lần nạp tới khi thoát.
-    // Ô đã gắn engine theo chỉ số: tự làm mới và phím tắt của trang.
+    // Dữ liệu ngày mới (`refreshedAt` đổi): bỏ lịch sử đã tải, nạp lại từng ô (giữ khung đang xem).
+    // Ô đang phát lại tự hoãn tới khi thoát. `cells` theo chỉ số ô.
     const cells = new Map<number, ChartCell>();
     const freshness = createFreshnessWatch({
         fetchStatus: async () => {
@@ -407,7 +383,6 @@ export function Terminal(props: TerminalProps): JSX.Element {
     });
     onCleanup(() => freshness.dispose());
 
-    // --- Cửa sổ dữ liệu, ảnh chụp và CSV của ô đang chọn.
     const [reading, setReading] = createSignal<ActiveReading>();
     // Con trỏ rê phát nhiều lần mỗi khung hình: cửa sổ dữ liệu vẽ lại tối đa một lần.
     let latest: ActiveReading | undefined;
@@ -480,13 +455,12 @@ export function Terminal(props: TerminalProps): JSX.Element {
         // Chưa ai kéo bảng: trình soạn và kiểm thử cần cao hơn bảng dữ liệu.
         const grow = (tab === 'editor' || isTool(tab)) && ws.panel.height === DEFAULT_PANEL_HEIGHT;
         const panel = root()?.querySelector('.bottom-panel');
-        // Nút vừa bấm nằm trong thẻ sắp bị giấu ("Kiểm thử" của trình soạn): tiêu điểm sang thẻ mới.
+        // Nút vừa bấm nằm trong thẻ sắp bị giấu: tiêu điểm sang thẻ mới.
         const leaving = ws.panel.tab !== tab && panel?.contains(document.activeElement);
         actions.setPanel({ open: true, tab, ...(grow && { height: 360 }) });
         if (leaving) panel!.querySelector<HTMLElement>('[role=tab][aria-selected=true]')?.focus();
     };
 
-    // --- Chỉ báo do người dùng viết: host nạp chậm và trình soạn.
     const userIndicators = createUserIndicators(storage);
     onCleanup(() => userIndicators.dispose());
     const needsHost = createMemo(
@@ -505,7 +479,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
         else openPanel('editor');
     };
 
-    // --- Kiểm thử ở bảng dưới, cảnh báo ở thanh bên; điện thoại thì mỗi thứ một ngăn.
+    // Kiểm thử ở bảng dưới, cảnh báo ở thanh bên; điện thoại thì mỗi thứ một ngăn.
     const lists = createWatchlistStore(storage, props.locale);
     const [asks, setAsks] = createSignal<ToolAsks>({});
     let alertAsks = 0;
@@ -522,8 +496,8 @@ export function Terminal(props: TerminalProps): JSX.Element {
         else actions.setSidebar({ page: kind, collapsed: false }, !isDrawerMode(mode()));
     };
     /**
-     * Sang trang Lọc mã. Công thức đang soạn không cần mang theo: nó ở kho của thẻ, trang kia đọc lại.
-     * `replace`: mục lịch sử đang đứng là của một ngăn hay một liên kết, quay lại không được rơi vào nó.
+     * Công thức đang soạn không cần mang theo: nó ở kho của thẻ, trang kia đọc lại. `replace`: mục
+     * lịch sử đang đứng là của một ngăn hay một liên kết, quay lại không được rơi vào nó.
      */
     const openScan = (target?: ToolTarget, replace = history.state?.merixSheet !== undefined) => {
         if (props.onScan) return props.onScan(target);
@@ -532,10 +506,11 @@ export function Terminal(props: TerminalProps): JSX.Element {
         if (replace) location.replace(url);
         else location.assign(url);
     };
-    /** Điện thoại: đóng ngăn thì về chỗ đã mở nó, trình soạn hay thẻ "Thêm". */
+    /** Đóng ngăn thì về chỗ đã mở nó, trình soạn hay thẻ "Thêm". */
     let toolFromEditor = false;
     const closeTool = () => {
-        // Đóng trước khi mở trình soạn: Back đã bỏ mục lịch sử, và mục mới chỉ thêm khi không còn ngăn mở.
+        // Đóng trước khi mở trình soạn: Back đã bỏ mục lịch sử, và mục mới chỉ thêm khi không còn
+        // ngăn mở.
         closeDrawer('tester', 'alerts');
         if (toolFromEditor) openDrawer('editor');
         else moreTab()?.focus();
@@ -582,8 +557,8 @@ export function Terminal(props: TerminalProps): JSX.Element {
         return actions.addIndicator(ws.activeSlot, defId).ok ? 'added' : 'limit';
     };
     /**
-     * Trình soạn, dùng chung cho thẻ soạn và thẻ kết quả: gắn khi mở một trong hai lần đầu, rồi chỉ
-     * ẩn đi ở thẻ khác để không mất chữ đang gõ.
+     * Dùng chung cho thẻ soạn và thẻ kết quả: gắn khi mở một trong hai lần đầu, rồi chỉ ẩn đi ở thẻ
+     * khác để không mất chữ đang gõ.
      */
     const FormulaView = (view: { tab: PanelTab; onFail(): void }): JSX.Element => {
         const [opened, setOpened] = createSignal(false);
@@ -642,7 +617,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
             </Show>
         );
     };
-    /** `pointer`: bảng máy tính chỉ đọc nến đang trỏ; ngăn điện thoại đọc cả nến cuối. */
+    /** `pointer`: chỉ đọc nến đang trỏ; ngăn điện thoại đọc cả nến cuối. */
     const dataWindow = (pointer: boolean) => {
         const slot = () => ws.slots[ws.activeSlot]!;
         const readout = () => {
@@ -663,8 +638,6 @@ export function Terminal(props: TerminalProps): JSX.Element {
         );
     };
 
-    // --- Hộp "Cài đặt biểu đồ" (menu chuột phải, bảng lệnh, ngăn "Thêm").
-    /** Mặc định của ô lúc xin mở; có giá trị là hộp đang mở. */
     const [settingsDefaults, setSettingsDefaults] = createSignal<ChartSettingsDefaults>();
     let settingsOpener: HTMLElement | null = null;
     const openChartSettings = () => {
@@ -673,27 +646,26 @@ export function Terminal(props: TerminalProps): JSX.Element {
         if (!cell) return;
         settingsOpener = document.activeElement as HTMLElement | null;
         if (mode() === 'phone') {
-            // Mở từ ngăn "Thêm" (nút sắp bị gỡ): đóng thì về thẻ "Thêm", như các mục khác của ngăn.
+            // Nút trong ngăn "Thêm" sắp bị gỡ: đóng hộp thì về thẻ "Thêm".
             if (drawer() === 'more') settingsOpener = moreTab();
             closeSheets();
             closeDrawer('more');
         }
         setSettingsDefaults(cell.settingDefaults());
     };
-    // Điện thoại: Back đóng hộp như đóng ngăn, không rời trang.
+    // Back đóng hộp như đóng ngăn, không rời trang.
     closeOnBack(
         () => mode() === 'phone' && settingsDefaults() !== undefined,
         () => setSettingsDefaults(undefined),
     );
-    /** Chỗ mở đã gỡ (bảng lệnh, ngăn "Thêm") thì về biểu đồ của ô đang chọn. */
+    /** Chỗ mở đã gỡ thì về biểu đồ của ô đang chọn. */
     const restoreFromSettings = () => focusBack(settingsOpener, activeHost());
 
-    // --- Bàn phím (`shortcuts/keyboard`).
     let popovers: PopoverApi | undefined;
     const [help, setHelp] = createSignal(false);
-    /** Số lần xin mở "Tới ngày" (Alt+G); ô đang chọn mở hộp mỗi lần số tăng. */
+    /** Số lần xin mở "Tới ngày"; ô đang chọn mở hộp mỗi lần số tăng. */
     const [goToDateAsks, setGoToDateAsks] = createSignal(0);
-    /** Số lần xin phát lại (thanh trên, Alt+Shift+R); ô đang chọn mở lớp chọn nến. */
+    /** Số lần xin phát lại; ô đang chọn mở lớp chọn nến. */
     const [replayAsks, setReplayAsks] = createSignal(0);
     const openReplay = () => setReplayAsks((n) => n + 1);
     const [overrides, setOverrides] = createSignal<ShortcutOverrides>(
@@ -701,10 +673,12 @@ export function Terminal(props: TerminalProps): JSX.Element {
     );
     const changeOverrides = (next: ShortcutOverrides) => {
         setOverrides(next);
-        if (!saveShortcutOverrides(next, storage)) notices.push('watchlist.notSaved');
+        const outcome = saveShortcutOverrides(next, storage);
+        if (outcome === 'newer') noticeNewer(notices);
+        else if (outcome === 'failed') notices.push('watchlist.notSaved');
     };
     const [commandsOpen, setCommandsOpen] = createSignal(false);
-    // Bảng lệnh của điện thoại mở từ ngăn "Thêm": đóng cách nào (Back, ✕, Esc) cũng về thẻ ấy.
+    // Bảng lệnh mở từ ngăn "Thêm": đóng cách nào cũng về thẻ ấy.
     const closeCommands = () => {
         setCommandsOpen(false);
         if (mode() === 'phone') moreTab()?.focus();
@@ -717,7 +691,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
         closeCommands,
         notices,
     );
-    /** Hộp "Tới ngày" của một ô đang mở (kể cả khi chunk còn đang tải). */
+    /** Đúng cả khi chunk còn đang tải. */
     const [goingTo, setGoingTo] = createSignal(false);
     const shortcuts = bindKeyboard({
         commandsOpen,
@@ -759,7 +733,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
         chartSettings: openChartSettings,
         shortcuts: () => setHelp(true),
     };
-    // Điện thoại: việc trong ngăn "Thêm" đóng ngăn trước.
+    // Việc trong ngăn "Thêm" đóng ngăn trước.
     const fromDrawer = (run: () => void) => () => {
         closeDrawer('more');
         run();
@@ -791,7 +765,9 @@ export function Terminal(props: TerminalProps): JSX.Element {
         closeDrawer('indicators');
         root()?.querySelector<HTMLElement>('.mobile-tab-bar [data-tab="indicators"]')?.focus();
     };
-    /** Tên của chỉ báo người dùng tới sau khi tải: đọc qua getter nên thông báo đang hiện đổi theo. */
+    /**
+     * Tên của chỉ báo người dùng tới sau khi tải: đọc qua getter nên thông báo đang hiện đổi theo.
+     */
     const announceAdded = (added: IndicatorInstance, action?: NoticeAction) =>
         notices.push(
             'indicators.addedOne',
@@ -822,8 +798,8 @@ export function Terminal(props: TerminalProps): JSX.Element {
         openEditor,
         openScan,
     });
-    // Lúc mở trang, trước khi ô nào được gắn: hoàn tác về bố cục đã lưu, không phải bản đã mang mã
-    // trên URL của liên kết.
+    // Trước khi ô nào được gắn: hoàn tác về bố cục đã lưu, không phải bản đã mang mã trên URL của
+    // liên kết.
     if (persist) links.listen(() => readWorkspace(raw));
 
     props.page?.({
@@ -987,7 +963,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
                 </LazyPanel>
             </Show>
             <div class="terminal-body">
-                {/* Điện thoại vẽ qua bảng công cụ riêng, không có thanh bên trái. */}
+                {/* Điện thoại vẽ qua bảng công cụ riêng. */}
                 <Show when={mode() !== 'phone'}>
                     <DrawingRail store={drawing} t={tt} />
                 </Show>
@@ -1006,8 +982,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
                                 onClose={closePanel}
                             >
                                 <Show when={ws.panel.tab === 'data'}>
-                                    {/* Khung riêng: `lazy()` tải lại sau mỗi lần gỡ, và treo cả bảng
-                                        thì tiêu điểm ở hàng thẻ rơi mất. */}
+                                    {/* Khung riêng: treo cả bảng thì tiêu điểm ở hàng thẻ rơi mất. */}
                                     <LazyPanel onFail={closePanel} notices={notices}>
                                         {dataWindow(true)}
                                     </LazyPanel>
@@ -1086,14 +1061,14 @@ export function Terminal(props: TerminalProps): JSX.Element {
                         notices={notices}
                         labelled
                     />
-                    {/* Như menu "Thêm" của máy tính, trừ bảng phím tắt (điện thoại không có phím). */}
+                    {/* Điện thoại không có phím nên bỏ bảng phím tắt. */}
                     {MORE_ACTIONS.filter((id) => id !== 'shortcuts').map((id) => (
                         <ActionButton
                             labelled
                             {...barAction(id, tt)}
                             onRun={
-                                // Các mục này tự đóng ngăn. Nút của ngăn sắp bị gỡ: hộp chép liên kết
-                                // tay trả tiêu điểm về thẻ "Thêm".
+                                // Các mục này tự đóng ngăn. Nút của ngăn sắp bị gỡ: hộp chép liên
+                                // kết tay trả tiêu điểm về thẻ "Thêm".
                                 isTool(id) ||
                                 id === 'scan' ||
                                 id === 'dataWindow' ||

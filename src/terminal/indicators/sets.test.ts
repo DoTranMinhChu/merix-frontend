@@ -1,6 +1,3 @@
-// Dựa trên broker_intelligence `frontend/test/indicator-sets.test.ts` (`750b1eb`); đã sửa: chỉ giữ
-// phần "saved sets" (lưu, đọc, thay cùng tên, xoá, kho hỏng, tên rỗng), bỏ composition, khung và ưa
-// thích; thêm giới hạn 50 bộ, kho ghi lỗi, id mới khi áp và `fitList`.
 import { describe, expect, it, vi } from 'vitest';
 import type { IndicatorInstance } from './instance';
 import {
@@ -218,7 +215,7 @@ describe('indicator sets', () => {
         const raw = storage.data.get(SETS_KEY);
         const sets = loadIndicatorSets(storage);
         expect(sets.map((s) => s.name)).toEqual(['Tốt', 'VWAP']);
-        // VWAP đã bỏ khỏi MERIX: phiên bản đó bị bỏ, phần còn lại giữ.
+        // `defId` không còn trong danh mục: phiên bản đó bị bỏ, phần còn lại giữ.
         expect(sets[1]!.indicators).toEqual([{ id: 'ema:a', defId: 'ema' }]);
         // Đọc không bao giờ ghi, kể cả khi kho hợp lệ nhưng hỏng một phần.
         expect(storage.data.get(SETS_KEY)).toBe(raw);

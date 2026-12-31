@@ -49,7 +49,7 @@ describe('highlight', () => {
         expect(spans).toBe(65_536);
     });
 
-    // Nhờ trần số lỗi của bộ tách từ; không có trần thì ca này mất hơn một phút.
+    // Nhờ trần số lỗi của bộ tách từ.
     it('finishes 64 KB of junk quickly', () => {
         const source = '?'.repeat(65_536);
         const start = performance.now();

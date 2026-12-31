@@ -28,7 +28,6 @@ describe('chart drawings', () => {
         );
     }
 
-    /** Press, drag, release — the gesture that draws a two-anchor shape. */
     function dragDraw(from: [number, number], to: [number, number]): void {
         pointer('pointerdown', from[0], from[1]);
         pointer('pointermove', to[0], to[1]);
@@ -204,7 +203,7 @@ describe('chart drawings', () => {
             pointer('pointermove', 380, 330);
             pointer('pointerup', 380, 330);
             expect(drawings.all()).toEqual([before]);
-            // Bước hoàn tác duy nhất là lần vẽ: lần kéo dở không thành bước nào.
+            // Chỉ có một bước hoàn tác là lần vẽ.
             drawings.undo();
             expect(drawings.all()).toHaveLength(0);
 
@@ -255,7 +254,6 @@ describe('drawings follow the chart', () => {
         );
     }
 
-    /** The x of the first stroked point on the drawings layer. */
     function firstDrawnX(): number {
         const move = drawingsLayer().callsTo('moveTo')[0];
         if (move === undefined) throw new Error('nothing was drawn on the drawings layer');
@@ -298,7 +296,7 @@ describe('drawings follow the chart', () => {
     });
 
     it('moves a drawing with the bars it is anchored to', () => {
-        // Force a full repaint to take the baseline: nothing is pending by now.
+        // Ép vẽ lại toàn bộ để lấy mốc.
         drawingsLayer().reset();
         chart.resize(WIDTH, HEIGHT);
         raf.tick();
@@ -308,7 +306,7 @@ describe('drawings follow the chart', () => {
         chart.timeScale().pan(120);
         raf.tick();
 
-        // Panning the viewport forward slides the content left by the same amount.
+        // Cuộn khung nhìn về sau thì nội dung dời sang trái cùng quãng.
         expect(firstDrawnX()).toBeCloseTo(before - 120, 0);
     });
 
@@ -339,7 +337,7 @@ describe('drawings follow the chart', () => {
         drawingsLayer().reset();
         raf.tick();
 
-        // Nothing is committed yet, so anything drawn here is the preview.
+        // Chưa ghi hình nào, nên thứ được vẽ là bản xem trước.
         expect(chart.drawings().all()).toHaveLength(0);
         expect(drawingsLayer().callsTo('moveTo').length).toBeGreaterThan(0);
     });
@@ -372,14 +370,12 @@ describe('drawings follow the chart', () => {
         drawingsLayer().reset();
         raf.tick();
 
-        // One committed trendline, and no leftover preview drawn beside it.
         expect(chart.drawings().all()).toHaveLength(1);
         expect(drawingsLayer().callsTo('moveTo')).toHaveLength(1);
     });
 });
 
-// WP-11: drawings stay on their symbol, keys reach the tools, and a finger
-// placing a point gets a crosshair and a readout.
+// Hình ở lại mã của nó, phím tới được công cụ, và ngón tay đặt điểm có chữ thập kèm số đọc.
 describe('drawing input through the chart (WP-11)', () => {
     let container: HTMLElement;
     let raf: FakeRaf;
@@ -460,7 +456,7 @@ describe('drawing input through the chart (WP-11)', () => {
             raf.tick();
             expect(drawingsLayer().callsTo('stroke')).toHaveLength(0);
 
-            // A press where the hidden line is pans rather than grabbing it.
+            // Ấn vào chỗ đường đang ẩn thì cuộn, không cầm nó.
             pointer('pointerdown', 400, 300);
             pointer('pointerup', 400, 300);
             expect(chart.drawings().selectedId()).toBeNull();
@@ -550,7 +546,7 @@ describe('drawing input through the chart (WP-11)', () => {
         expect(placing).not.toBeNull();
         expect(placing!.x).toBeCloseTo(420, 6);
         expect(placing!.y).toBeCloseTo(300, 6);
-        // Full-length lines through the point, and its price on the bubble.
+        // Hai đường qua điểm, và giá trên bong bóng.
         const strokes = drawingsLayer()
             .callsTo('lineTo')
             .map((call) => call.args as number[]);
@@ -562,7 +558,7 @@ describe('drawing input through the chart (WP-11)', () => {
         const texts = drawingsLayer()
             .callsTo('fillText')
             .map((call) => String(call.args[0]));
-        // The price as the axis reads it, not every digit of the raw number.
+        // Theo cách trục in giá, không đủ mọi chữ số.
         expect(
             texts.some((text) => Math.abs(Number(text.replace(/,/g, '')) - placing!.price) < 0.01),
         ).toBe(true);

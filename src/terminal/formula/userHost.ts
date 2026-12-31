@@ -1,6 +1,6 @@
 /**
- * Host thật của chỉ báo do người dùng viết: nạp bản nháp hay phiên bản thư viện, chạy trong hộp cát.
- * Nạp chậm: chỉ `import()` file này, vì nó kéo theo client thư viện và phần quản lý worker.
+ * Nạp bản nháp hay phiên bản thư viện, chạy trong hộp cát. Nạp chậm: chỉ `import()` file này, vì nó
+ * kéo theo client thư viện và phần quản lý worker.
  */
 import { positionAt, type Type } from '@merix/formula';
 import * as library from '../../library/client';
@@ -48,7 +48,7 @@ interface Entry {
     source: string | null;
     /** Bản gốc của nháp; `null` với phiên bản thư viện, vì bundle mới nói. */
     basedOn: BasedOn | null;
-    /** Lần nạp hay lần chạy gần nhất dừng vì mạng hay vì máy chủ bận: tự thử lại. */
+    /** Dừng vì mạng hay vì máy chủ bận: tự thử lại. */
     stopped: boolean;
     /** Tăng mỗi lần nạp: kết quả của lần cũ về trễ thì bỏ. */
     turn: number;
@@ -61,7 +61,7 @@ const failure = (reason: Failure['reason'], more?: Partial<Failure>): Failure =>
     diagnostics: [],
     ...more,
 });
-/** Khi có lỗi lập trình hay câu trả lời sai dạng: không để chỉ báo "đang tải" mãi. */
+/** Lỗi lập trình hay câu trả lời sai dạng: không để chỉ báo "đang tải" mãi. */
 const crashed = () => failure('crashed');
 const clean = (raw: string) => cleanText(raw, MAX_TITLE);
 const nameOf = (raw: string) => clean(raw) || null;
@@ -73,14 +73,14 @@ const basedOnOf = (from: BasedOn | null): BasedOn | null =>
 
 /**
  * `offline` là mọi lỗi có thể tự hết, kể cả phiên đã hết hay đã sang tài khoản khác. Các mã 4xx còn
- * lại là từ chối hẳn: hỏi lại cũng vậy, nên không tự thử lại.
+ * lại là từ chối hẳn: không tự thử lại.
  */
 const refusedFor = (status: number): Failure =>
     failure(
         status >= 400 && status < 500 && ![401, 408, 429].includes(status) ? 'crashed' : 'offline',
     );
 
-/** Những lý do có thể tự hết: thử lại khi có mạng hay khi người đọc quay lại thẻ. */
+/** Có thể tự hết: thử lại khi có mạng hay khi người đọc quay lại thẻ. */
 const passing = (reason: Failure['reason']) =>
     ['offline', 'busy', 'limited', 'signIn'].includes(reason);
 
@@ -96,7 +96,7 @@ const NO_OUTPUT: SafeOutput = {
     truncated: false,
 };
 
-/** Điều ai cũng biết về một phiên bản, thay cho kết quả kiểm: mã của nó không ở đây. */
+/** Thay cho kết quả kiểm của một phiên bản: mã của nó không ở đây. */
 const checkedOf = ({ overlay, inputs, signals }: BundleVersion): Outline => ({
     ok: true,
     title: null,
@@ -156,8 +156,8 @@ export function createUserHost(deps: {
     let checks = 0;
     let debugTurn = 0;
     /**
-     * Lần chạy xem trước gần nhất. Khung xem trước và trình soạn cùng hỏi một phép tính: chạy cả hai
-     * lần thì lỗi "chạy quá lâu" tới chậm gấp đôi.
+     * Khung xem trước và trình soạn cùng hỏi một phép tính: chạy cả hai lần thì lỗi "chạy quá lâu"
+     * tới chậm gấp đôi.
      */
     let previewed: {
         readonly bundle: ProgramBundle;
@@ -172,8 +172,8 @@ export function createUserHost(deps: {
         for (const listener of listeners) listener(defId);
     };
     /**
-     * Báo, rồi thả chỉ báo không còn trên biểu đồ nào: lớp biểu đồ luôn đọc lại `info` ngay trong lúc
-     * được báo. Thả nhầm thì lần đọc sau nạp lại từ đầu.
+     * Báo, rồi thả chỉ báo không còn trên biểu đồ nào: lớp biểu đồ luôn đọc lại `info` ngay trong
+     * lúc được báo. Thả nhầm thì lần đọc sau nạp lại từ đầu.
      */
     const stillUsed = (defId: UserDefId, entry: Entry): boolean => {
         unread.add(defId);
@@ -185,7 +185,7 @@ export function createUserHost(deps: {
     };
     const ask = <T extends EngineReply>(host: FormulaHost, request: EngineRequest, slot?: string) =>
         host.call(request, slot) as Promise<T | Failure>;
-    /** Mỗi gói một khoá mới: hai nội dung khác nhau không bao giờ trùng khoá. */
+    /** Hai nội dung khác nhau không được trùng khoá. */
     const newKey = () => `p${++keys}`;
 
     /** Kiểm một công thức rồi nạp mọi import của nó. */
@@ -353,7 +353,7 @@ export function createUserHost(deps: {
             });
     }
 
-    /** Nạp từ đầu. Không báo: `info` cũng gọi hàm này. */
+    /** Không báo: `info` cũng gọi hàm này. */
     function begin(defId: UserDefId, entry: Entry): void {
         const rev = ++revs;
         entry.program = null;
@@ -408,7 +408,7 @@ export function createUserHost(deps: {
         entry.info = { ...entry.info, name };
         if (!stillUsed(defId, entry) || !edited) return;
         if (entry.info.state === 'ready') {
-            // Đường cũ ở lại tới khi bản mới sẵn sàng, kẻo mỗi lần lưu là một lần chớp.
+            // Đường cũ ở lại tới khi bản mới sẵn sàng, nếu không mỗi lần lưu là một lần chớp.
             entry.source = draft.source;
             entry.basedOn = basedOnOf(draft.derivedFrom);
             load(defId, entry);
@@ -460,7 +460,7 @@ export function createUserHost(deps: {
         tell(defId);
     }
 
-    /** Có mạng lại, hay người đọc quay lại thẻ (có thể vừa đăng nhập ở thẻ khác). */
+    /** Gọi khi có mạng lại, hay người đọc quay lại thẻ (có thể vừa đăng nhập ở thẻ khác). */
     function recover(): void {
         for (const [defId, entry] of entries) {
             if (defId !== PREVIEW_ID && !stillUsed(defId, entry)) continue;
@@ -480,7 +480,7 @@ export function createUserHost(deps: {
     window.addEventListener('online', recover);
     document.addEventListener('visibilitychange', seen);
 
-    /** Chương trình của một chỉ báo; đang nạp thì chờ, kể cả khi nó không nằm trên biểu đồ nào. */
+    /** Đang nạp thì chờ, kể cả khi chỉ báo không nằm trên biểu đồ nào. */
     const loadedOf = (defId: UserDefId) =>
         new Promise<{ readonly ok: true; readonly program: Program } | Failure>((resolve) => {
             if (disposed) return resolve(crashed());
@@ -514,7 +514,7 @@ export function createUserHost(deps: {
             const entry = open(defId);
             const { info, program } = entry;
             if (info.state === 'failed') return failure(info.reason);
-            // Đang nạp: nạp xong thì `onChange` báo, và người gọi chạy lại.
+            // Nạp xong thì `onChange` báo, và người gọi chạy lại.
             if (program === null) return failure('superseded');
             // Tiền tố: không đụng `check` và `preview` của chính file này.
             const place = slot === undefined ? undefined : `run ${slot}`;
@@ -575,7 +575,7 @@ export function createUserHost(deps: {
                     : await linkSource(editor, source).catch(crashed);
             if (turn !== debugTurn) return failure('superseded');
             if (!linked.ok) return linked;
-            // Phần ẩn của công thức không ở đây để mà đi từng bước.
+            // Phần ẩn của công thức không ở đây để đi từng bước.
             if (!('key' in linked.program)) return failure('unsupported');
             debugging = true;
             const out = await ask<DebugStep>(editor, {

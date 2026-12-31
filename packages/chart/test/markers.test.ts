@@ -17,7 +17,6 @@ function marker(overrides: Partial<MarkerPoint> = {}): MarkerPoint {
     };
 }
 
-/** Draws signal markers at specific bars. */
 describe('markers', () => {
     function drawn(points: readonly MarkerPoint[]) {
         const recording = createRecordingContext();

@@ -1,10 +1,6 @@
 /**
- * Dựa trên broker_intelligence `components/MenuButton.tsx` (`750b1eb`); đã sửa: viết lại bằng Solid
- * (signal thay `useState`, `onCleanup` gỡ listener), bỏ `placePopover`, `caret`, `MenuHeading`,
- * theo dõi chế độ bố cục, và dùng sự kiện `merix:menu-open` để mỗi lúc chỉ mở một menu.
- *
- * Menu kẹp trong khung nhìn, đóng khi cửa sổ đổi cỡ hay trang cuộn (khỏi phải đặt lại chỗ). Mở
- * thì tiêu điểm vào mục đầu; mũi tên lên/xuống, Home, End đi giữa các mục `role="menuitem*"`.
+ * Sự kiện `merix:menu-open` để mỗi lúc chỉ mở một menu. Menu đóng khi cửa sổ đổi cỡ hay trang cuộn,
+ * thay vì đặt lại chỗ.
  */
 import {
     createContext,
@@ -18,35 +14,28 @@ import { Portal } from 'solid-js/web';
 import { trapTab } from './dialogFocus';
 
 export interface MenuButtonProps {
-    /** Tên truy cập được và tooltip của nút. */
     label: string;
-    /** Nội dung nút: icon, chữ, hoặc cả hai. */
     children: JSX.Element;
-    /** Nội dung menu; `close` đóng menu sau khi chọn, `place` đặt lại chỗ khi nội dung tới muộn. */
+    /** `place` đặt lại chỗ khi nội dung tới muộn. */
     menu: (close: () => void, place: () => void) => JSX.Element;
-    /** Menu căn theo mép nào của nút. */
     align?: 'left' | 'right';
-    /** `right`: menu mở sang phải nút, mép trên ngang nút (thanh công cụ vẽ ở mép trái). */
+    /** `right`: menu mở sang phải nút, mép trên ngang nút. */
     side?: 'below' | 'right';
     pressed?: boolean;
     disabled?: boolean;
     class?: string;
-    /** Nhận nút, để người gọi trả tiêu điểm về đó. */
+    /** Để người gọi trả tiêu điểm về nút. */
     ref?: (el: HTMLButtonElement) => void;
 }
 
-/** Phát để đóng mọi menu đang mở (một menu khác, hay bảng lệnh, vừa mở). */
+/** Phát để đóng mọi menu đang mở. */
 export const OPEN_EVENT = 'merix:menu-open';
-/** Khoảng chừa với mép khung nhìn. */
 const MARGIN = 8;
 const GAP = 2;
-/**
- * Có giá trị trong nội dung một menu (cách đóng menu ấy): nút ở đó là `menuitem`, menu của nó là
- * menu con.
- */
+/** Cách đóng menu chứa: có giá trị nghĩa là nút này là `menuitem`, và menu của nó là menu con. */
 const MenuContext = createContext<(() => void) | null>(null);
 export const useInMenu = (): boolean => useContext(MenuContext) !== null;
-/** Menu đang mở và nút của nó: bấm, cuộn, Esc trong menu con không đóng menu chứa nút ấy. */
+/** Menu đang mở và nút của nó: thao tác trong menu con không được đóng menu chứa nút ấy. */
 const openMenus = new Map<HTMLElement, HTMLElement>();
 
 export function MenuButton(props: MenuButtonProps): JSX.Element {
@@ -56,14 +45,14 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
     const token = {};
     const closeParent = useContext(MenuContext);
     const inMenu = closeParent !== null;
-    /** Trong menu này hay trong menu con của nó. */
+    /** Tính cả menu con. */
     const holds = (node: Node): boolean =>
         menu?.contains(node) === true ||
         [...openMenus].some(([child, of]) => menu?.contains(of) === true && child.contains(node));
     const close = (): void => {
         setOpen(false);
     };
-    // Chọn một mục: mục có tiêu điểm sắp bị gỡ, trả tiêu điểm về nút kẻo nó rơi xuống `body`.
+    // Mục có tiêu điểm sắp bị gỡ: trả tiêu điểm về nút, không để rơi xuống `body`.
     const pickClose = (): void => {
         const refocus = holds(document.activeElement!);
         close();
@@ -107,13 +96,13 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
         openMenus.set(own, button!);
         const onEscape = (event: KeyboardEvent): void => {
             if (event.key !== 'Escape') return;
-            // Form trong menu có Esc riêng (đặt tên mẫu).
+            // Form trong menu có Esc riêng.
             const form = (event.target as Element).closest?.('[data-own-escape]');
             if (form && own.contains(form)) return;
             // Menu con đang mở thì Esc là của nó.
             if ([...openMenus.values()].some((of) => own.contains(of))) return;
-            // Bắt ở pha capture của document rồi chặn hẳn: Esc chỉ đóng menu, không tới listener
-            // nào khác (ngăn kéo điện thoại chứa nó). `defaultPrevented` cũng báo cho ai cần kiểm.
+            // Pha capture của document rồi chặn hẳn: Esc chỉ đóng menu, không tới listener nào
+            // khác. `defaultPrevented` cũng báo cho ai cần kiểm.
             event.preventDefault();
             event.stopImmediatePropagation();
             close();
@@ -127,11 +116,11 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
         const onOther = (event: Event): void => {
             const from = (event as CustomEvent).detail as
                 { token: object; button: Node } | undefined;
-            // Menu con vừa mở thì ở lại. Tiêu điểm đang ở trong menu (Ctrl+K) thì về nút.
+            // Menu con vừa mở thì ở lại. Tiêu điểm đang ở trong menu thì về nút.
             if (from?.token === token || (from && own.contains(from.button))) return;
             pickClose();
         };
-        // Cuộn bên trong menu (menu dài) thì giữ; cuộn chỗ khác làm nút trôi đi nên đóng.
+        // Cuộn bên trong menu thì giữ; cuộn chỗ khác làm nút trôi đi nên đóng.
         const onScroll = (event: Event): void => {
             if (!holds(event.target as Node)) close();
         };
@@ -153,15 +142,14 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
     const onMenuKey = (event: KeyboardEvent): void => {
         // Phím từ menu con nổi lên qua `Portal`: menu con đã lo.
         if (!menu?.contains(event.target as Node)) return;
-        // Như menu của APG: Tab rời menu (đóng nó) chứ không đi qua từng mục; tiêu điểm về nút rồi
-        // Tab của trình duyệt đi tiếp từ đó. Menu có ô nhập thì Tab đi qua các ô như biểu mẫu và
-        // vòng trong menu, kẻo tiêu điểm lọt ra ngoài mà menu vẫn mở. Tab rời menu con thì rời cả
-        // menu chứa nó.
+        // Theo mẫu menu của APG: Tab đóng menu; tiêu điểm về nút rồi Tab của trình duyệt đi tiếp từ
+        // đó. Menu có ô nhập thì Tab đi vòng trong menu, để tiêu điểm không lọt ra ngoài mà menu
+        // vẫn mở. Tab rời menu con thì rời cả menu chứa nó.
         if (event.key === 'Tab') {
             if (!menu?.querySelector('input, select')) return (closeParent ?? pickClose)();
             return trapTab(event, menu, 'button:not([disabled]), input, select');
         }
-        // Ô nhập trong menu (tham số kiểu biểu đồ) giữ phím mũi tên, Home, End của nó.
+        // Ô nhập trong menu giữ phím mũi tên, Home, End của nó.
         if ((event.target as Element).closest('input, select')) return;
         menuArrowKey(event, items());
     };
@@ -212,7 +200,7 @@ export function MenuButton(props: MenuButtonProps): JSX.Element {
     );
 }
 
-/** Mũi tên lên/xuống (vòng quanh), Home, End đi giữa các mục của một menu. */
+/** Mũi tên lên/xuống (vòng quanh), Home, End đi giữa các mục. */
 export function menuArrowKey(event: KeyboardEvent, list: readonly HTMLElement[]): void {
     const at = list.indexOf(document.activeElement as HTMLElement);
     const next =

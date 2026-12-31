@@ -1,6 +1,3 @@
-// Chép nguyên từ broker_intelligence `frontend/test/watchlist-sort.test.ts` ở commit `750b1eb`
-// (bỏ test lưu theo danh mục, chuyển sang `workspace/watchlists.test.ts`).
-// Sorting a watchlist by a column, and the order a header click cycles through.
 import { describe, expect, it } from 'vitest';
 import { nextSort, sortSymbols } from './sort';
 

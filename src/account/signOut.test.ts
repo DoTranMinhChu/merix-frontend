@@ -3,14 +3,14 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const fake = {
     syncFails: false,
-    /** Chunk câu hỏi: `hangs` là mạng kém, đúng lúc `signOut` trả `false`. */
+    /** `hangs` là mạng kém, đúng lúc `signOut` trả `false`. */
     prompts: 'loads' as 'loads' | 'hangs' | 'fails',
     signOut: vi.fn(async () => true),
     state: 'signedOut',
     behind: false,
     reloadPage: vi.fn(),
 };
-/** Mỗi ca khai lại: `resetModules` không bỏ kết quả của một module giả đã nạp xong. */
+/** Khai lại ở mỗi ca: `resetModules` không bỏ kết quả của một module giả đã nạp. */
 function mockChunks(): void {
     vi.doMock('./boot', () => ({
         leftBehind: () => fake.behind,
@@ -95,7 +95,7 @@ describe('sign-out form', () => {
             if (what === 'signOut') fake.signOut.mockImplementation(never);
             else {
                 fake.prompts = 'hangs';
-                // Đã mất 4 giây cho lượt đẩy: câu hỏi chỉ còn một giây để tới.
+                // Lượt đẩy đã mất 4 giây: câu hỏi chỉ còn một giây để tới.
                 fake.signOut.mockImplementation(
                     () => new Promise((resolve) => setTimeout(() => resolve(false), 4000)),
                 );
@@ -140,7 +140,6 @@ describe('sign-out form', () => {
             'Một số thay đổi chưa được lưu lên tài khoản. Nếu đăng xuất, chúng ở lại máy này và được gửi khi bạn đăng nhập lại ở đây.',
         );
         expect(button().textContent).toBe('Đăng xuất');
-        // Bấm lần nữa hỏi lại, không chồng thêm.
         press();
         await vi.waitFor(() => expect(fake.signOut).toHaveBeenCalledTimes(2));
         await new Promise((resolve) => setTimeout(resolve, 20));
@@ -149,7 +148,7 @@ describe('sign-out form', () => {
         expect([stay!.textContent, leave!.textContent]).toEqual(['Ở lại', 'Vẫn đăng xuất']);
         expect(document.activeElement).toBe(stay);
         stay!.click();
-        // Không phải `location.reload()`: trang này có thể là câu trả lời của một form.
+        // Không phải `location.reload()`: trang có thể là câu trả lời của một form.
         expect(fake.reloadPage).toHaveBeenCalledOnce();
         expect(submit).not.toHaveBeenCalled();
         leave!.click();

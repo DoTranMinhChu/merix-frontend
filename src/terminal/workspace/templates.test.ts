@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LOCAL_BACKUP_KEY } from '../../account/announce';
+import { LOCAL_BACKUP_KEY } from '@core/localBackup';
 import { DEFAULT_WORKSPACE, type ChartSlot } from './storage';
 import {
     applyChartTemplate,

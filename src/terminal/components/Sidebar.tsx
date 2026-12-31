@@ -1,15 +1,7 @@
 /**
- * Thanh bên phải của terminal: mép kéo, bảng (danh mục theo dõi, hoặc một trang nạp chậm: cây đối
- * tượng, cảnh báo, các trang của mã đang xem) và cột icon.
- * Viết bằng Solid theo cách broker_intelligence (`750b1eb`) dựng thanh bên: một trang mỗi lúc,
- * chọn từ cột icon; ngăn kéo theo mục "the sidebar as a drawer" của `styles.css`.
- *
- * Máy tính bảng và điện thoại (`isDrawerMode`): bảng là ngăn kéo phủ lên biểu đồ, mở đầu ở trạng
- * thái thu gọn. Mở/đóng ngăn kéo không được lưu (`setSidebar(patch, false)`); về màn rộng thì
- * thanh bên trở lại đúng trạng thái người dùng đã chọn ở đó.
- *
- * Điện thoại: trang của mã mở từ hàng thẻ phía trên biểu đồ (`symbol/page.ts`), nên không có thanh
- * tiêu đề và không giành tiêu điểm.
+ * Màn hẹp (`isDrawerMode`): bảng là ngăn kéo phủ lên biểu đồ, bắt đầu ở trạng thái thu gọn. Mở/đóng
+ * ngăn kéo không được lưu (`setSidebar(patch, false)`), nên về màn rộng thì thanh bên trở lại trạng
+ * thái đã chọn ở đó.
  */
 import { baseTimeframe } from '@merix/market';
 import {
@@ -56,23 +48,20 @@ export interface SidebarProps {
     storage: Storage | null;
     drawing: DrawingStore;
     notices: Pick<NoticeStore, 'push'>;
-    /** Hộp cài đặt chỉ báo của trang: bánh răng của cây đối tượng (task 9) mở qua đây (PF6). */
     settings?: SettingsChannel;
-    /** Số đọc chỉ báo của ô đang chọn: cây đối tượng nêu lỗi lúc chạy. */
+    /** Của ô đang chọn: cây đối tượng nêu lỗi lúc chạy. */
     readings?: readonly IndicatorReading[];
-    /** Mở trình soạn công thức; không có thì trình duyệt chỉ báo không có nút soạn. */
+    /** Không có thì trình duyệt chỉ báo không có nút soạn. */
     onEdit?(target: EditorTarget): void;
-    /** Danh mục theo dõi của trang, dùng chung với bảng lọc mã. */
     lists: WatchlistStore;
-    /** Số liệu của mã đang xem. */
     about: SymbolAbout;
     /** Ngăn của mã đã dựng xong lần đầu (chunk của nó đã tới). */
     onSymbolPage?(): void;
-    /** Trang cảnh báo. `onPicked` gọi khi nó mở một mã, `onFail` khi nó không tải được. */
+    /** `onPicked` gọi khi trang cảnh báo mở một mã, `onFail` khi nó không tải được. */
     alerts?(on: { onPicked(): void; onFail(): void }): JSX.Element;
 }
 
-// Cây đối tượng luôn nạp chậm: chunk riêng, tải lần đầu mở trang (ngân sách tải của `/asset`).
+// Nạp chậm: tải lần đầu mở trang.
 const ObjectTree = lazy(() =>
     import('./drawing/ObjectTree').then((m) => ({ default: m.ObjectTree })),
 );
@@ -101,7 +90,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     const { lists } = props;
     const quotes = createQuoteStore();
     const symbol = () => props.ws.slots[props.ws.activeSlot]!.symbol;
-    // Giá cho các dòng của danh mục đang mở. Không mở thì không tải.
+    // Danh mục không mở thì không tải giá.
     quotes.watch(
         () => lists.state.lists[lists.state.active]?.symbols ?? [],
         () => !props.ws.sidebar.collapsed && page() === 'watchlist',
@@ -117,11 +106,10 @@ export function Sidebar(props: SidebarProps): JSX.Element {
         return isSymbolPage(now) ? now : undefined;
     };
     const drawer = () => isDrawerMode(props.mode());
-    // Điện thoại: ngăn kéo là trang "Theo dõi" toàn màn hình, mở từ thanh thẻ (`phone.css`).
+    // Ngăn kéo là trang "Theo dõi" toàn màn hình, mở từ thanh thẻ (`phone.css`).
     const phone = () => props.mode() === 'phone';
-    /** Ngăn kéo phủ lên biểu đồ, có nền tối; của điện thoại thì thanh thẻ bên dưới vẫn dùng được. */
+    /** Có nền tối; ở điện thoại thì thanh thẻ bên dưới vẫn dùng được. */
     const modal = () => drawer() && !phone();
-    /** Trang của mã trên điện thoại: hàng thẻ của trang điều khiển nó. */
     const tabbed = () => phone() && symbolPage() !== undefined;
     createEffect(
         on(drawer, (isDrawer, was) => {
@@ -137,12 +125,12 @@ export function Sidebar(props: SidebarProps): JSX.Element {
 
     const set = (patch: Partial<SidebarState>) => props.actions.setSidebar(patch, !drawer());
     const close = () => set({ collapsed: true });
-    // Một lần tải hỏng không phải lựa chọn của người dùng: không lưu. Điện thoại thì về biểu đồ, vì danh
-    // mục theo dõi ở đó che cả màn hình.
+    // Một lần tải hỏng không phải lựa chọn của người dùng: không lưu. Điện thoại thì về biểu đồ, vì
+    // danh mục theo dõi ở đó che cả màn hình.
     const fallBack = () =>
         props.actions.setSidebar(phone() ? { collapsed: true } : { page: 'watchlist' }, false);
-    // Nút cột icon đã mở ngăn kéo, giữ tường minh: chạm trên iPad không đặt tiêu điểm lên nút, nên
-    // `document.activeElement` lúc mở chỉ là `body`.
+    // Giữ tường minh: chạm trên iPad không đặt tiêu điểm lên nút, nên `document.activeElement` lúc
+    // mở chỉ là `body`.
     let opener: HTMLElement | null = null;
     const onPage = (next: SidebarPage, button: HTMLElement) => {
         opener = button;
@@ -162,7 +150,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
         },
     };
 
-    // Esc đóng ngăn kéo, trừ khi một ô bên trong (menu, ô tìm, ô tên) đã nhận nó (`defaultPrevented`).
+    // Trừ khi một ô bên trong (menu, ô tìm, ô tên) đã nhận Esc (`defaultPrevented`).
     const onEscape = (event: KeyboardEvent) => {
         if (event.key === 'Escape' && !event.defaultPrevented && drawer() && !sb().collapsed)
             close();
@@ -170,8 +158,8 @@ export function Sidebar(props: SidebarProps): JSX.Element {
     document.addEventListener('keydown', onEscape);
     onCleanup(() => document.removeEventListener('keydown', onEscape));
 
-    // Tiêu điểm như ngăn "Thêm": mở thì vào ngăn kéo; đóng (✕, Esc, chọn mã) thì về nút đã mở nó.
-    // Điện thoại là thẻ "Theo dõi", vì chạm thường không đặt tiêu điểm lên nút.
+    // Mở thì tiêu điểm vào ngăn kéo; đóng thì về nút đã mở nó. Điện thoại là thẻ "Theo dõi", vì
+    // chạm thường không đặt tiêu điểm lên nút.
     let panel: HTMLElement | undefined;
     createEffect(
         on(
@@ -197,8 +185,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
 
     const title = () => tt(TITLES[page()]);
 
-    // Chỉ báo của ô đang chọn cho cây đối tượng: gỡ có hoàn tác và bánh răng dùng chung với chú
-    // giải (PF6).
+    // Gỡ có hoàn tác và bánh răng dùng chung với chú giải.
     const listOf = (slot: number) => () => props.ws.slots[slot]!.indicators;
     const list = () => listOf(props.ws.activeSlot)();
     const indicators = {
@@ -214,13 +201,13 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                 hidden: list().find((each) => each.id === id)?.hidden ? undefined : true,
             }),
         onSettings: (id: string, opener: HTMLElement) => {
-            // Ngăn kéo máy tính bảng phủ lên đúng chỗ hộp cài đặt (mép phải ô): đóng nó trước,
-            // như khi chọn mã. Hộp đóng thì tiêu điểm về biểu đồ (nút đã mở không còn).
+            // Ngăn kéo phủ lên đúng chỗ hộp cài đặt: đóng nó trước. Hộp đóng thì tiêu điểm về biểu
+            // đồ (nút đã mở không còn).
             if (drawer()) close();
             props.settings?.set({ slot: props.ws.activeSlot, id, opener });
         },
         onRemove: (id: string) => {
-            // Chốt ô lúc gỡ: đổi ô rồi mới bấm hoàn tác vẫn trả về đúng ô đó, đọc đúng danh sách đó.
+            // Chốt ô lúc gỡ: đổi ô rồi mới bấm hoàn tác vẫn trả về đúng ô đó.
             const slot = props.ws.activeSlot;
             const inst = list().find((each) => each.id === id);
             if (inst)
@@ -234,7 +221,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                 );
         },
     };
-    // Mã so sánh của ô đang chọn: gỡ có hoàn tác như chú giải.
+    // Gỡ có hoàn tác như chú giải.
     const compare = {
         get symbol() {
             return symbol();
@@ -244,7 +231,7 @@ export function Sidebar(props: SidebarProps): JSX.Element {
         },
         onToggle: (code: string) => props.actions.toggleComparisonHidden(props.ws.activeSlot, code),
         onRemove: (code: string) => {
-            // Chốt ô lúc gỡ, như chỉ báo: hoàn tác trả về đúng ô đó.
+            // Chốt ô lúc gỡ, như chỉ báo.
             const slot = props.ws.activeSlot;
             removeComparisonWithUndo(
                 props.actions,
@@ -327,8 +314,8 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                                             about={props.about}
                                             locale={props.locale}
                                             phone={phone()}
-                                            // Ngăn kéo máy tính bảng che biểu đồ nên đóng lại; thẻ
-                                            // của điện thoại thì ở yên để đi tiếp trong danh sách.
+                                            // Ngăn kéo che biểu đồ nên đóng lại; thẻ của điện thoại
+                                            // thì ở yên để đi tiếp trong danh sách.
                                             onSymbol={(s) =>
                                                 (phone() ? props.actions : actions).setSymbol(
                                                     props.ws.activeSlot,

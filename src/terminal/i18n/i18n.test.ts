@@ -125,7 +125,7 @@ describe('catalog terminal', () => {
         expect(pairs('objects.otherTimeframe')).toEqual(['Ở khung khác', 'On another timeframe']);
         expect(pairs('menu.group')).toEqual(['Nhóm lại', 'Group']);
         expect(pairs('menu.ungroup')).toEqual(['Bỏ nhóm', 'Ungroup']);
-        // Mục "xoá mọi hình vẽ" của menu dùng khoá BI `tool.clear`, không có khoá trùng.
+        // Mục "xoá mọi hình vẽ" của menu dùng `tool.clear`, không có khoá trùng.
         expect(pairs('tool.clear')).toEqual(['Xoá mọi hình vẽ', 'Clear all drawings']);
         expect('menu.clearDrawings' in vi).toBe(false);
         expect(pairs('menu.label')).toEqual(['Menu biểu đồ', 'Chart menu']);

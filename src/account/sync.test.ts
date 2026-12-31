@@ -8,14 +8,8 @@ import {
     type Draft,
 } from '../terminal/indicators/drafts';
 import type { NamedWatchlist } from '../terminal/workspace/watchlists';
-import {
-    LOCAL_BACKUP_KEY,
-    LOCAL_WRITE_EVENT,
-    RECENT_KEY,
-    SYNC_EVENT,
-    SYNC_META_KEY,
-} from './announce';
-import { backupEntries, type BackupEntry } from './backup';
+import { LOCAL_WRITE_EVENT, RECENT_KEY, SYNC_EVENT, SYNC_META_KEY } from './announce';
+import { backupEntries, LOCAL_BACKUP_KEY, type BackupEntry } from '@core/localBackup';
 import type { ListInput, Result } from './client';
 import { ALERT_FORM_KEY, claimEditorBuffer, EDITOR_BUFFER_KEY } from './editorBuffer';
 import { dropExpiredKept, KEPT_MAX_AGE_MS, keptKeyOf } from './keptAge';
@@ -98,7 +92,7 @@ class Server {
     private async run<T>(call: string, act: () => Result<T>): Promise<Result<T>> {
         this.calls.push(call);
         const out = this.before(call) ?? act();
-        // Chụp kết quả ngay lúc máy chủ xử lý, dù câu trả lời tới muộn.
+        // Chụp ngay lúc máy chủ xử lý, dù câu trả lời tới muộn.
         const frozen = structuredClone(out);
         await this.after(call);
         return frozen;
@@ -225,7 +219,7 @@ const setVisibility = (state: 'hidden' | 'visible') => {
     document.dispatchEvent(new Event('visibilitychange', { bubbles: true }));
 };
 
-/** Một lần mở trang trước đã đồng bộ xong `{ old: 1 }`; sau đó máy chủ có bản mới. */
+/** Một lần mở trang trước đã đồng bộ `{ old: 1 }`; sau đó máy chủ có bản mới. */
 const visitedBefore = async (next: unknown) => {
     server.set('workspace', { old: 1 });
     await start();
@@ -236,7 +230,7 @@ const visitedBefore = async (next: unknown) => {
     server.set('workspace', next, 2);
 };
 
-/** Kho có trần tổng số ký tự, như `localStorage` thật. */
+/** Trần tính theo tổng số ký tự, như `localStorage` thật. */
 const quota = (max: number) => {
     storage.refuse = (key, value) => {
         let used = key.length + value.length;
@@ -253,11 +247,9 @@ const bigAccount = (owner: string) => {
         server.set('drawings', { ...drawings([line(`${owner}-${i}`)]), pad }, 1, `S${i}`);
     }
 };
-/** Các khoá đồng bộ đang có trên máy. */
 const stored = () =>
     [...storage.data.keys()].filter((k) => k === WS || k === LISTS || k.startsWith('merix.draw'));
 const backups = () => (local(LOCAL_BACKUP_KEY)?.entries ?? []) as BackupEntry[];
-/** Việc chưa gửi đang cất cho một tài khoản, theo khoá. */
 const kept = (userId = ME): Record<string, unknown> =>
     Object.fromEntries(
         Object.entries(local(keptKeyOf(userId))?.values ?? {}).map(([key, value]) => [
@@ -266,7 +258,6 @@ const kept = (userId = ME): Record<string, unknown> =>
         ]),
     );
 const only = (type: sync.SyncEvent['type']) => events.filter((e) => e.type === type);
-/** Mở lại trang cho một tài khoản, với máy chủ của tài khoản đó. */
 const reopen = async (userId: number, its = new Server()) => {
     sync.stop();
     server = its;
@@ -420,9 +411,7 @@ describe('pull', () => {
         expect(gets()).toBe(100);
         expect(local(WS)).toEqual({ a: 1 });
         expect(stored()).toHaveLength(100);
-        // Chưa nhận hết, nhưng không phải mất mạng.
         expect(sync.status().state).toBe('pending');
-        // Lần sửa trong lúc chờ không làm lượt sau tới sớm.
         edit(WS, { a: 2 });
         await tick(59_999);
         expect(gets()).toBe(100);
@@ -505,7 +494,7 @@ describe('pull', () => {
         await tick(1_200_000);
         expect(stored()).toHaveLength(170);
         expect(gets()).toHaveLength(170);
-        // Máy khác đổi một mã trong lúc chờ: bản mới đó thì phải tải.
+        // Máy khác đổi một mã trong lúc chờ: bản mới đó phải được tải.
         server.set('drawings', drawings([line('t0'), line('later')], '2026-01-01'), 2, 'S0');
         fetchAdjustments.mockResolvedValue({ basis: '2026-01-01', items: [] });
         await tick(120_000);
@@ -528,7 +517,6 @@ describe('pull', () => {
         expect(new Set(gets).size).toBe(260);
         expect(gets.slice(0, 100)).toContain('get drawings/S259');
         expect(sync.status().state).toBe('pending');
-        // Mỗi lượt có thêm tên; thông báo đang hiện gộp chúng lại.
         expect(types()).toEqual(['storageFull', 'storageFull', 'storageFull']);
         expect(ids('merix.drawings.S259')).toEqual(['mine']);
     });
@@ -682,7 +670,7 @@ describe('pull', () => {
         await start();
         await tick();
         sync.stop();
-        storage.setItem(WS, '{"a":2}'); // phiên hết hạn hay chunk đồng bộ chưa nạp: không ai nghe
+        storage.setItem(WS, '{"a":2}'); // không có bộ nghe: phiên hết hạn hay chunk đồng bộ chưa nạp
         await start();
         await tick();
         expect(server.docs.get('workspace/default')).toMatchObject({ version: 2, body: { a: 2 } });
@@ -870,7 +858,6 @@ describe('push', () => {
         await tick(300_000);
         expect(server.writes()).toHaveLength(2);
         expect(sync.status()).toMatchObject({ state: 'signedOut', dirty: 1 });
-        // Sửa tiếp sau khi hết phiên vẫn được đánh dấu.
         edit('merix.shortcuts', { version: 1 });
         expect(sync.status().dirty).toBe(2);
         window.dispatchEvent(new Event('pagehide'));
@@ -905,7 +892,6 @@ describe('push', () => {
         await back();
         expect(server.docs.get('workspace/default')).toMatchObject({ version: 2, body: { a: 2 } });
         expect(sync.status()).toMatchObject({ state: 'idle', dirty: 0 });
-        // Hẹn đẩy chạy lại bình thường.
         edit(WS, { a: 3 });
         await tick(1500);
         expect(server.docs.get('workspace/default')?.version).toBe(3);
@@ -967,7 +953,7 @@ describe('push', () => {
         expect(ids(FPT)).toEqual(['d1', 'd2', 'd3']);
         expect(only('conflict')).toEqual([{ type: 'conflict', keys: [FPT] }]);
 
-        // Bản vừa đẩy cũng là gốc để so; hình chỉ thêm ở hai bên thì không phải xung đột.
+        // Bản vừa đẩy cũng là gốc để so; hình chỉ thêm ở hai bên không phải xung đột.
         edit(FPT, drawings([d1, d2, d3, line('d4')]));
         await tick(1500);
         events.length = 0;
@@ -1056,7 +1042,6 @@ describe('push', () => {
         expect(events).toEqual([
             { type: 'newerVersion', keys: ['merix.shortcuts', FPT, WS].sort() },
         ]);
-        // Sửa tiếp thì ở lại máy, kể cả với bản trên máy vốn chưa đổi.
         edit(WS, { version: 4, mine: 1 });
         edit(FPT, drawings([line('d1'), line('new'), line('new2')]));
         const sent = server.writes().length;
@@ -1160,7 +1145,7 @@ describe('push', () => {
         expect(server.lists.get('default')?.symbols).toEqual(['FPT']);
         expect(sync.status()).toMatchObject({ state: 'pending', dirty: 3 });
 
-        // Trang mới, tài khoản vẫn đầy: đúng một lần thử, bản nhỏ nhất, và không báo lại.
+        // Tài khoản vẫn đầy: mỗi trang thử đúng một lần, bản nhỏ nhất, và không báo lại.
         await reopen(ME, server);
         await tick(120_000);
         expect(docPuts().slice(1)).toEqual(['put shortcuts/default@0']);
@@ -1475,9 +1460,8 @@ describe('page hide', () => {
         await tick();
         edit(WS, { a: 'ệ'.repeat(15_000) });
         window.dispatchEvent(new Event('pagehide'));
-        // `drawings/bind.ts` ghi trong bộ nghe `pagehide` của nó, chạy sau bộ nghe của đồng bộ.
         edit(FPT, drawings([line('d1')]));
-        // Trần của trình duyệt tính chung mọi request còn đang bay: 45.000 byte nữa thì không vừa.
+        // Trần của trình duyệt tính chung mọi request đang bay: 45.000 byte nữa thì không vừa.
         edit('merix.shortcuts', { a: 'ệ'.repeat(15_000) });
         expect(server.writes()).toEqual([
             'put workspace/default@0 keepalive',
@@ -1486,7 +1470,6 @@ describe('page hide', () => {
         await tick();
         expect(sync.status().dirty).toBe(1);
 
-        // Trang sống lại từ bfcache: về nhịp đẩy thường.
         window.dispatchEvent(new Event('pageshow'));
         edit(FPT, drawings([line('d1'), line('d2')]));
         expect(server.writes()).toHaveLength(2);
@@ -1603,7 +1586,6 @@ describe('first sign-in', () => {
         expect(storage.getItem(WS)).toBeNull();
         expect(backups()).toMatchObject([{ key: WS, value: '{"whose":1}' }]);
         expect(backups()[0]!.owner).toBeUndefined();
-        // Trang còn giữ dữ liệu đó trong bộ nhớ.
         edit(WS, { whose: 1, edited: 1 });
         expect(only('dropped')).toEqual([{ type: 'dropped', keys: [WS] }]);
         expect(storage.getItem(WS)).toBeNull();
@@ -1675,7 +1657,6 @@ describe('first sign-in', () => {
         expect(types()).not.toContain('synced');
         expect(sync.status()).toMatchObject({ state: 'pending', dirty: 2 });
 
-        // Báo một lần, thử lại ở mỗi lượt kéo, và xong khi có chỗ.
         await sync.pull();
         expect(only('backupFailed')).toHaveLength(1);
         roomy();
@@ -1799,7 +1780,7 @@ describe('full storage', () => {
         expect(only('storageFull')).toEqual([{ type: 'storageFull', keys: [] }]);
         expect(sync.status().state).toBe('pending');
 
-        // Không ghi được chủ của nó thì không giữ: nếu không, người đăng nhập kế tiếp sẽ nhận nó.
+        // Không ghi được chủ thì không giữ: người đăng nhập kế tiếp sẽ nhận nó.
         events.length = 0;
         edit(WS, { b: 2 });
         expect(storage.getItem(WS)).toBeNull();
@@ -1824,13 +1805,11 @@ describe('full storage', () => {
         const saved = new Map(storage.data);
         roomy();
 
-        // Người khác đăng nhập: chỉ phần có từ trước của trình duyệt theo luật lần đầu.
         const theirs = new Server();
         theirs.set('shortcuts', { b: 1 });
         await reopen(ME, theirs);
         expect([...theirs.docs.keys()]).toEqual(['shortcuts/default']);
         expect(backups()).toMatchObject([{ key: 'merix.shortcuts', value: '{"browser":1}' }]);
-        // Và chính người đó về lại thì việc của họ được gửi.
         expect((await reopen(OTHER)).docs.get('workspace/default')?.body).toEqual(value);
 
         storage.data = saved;
@@ -1954,7 +1933,6 @@ describe('late data', () => {
         expect(server.writes()).toEqual([]);
         expect(meta().docs['workspace/default']).toMatchObject({ v: 2, refetch: true });
 
-        // Lần tải trang sau: bản máy chủ về lại, và người dùng được báo.
         sync.stop();
         consumed = false;
         await start();
@@ -2021,7 +1999,6 @@ describe('late data', () => {
 });
 
 describe('sign-out', () => {
-    /** A có một thay đổi ở mỗi loại mà chưa gửi được, rồi đăng xuất. */
     const signOutWithWork = async () => {
         server.set('workspace', { a: 1 });
         server.set('shortcuts', { a: 1 });
@@ -2105,7 +2082,6 @@ describe('sign-out', () => {
 
     it('people who use the browser in between neither get nor lose anything', async () => {
         await signOutWithWork();
-        // Một khách làm việc khi không ai đăng nhập.
         sync.stop();
         const guest = {
             [FPT]: JSON.stringify(drawings([line('guest')])),
@@ -2117,7 +2093,7 @@ describe('sign-out', () => {
         const a = server;
         const data = new Map(storage.data);
 
-        // A về: việc của A đi lên, việc của khách sang bản sao mà không ai bị giấu.
+        // Việc của A đi lên, việc của khách sang bản sao.
         await reopen(ME, a);
         expectSent(a);
         for (const [key, value] of Object.entries(guest)) {
@@ -2148,7 +2124,7 @@ describe('sign-out', () => {
         gate.open();
         await starting;
         await tick(20_000);
-        // Máy chủ đã có bản khác từ trước, nên theo luật của giá trị chưa rõ gốc: bản sao rồi thay.
+        // Máy chủ đã có bản khác: theo luật của giá trị chưa rõ gốc, sao rồi thay.
         expect(only('conflict')[0]).toEqual({ type: 'conflict', keys: [WS] });
         const copies = backups().filter((e) => e.key === WS);
         expect(copies.map((e) => [e.value, e.owner])).toEqual([
@@ -2194,7 +2170,7 @@ describe('sign-out', () => {
             userId: ME,
             docs: { 'shortcuts/default': { dirty: true } },
         });
-        // Trang sau khi đăng xuất không động tới phần còn lại, và chủ của nó lấy lại được cả hai.
+        // Trang sau khi đăng xuất không động tới phần còn lại, và chủ của nó lấy lại được.
         sync.stop();
         sync.cleanupSignedOut(deps());
         roomy();
@@ -2252,7 +2228,6 @@ describe('sign-out', () => {
         edit(WS, { a: 9 });
         expect(await sync.signOut()).toBe(false);
         expect(kept()).toEqual({ [WS]: { a: 9 } });
-        // Bản cũ vẫn nằm trong phần cất, để người đăng nhập ở giữa không làm mất nó.
         roomy();
         const mine = server;
         mine.before = () => null;
@@ -2335,7 +2310,7 @@ describe('sign-out', () => {
         }
         await reopen(ME, server);
         expect(states.length).toBeGreaterThan(4);
-        // Người mở trang kế tiếp là chính chủ, hoặc một người khác rồi mới tới chủ.
+        // Chủ mở trang kế tiếp, hoặc một người khác rồi mới tới chủ.
         for (const between of [false, true])
             for (const [i, state] of states.entries()) {
                 const step = `step ${i}, someone else first: ${between}`;
@@ -2429,8 +2404,8 @@ describe('sign-out', () => {
         expect(server.calls).toHaveLength(sent);
         expect(sync.status().state).toBe('signedOut');
 
-        // Lần sửa của trang cũ vẫn là của tài khoản cũ, không đi lên tài khoản kế tiếp; dữ liệu có
-        // sẵn của trình duyệt thì được coi như ở lần đăng nhập đầu.
+        // Lần sửa của trang cũ là của tài khoản cũ, không đi lên tài khoản kế tiếp; dữ liệu có sẵn
+        // của trình duyệt được coi như ở lần đăng nhập đầu.
         const saved = new Map(storage.data);
         const next = await reopen(8);
         expect([...next.docs.keys()]).toEqual(['shortcuts/default']);
@@ -2468,7 +2443,6 @@ describe('sign-out', () => {
         expect([...storage.data.keys()]).toEqual(['merix.lastSymbol']);
         expect(events).toEqual([]);
 
-        // Một lần sửa thật thì phải nói là nó không được giữ.
         edit(FPT, drawings([line('just drawn')]));
         edit(WS, { a: 2 });
         expect([...storage.data.keys()]).toEqual(['merix.lastSymbol']);
@@ -2507,7 +2481,6 @@ describe('indicator drafts', () => {
             .map((d) => d.body as Draft)
             .map((d) => `${d.name}: ${d.source}`)
             .sort();
-    /** X đã đồng bộ, rồi đổi cả ở đây (`mine`) lẫn trên máy chủ (`theirs`). */
     const clash = async (mine: Partial<Draft> = {}, theirs: Partial<Draft> = {}) => {
         put(1, 'base');
         await start();
@@ -2529,7 +2502,6 @@ describe('indicator drafts', () => {
         expect(there()).toEqual(both);
         expect(local(X).source).toBe('theirs');
         expect(only('conflict')).toEqual([{ type: 'conflict', keys: [X] }]);
-        // Danh sách nháp đang mở thấy cả hai.
         const copy = loadDrafts(storage).find((d) => d.id !== idOf(1))!;
         expect(seen.sort()).toEqual([X, DRAFT_PREFIX + copy.id].sort());
         expect(sync.status()).toMatchObject({ state: 'idle', dirty: 0 });
@@ -2688,7 +2660,6 @@ describe('indicator drafts', () => {
             expect(here()).toEqual([`N1: ${long('m')}`]);
             expect(there()).toEqual([`N1: ${long('t').repeat(3)}`]);
             expect(only('storageFull')).toEqual([{ type: 'storageFull', keys: [X] }]);
-            // Đăng xuất rồi về vẫn còn nguyên.
             expect(await sync.signOut()).toBe(false);
             put(1, long('t'), 3);
             roomy();
@@ -2738,7 +2709,6 @@ describe('indicator drafts', () => {
             expect(here()).toHaveLength(fits + 1);
             expect(gets()).toBeLessThanOrEqual(2);
 
-            // Bản mới trên máy chủ nhỏ hơn nhiều, và giờ thì vừa.
             const missing = [...server.docs.values()].find(
                 (d) => storage.getItem(DRAFT_PREFIX + d.ref.key) === null,
             )!;
@@ -2897,7 +2867,7 @@ describe('indicator drafts', () => {
     });
 
     describe('on two sides at once', () => {
-        /** Một tab hay một máy nữa: bản thứ hai của module, với kho và cửa sổ riêng nếu cần. */
+        /** Bản thứ hai của module, với kho và cửa sổ riêng nếu cần: một tab hay một máy nữa. */
         const second = async (its: MemoryStorage) => {
             vi.resetModules();
             const other = await import('./sync');
@@ -2996,7 +2966,6 @@ describe('indicator drafts', () => {
         expect(there(b)).toEqual(['N3: on both accounts']);
         expect(here()).toEqual(['N3: on both accounts']);
         expect(only('dropped').at(-1)).toEqual({ type: 'dropped', keys: [X] });
-        // Nháp của chính người này thì vẫn lưu được.
         edit(keyOf(2), draft(2, 'mine'));
         edit(keyOf(3), draft(3, 'mine too'));
         await tick(20_000);
@@ -3008,7 +2977,7 @@ describe('indicator drafts', () => {
         const buffer = () => sessionStorage.getItem(EDITOR_BUFFER_KEY);
         beforeEach(() => sessionStorage.clear());
         afterEach(() => sessionStorage.clear());
-        /** Mở một trang trong thẻ này, theo thứ tự của `boot.ts`; trả chữ trình soạn đọc được. */
+        /** Theo thứ tự của `boot.ts`; trả chữ trình soạn đọc được. */
         const open = async (userId: number | null, its?: Server) => {
             sync.stop();
             claimEditorBuffer(userId);
@@ -3079,7 +3048,6 @@ describe('indicator drafts', () => {
 
 describe('two accounts on one browser', () => {
     const OTHER = 8;
-    /** Tab khác đăng nhập tài khoản khác: xoá sạch rồi ghi dữ liệu của nó. */
     const switchAccount = () => {
         storage.clear();
         storage.setItem(WS, '{"b":1}');
@@ -3109,14 +3077,13 @@ describe('two accounts on one browser', () => {
         expect(meta().userId).toBe(ME);
         expect(server.docs.size).toBe(0);
         expect([...server.lists.values()].flatMap((l) => l.symbols)).toEqual([]);
-        // Trang đang giữ dữ liệu cũ trong bộ nhớ phải bỏ nó: danh mục và hình qua sự kiện, còn lại
-        // qua thông báo tải lại.
+        // Trang phải bỏ dữ liệu cũ trong bộ nhớ: danh mục và hình qua sự kiện, còn lại qua thông
+        // báo tải lại.
         expect(seen).toEqual(expect.arrayContaining([LISTS, FPT]));
         expect(local(LISTS).lists).toEqual([list('default')]);
         expect(events).toContainEqual({ type: 'late', keys: [WS] });
 
-        // Phiên của người kia hết giữa chừng: việc chưa gửi của họ được cất, chờ họ về. Trong đó có thể
-        // có việc của một khách dùng máy sau đó, nên phải nói là nó không còn ở đây.
+        // Việc được cất có thể gồm cả việc của một khách dùng máy sau đó, nên phải báo.
         expect(only('dropped')).toEqual([
             { type: 'dropped', keys: expect.arrayContaining([WS, FPT, LISTS]) },
         ]);
@@ -3313,7 +3280,6 @@ describe('two accounts on one browser', () => {
 
     /** B vừa đăng nhập ở tab khác, chưa kéo xong: cookie là của B, dữ liệu trên máy còn của A. */
     const signInElsewhere = () => (server.before = () => fail(401, 'ACCOUNT_MISMATCH'));
-    /** Trang không còn gọi mạng nữa, dù người dùng làm gì. */
     const expectSilent = async () => {
         const sent = server.calls.length;
         edit('merix.shortcuts', { version: 1 });
@@ -3389,7 +3355,6 @@ describe('two accounts on one browser', () => {
         edit(LISTS, lists(list('default', ['FPT'])));
         edit('merix.lastSymbol', 'FPT');
         for (const key of [WS, FPT, LISTS]) expect(storage.getItem(key)).toBeNull();
-        // Khoá không đồng bộ là của trình duyệt.
         expect(local('merix.lastSymbol')).toBe('FPT');
         expect(meta()).toMatchObject({
             userId: OTHER,

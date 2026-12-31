@@ -11,11 +11,6 @@ import {
 } from './helpers/recording-context.js';
 import { makeBars } from './helpers/fixtures.js';
 
-/**
- * What makes the canvas read as TradingView's: volume along the floor of the
- * price pane, a countdown under the last price, a theme-owned grid, a gutter
- * that fits its labels, and the crosshair's date in TradingView's shape.
- */
 describe('the TradingView look', () => {
     let container: HTMLElement;
     let raf: FakeRaf;
@@ -37,7 +32,7 @@ describe('the TradingView look', () => {
 
     function redraw(chart: IChart): void {
         recorder.reset();
-        // Resizing dirties every layer, forcing a full redraw.
+        // Đổi cỡ đánh dấu bẩn mọi lớp.
         chart.resize(WIDTH, HEIGHT);
         raf.tick();
     }
@@ -81,7 +76,7 @@ describe('the TradingView look', () => {
             redraw(chart);
 
             const main = chart.paneRect('main');
-            // Every fill made right after the volume colour was set is a volume bar.
+            // Ô tô ngay sau khi đặt màu khối lượng là cột khối lượng.
             const bars: number[][] = [];
             let volumeColour = false;
             for (const call of recorder.calls) {
@@ -208,7 +203,7 @@ describe('the TradingView look', () => {
             chart.addCandlestickSeries().setData(bars);
             const points = bars.map((bar, index) => ({ index, value: bar.close }));
             chart.addLineSeries({ style: { lineWidth: 3 } }).setPoints(points);
-            // The dark default, picked by hand.
+            // Trùng màu mặc định nền tối nhưng do host đặt.
             chart.addLineSeries({ style: { color: DARK_THEME.line.color } }).setPoints(points);
             chart.setTheme('light');
             redraw(chart);
@@ -231,7 +226,7 @@ describe('the TradingView look', () => {
             chart.addCandlestickSeries().setData(bars);
             redraw(chart);
 
-            // The recording context measures 7px a character; "120,000,000.00" is 14.
+            // Context giả đo 7px mỗi ký tự; "120,000,000.00" có 14 ký tự.
             const axis = chart.paneRect('main');
             expect(WIDTH - (axis.x + axis.width)).toBeGreaterThanOrEqual(14 * 7);
         });
@@ -358,7 +353,7 @@ describe('the TradingView look', () => {
             const label = recorder.callsTo('fillText').find((call) => call.args[0] === formatted);
 
             expect(label).toBeDefined();
-            // In the gutter, not at the plot's left edge.
+            // Trong lề giá, không ở mép trái vùng vẽ.
             const main = chart.paneRect('main');
             expect(Number(label!.args[1])).toBeGreaterThanOrEqual(main.x + main.width);
         });

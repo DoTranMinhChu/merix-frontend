@@ -1,11 +1,9 @@
 import type { BarSeriesStore } from '../data/series-store.js';
 import type { LogicalRange } from '../types.js';
 
-/** Named time-range presets (e.g. "1M", "YTD") and lookups against a bar series. */
-
 export interface TimeRangePreset {
     readonly id: string;
-    /** Milliseconds back from the newest bar, or null for the whole series. */
+    /** Mili giây lùi từ nến mới nhất; null: cả chuỗi. */
     readonly spanMs: number | null;
 }
 
@@ -17,14 +15,14 @@ export const TIME_RANGE_PRESETS: readonly TimeRangePreset[] = [
     { id: '1M', spanMs: 30 * ONE_DAY_MS },
     { id: '3M', spanMs: 91 * ONE_DAY_MS },
     { id: '6M', spanMs: 182 * ONE_DAY_MS },
-    // Year to date is not a span; it is a date, and it is computed below.
+    // YTD bắt đầu ở một ngày chứ không phải một khoảng, tính ở `presetStartTime`.
     { id: 'YTD', spanMs: null },
     { id: '1Y', spanMs: 365 * ONE_DAY_MS },
     { id: '5Y', spanMs: 5 * 365 * ONE_DAY_MS },
     { id: 'ALL', spanMs: null },
 ];
 
-/** The first bar at or after a timestamp, or the nearest end of the series. */
+/** Nến đầu không sớm hơn `time`, kẹp về hai đầu chuỗi; null khi chuỗi rỗng. */
 export function indexAtOrAfter(store: BarSeriesStore, time: number): number | null {
     if (store.length === 0) return null;
 
@@ -41,10 +39,7 @@ export function indexAtOrAfter(store: BarSeriesStore, time: number): number | nu
     return low;
 }
 
-/**
- * The earliest time a preset reaches back to from the newest bar, or null
- * for ALL, which has no start: everything there is.
- */
+/** Null cho ALL. */
 export function presetStartTime(presetId: string, newest: number): number | null {
     if (presetId === 'ALL') return null;
     if (presetId === 'YTD') return Date.UTC(new Date(newest).getUTCFullYear(), 0, 1);
@@ -52,7 +47,7 @@ export function presetStartTime(presetId: string, newest: number): number | null
     return preset?.spanMs == null ? null : newest - preset.spanMs;
 }
 
-/** The logical range a preset asks for, or null when there is nothing to show. */
+/** Null khi chuỗi rỗng hay id lạ. */
 export function rangeForPreset(store: BarSeriesStore, presetId: string): LogicalRange | null {
     if (store.length === 0) return null;
 
@@ -69,6 +64,6 @@ export function rangeForPreset(store: BarSeriesStore, presetId: string): Logical
     const preset = TIME_RANGE_PRESETS.find((candidate) => candidate.id === presetId);
     if (preset?.spanMs == null) return { from: 0, to };
 
-    // `indexAtOrAfter` clamps to the first bar if the preset's span exceeds the series.
+    // `indexAtOrAfter` kẹp về nến đầu khi khoảng dài hơn chuỗi.
     return { from: indexAtOrAfter(store, newest - preset.spanMs) ?? 0, to };
 }
