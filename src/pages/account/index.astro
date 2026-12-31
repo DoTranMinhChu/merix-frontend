@@ -76,7 +76,6 @@ if (Astro.request.method === 'POST') {
             const current = String(form.get('currentPassword') ?? '');
             const res = await changePassword({ token, clientIp }, current, read.password);
             if (res.kind === 'ok') {
-                // Cặp token đang nhớ cho refresh token cũ đã bị thu hồi cùng lúc đổi mật khẩu.
                 const { refresh } = readSession(Astro.cookies);
                 if (refresh) dropRefresh(refresh);
                 saveSession(Astro.cookies, secure, res.data, Astro.locals.profile ?? undefined);
