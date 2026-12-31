@@ -21,6 +21,7 @@ import {
     textProbe,
     visibleCsv,
     workspace,
+    intervalButton,
 } from './chart';
 import { horizontalOverflow } from './overflow';
 
@@ -155,7 +156,8 @@ test('the price axis menu inverts the scale', async ({ page }) => {
 
 test('a 3M timeframe from "Khung khác" draws quarters and survives a reload', async ({ page }) => {
     await open(page);
-    await page.getByRole('button', { name: 'Khung khác, ví dụ 3D, 2W hay 6M' }).click();
+    await intervalButton(page).click();
+    await page.getByRole('menuitem', { name: 'Khung khác, ví dụ 3D, 2W hay 6M' }).click();
     const entry = page.getByRole('textbox', { name: 'Đổi khung thời gian' });
     await entry.fill('3M');
     await entry.press('Enter');

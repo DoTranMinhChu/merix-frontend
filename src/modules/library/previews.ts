@@ -1,20 +1,28 @@
 /**
- * Chín chỉ báo có sẵn ở đầu thư viện: hình nhỏ của mỗi cái vẽ từ giá FPT bốn tháng gần nhất. Chạy ở
+ * Chín chỉ báo có sẵn ở đầu thư viện: hình nhỏ của mỗi cái vẽ từ giá bốn tháng gần nhất của một mã. Chạy ở
  * máy chủ, bằng chính công thức mà biểu đồ dùng, nên hình ở đây và đường trên biểu đồ là một.
  */
 import { compile, run, type CompiledProgram, type RunOutcome } from '@merix/formula';
-import { cachedApiGet } from '@core/api/cache';
-import { SSR_BUDGET_MS } from '@core/api/client';
+import { apiGet, SSR_BUDGET_MS } from '@core/api/client';
+import type { MarketBoard } from '@core/api/marketBoard';
 import type { ChartBarDto, ChartBars } from '@core/api/types';
 import { builtinById, type BuiltinId } from '../../terminal/indicators/registry';
 import type { Category } from '../../library/types';
 
-export const PREVIEW_SYMBOL = 'FPT';
 /** Bốn tháng. */
 const SHOWN = 84;
 /** Đủ dài để EMA 26 ở phiên đầu của hình đã ổn định. */
 const LOADED = 250;
 const HOUR = 3_600_000;
+/** Số mã giữ hình; người xem gõ mã nào cũng được. */
+const KEPT = 100;
+
+/** Mã của các hình khi người xem chưa chọn: khối lượng lớn nhất phiên gần nhất. */
+export const busiest = (board: MarketBoard | null): string =>
+    board?.items.reduce<MarketBoard['items'][number] | null>(
+        (top, item) => ((item.volume ?? 0) > (top?.volume ?? 0) ? item : top),
+        null,
+    )?.symbol ?? 'FPT';
 
 interface Tile {
     readonly id:
@@ -179,16 +187,28 @@ export function drawAll(bars: readonly ChartBarDto[]): Map<string, Stroke[]> {
     );
 }
 
-let last: { bars: readonly ChartBarDto[]; pictures: Map<string, Stroke[]> } | undefined;
+type Pictures = Map<string, Stroke[]>;
+const kept = new Map<string, { at: number; pictures: Pictures }>();
 
-/** Hình của từng chỉ báo. Lần này không lấy được giá thì giữ hình trước; chưa có lần nào thì rỗng. */
-export async function previews(clientIp: string): Promise<Map<string, Stroke[]>> {
-    const res = await cachedApiGet<ChartBars | null>(
-        `/api/v1/chart/${PREVIEW_SYMBOL}/bars?limit=${LOADED}`,
-        { timeoutMs: SSR_BUDGET_MS.optional, clientIp, ttlMs: HOUR },
+/**
+ * Hình của từng chỉ báo trên một mã; `null` là không có mã này hay nó chưa đủ giá. Lần này không lấy được
+ * giá thì giữ hình trước; chưa có lần nào thì rỗng.
+ */
+export async function previews(symbol: string, clientIp: string): Promise<Pictures | null> {
+    const known = kept.get(symbol);
+    if (known && Date.now() - known.at < HOUR) return known.pictures;
+    const res = await apiGet<ChartBars | null>(
+        `/api/v1/chart/${encodeURIComponent(symbol)}/bars?limit=${LOADED}`,
+        SSR_BUDGET_MS.optional,
+        clientIp,
     );
+    if (res.kind === 'error' && res.status === 404) return null;
     const bars = res.kind === 'ok' ? res.data?.bars : null;
-    if (!Array.isArray(bars) || bars.length < 2) return last?.pictures ?? new Map();
-    if (last?.bars !== bars) last = { bars, pictures: drawAll(bars) };
-    return last.pictures;
+    if (!Array.isArray(bars)) return known?.pictures ?? new Map();
+    if (bars.length < 2) return null;
+    const pictures = drawAll(bars);
+    kept.delete(symbol);
+    if (kept.size >= KEPT) kept.delete(kept.keys().next().value!);
+    kept.set(symbol, { at: Date.now(), pictures });
+    return pictures;
 }

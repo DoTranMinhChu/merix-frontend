@@ -662,8 +662,9 @@ export const pageVi = {
     'library.empty': 'Không tìm thấy chỉ báo nào.',
     // Phần có sẵn ở trên có kết quả, phần cộng đồng thì không.
     'library.communityNoMatch': 'Chưa có chỉ báo nào của cộng đồng khớp với tìm kiếm này.',
-    'library.note': (symbol: string) =>
-        `Hình vẽ trên ${symbol}, 4 tháng gần nhất. Bấm một chỉ báo để mở nó trên biểu đồ ${symbol}.`,
+    'library.drawnOn': 'Hình vẽ trên mã',
+    'library.note': '4 tháng gần nhất. Bấm một chỉ báo để mở nó trên biểu đồ.',
+    'library.noSymbol': (symbol: string) => `Không có giá của mã ${symbol}.`,
     'library.builtins': 'Có sẵn trên MERIX',
     'library.community': 'Từ cộng đồng',
     'library.communityEmpty':

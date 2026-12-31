@@ -401,7 +401,8 @@ describe('links that name an indicator', () => {
         expect(notices().textContent).toContain('Đang xem tạm RSI 14');
         expect(notices().textContent).not.toContain('MACD');
         // Một lần lưu khác không kéo chúng theo.
-        fireEvent.click(screen.getByRole('button', { name: 'Nến tuần' }));
+        fireEvent.click(screen.getByRole('button', { name: /^Khung nến/ }));
+        fireEvent.click(screen.getByRole('menuitemradio', { name: 'Nến tuần' }));
         expect(saved().slots[0]).toMatchObject({ timeframe: '1W', indicators: before });
 
         cleanup();

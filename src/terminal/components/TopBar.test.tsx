@@ -74,15 +74,27 @@ function setup(
 }
 
 describe('TopBar', () => {
-    it('the week button sets the active chart to weekly', () => {
+    const intervals = () => screen.getByRole('button', { name: /^Khung nến/ });
+    /** Mở ô nhập khung khác từ menu khung nến. */
+    const openEntry = () => {
+        fireEvent.click(intervals());
+        fireEvent.click(screen.getByRole('menuitem', { name: /^Khung khác/ }));
+    };
+
+    it('the interval menu sets the active chart to weekly', () => {
         const actions = setup({ layout: 'quad', activeSlot: 2 });
-        const week = screen.getByRole('button', { name: 'Nến tuần' });
-        expect(week.getAttribute('aria-pressed')).toBe('false');
-        expect(screen.getByRole('button', { name: 'Nến ngày' }).getAttribute('aria-pressed')).toBe(
-            'true',
-        );
-        fireEvent.click(week);
+        expect(intervals().textContent).toBe('Nến ngày');
+        fireEvent.click(intervals());
+        const items = screen.getAllByRole('menuitemradio');
+        expect(items.map((i) => [i.textContent, i.getAttribute('aria-checked')])).toEqual([
+            ['Nến ngày', 'true'],
+            ['Nến tuần', 'false'],
+            ['Nến tháng', 'false'],
+        ]);
+        fireEvent.click(items[1]!);
         expect(actions.setTimeframe).toHaveBeenCalledWith(2, '1W');
+        expect(screen.queryByRole('menu')).toBeNull();
+        expect(document.activeElement).toBe(intervals());
     });
 
     it('the symbol button names the company and its exchange', async () => {
@@ -94,16 +106,14 @@ describe('TopBar', () => {
         expect(document.querySelector('.symbol-exchange')?.textContent).toBe('HOSE');
     });
 
-    it('a custom timeframe shows as a fourth pressed button', () => {
+    it('a custom timeframe is named on the button', () => {
         setup({ slots: [{ ...DEFAULT_WORKSPACE.slots[0]!, timeframe: '2W' }] });
-        const custom = screen.getByRole('button', { name: 'Nến 2 tuần' });
-        expect(custom.textContent).toBe('2T');
-        expect(custom.getAttribute('aria-pressed')).toBe('true');
+        expect(intervals().textContent).toBe('Nến 2 tuần');
     });
 
-    it('the other-interval button opens the entry box and applies the choice', () => {
+    it('the other-interval item opens the entry box and applies the choice', () => {
         const actions = setup();
-        fireEvent.click(screen.getByRole('button', { name: /^Khung khác/ }));
+        openEntry();
         const box = screen.getByRole('textbox', { name: 'Đổi khung thời gian' });
         fireEvent.input(box, { target: { value: '6m' } });
         fireEvent.keyDown(box, { key: 'Enter' });
@@ -124,12 +134,6 @@ describe('TopBar', () => {
         ));
         api!.openInterval('3');
         expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('3');
-    });
-
-    it('the custom timeframe button opens the box with the current interval', () => {
-        setup({ slots: [{ ...DEFAULT_WORKSPACE.slots[0]!, timeframe: '2W' }] });
-        fireEvent.click(screen.getByRole('button', { name: 'Nến 2 tuần' }));
-        expect(screen.getByRole<HTMLInputElement>('textbox').value).toBe('2W');
     });
 
     it.each(['Escape', 'Enter'])('reopening the box keeps the focus to return to (%s)', (key) => {
@@ -243,25 +247,22 @@ describe('TopBar', () => {
                 root={document.createElement('div')}
             />
         ));
-        const custom = screen.getByRole('button', { name: 'Nến 2 tuần' });
-        custom.focus();
-        fireEvent.click(custom);
-        const box = screen.getByRole('textbox');
+        openEntry();
+        const box = screen.getByRole<HTMLInputElement>('textbox');
+        expect(box.value).toBe('2W');
         fireEvent.input(box, { target: { value: '1W' } });
         fireEvent.keyDown(box, { key: 'Enter' });
-        expect(custom.isConnected).toBe(false);
-        expect(document.activeElement).toBe(screen.getByRole('button', { name: /^Khung khác/ }));
+        expect(intervals().textContent).toBe('Nến tuần');
+        expect(document.activeElement).toBe(intervals());
     });
 
-    it('arrow keys walk the timeframe buttons', () => {
+    it('pressing the interval button again swaps the entry box for the menu', () => {
         setup();
-        const day = screen.getByRole('button', { name: 'Nến ngày' });
-        day.focus();
-        fireEvent.keyDown(day, { key: 'ArrowRight' });
-        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Nến tuần' }));
-        fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' });
-        fireEvent.keyDown(document.activeElement!, { key: 'ArrowLeft' });
-        expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Nến tháng' }));
+        openEntry();
+        fireEvent.pointerDown(intervals());
+        fireEvent.click(intervals());
+        expect(screen.queryByRole('textbox')).toBeNull();
+        expect(screen.getByRole('menu')).toBeTruthy();
     });
 
     it('picks a layout from the grid menu', async () => {
@@ -526,7 +527,7 @@ describe('TopBar folds into "More"', () => {
         ['.tb-item:has(.top-bar-name)', 250],
         ['.tb-item', 70],
         ['.symbol-select', 100],
-        ['.intervals', 90],
+        ['.tb-button.with-text', 124],
         ['.tb-button', 34],
         ['.top-bar-divider', 1],
     ];

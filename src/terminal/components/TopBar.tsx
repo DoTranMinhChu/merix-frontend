@@ -515,6 +515,7 @@ export function TopBar(props: TopBarProps): JSX.Element {
     const tt = terminalT(props.locale);
     const index = () => props.ws.activeSlot;
     const slot = () => props.ws.slots[index()]!;
+    const interval = () => formatTimeframe(slot().timeframe, tt, t).name;
 
     // Tên và sàn của mã trên nút; không lấy được thì nút chỉ hiện mã. Kết quả mang theo mã của nó: lúc mã
     // mới còn đang hỏi, tên của mã cũ không được hiện cạnh mã mới.
@@ -737,7 +738,6 @@ export function TopBar(props: TopBarProps): JSX.Element {
     let openWidth = 0;
     const closePopover = (refocus: boolean) => {
         setOpen(null);
-        // Chọn khung thường thì nút khung tuỳ chỉnh (có thể là chỗ đã mở) bị gỡ: về nút mở ô.
         if (refocus) focusBack(opener, anchor);
     };
     const openPopover = (
@@ -783,7 +783,9 @@ export function TopBar(props: TopBarProps): JSX.Element {
         if (open() === null) return;
         const onOutside = (event: Event) => {
             const target = event.target as Node;
-            if (popover?.contains(target) || anchor?.contains(target)) return;
+            // Nút khung nến mở menu của nó, không tự đóng ô nhập như các nút kia.
+            if (popover?.contains(target)) return;
+            if (open()!.kind !== 'interval' && anchor?.contains(target)) return;
             closePopover(false);
         };
         const onScroll = (event: Event) => {
@@ -804,16 +806,6 @@ export function TopBar(props: TopBarProps): JSX.Element {
             window.removeEventListener('resize', onResize);
         });
     });
-
-    // Mũi tên trái/phải đi giữa các nút khung, vòng lại ở hai đầu.
-    const onTimeframeKey = (event: KeyboardEvent) => {
-        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-        const buttons = [...(event.currentTarget as HTMLElement).querySelectorAll('button')];
-        const at = buttons.indexOf(document.activeElement as HTMLButtonElement);
-        const step = event.key === 'ArrowRight' ? 1 : -1;
-        event.preventDefault();
-        buttons[(at + step + buttons.length) % buttons.length]?.focus();
-    };
 
     return (
         <div ref={(el) => (bar = el)} class="top-bar" role="group" aria-label={tt('toolbar.bar')}>
@@ -840,55 +832,48 @@ export function TopBar(props: TopBarProps): JSX.Element {
             </button>
 
             <span class="top-bar-divider" aria-hidden="true" />
-            <div
-                class="segmented intervals"
-                role="group"
-                aria-label={t('chart.timeframes')}
-                onKeyDown={onTimeframeKey}
-            >
-                <For each={DAILY_TIMEFRAMES}>
-                    {(tf) => (
+            <MenuButton
+                ref={(el) => (intervalButton = el)}
+                class="tb-button with-text"
+                label={`${t('chart.timeframes')}: ${interval()}`}
+                menu={(close) => (
+                    <>
+                        <For each={DAILY_TIMEFRAMES}>
+                            {(tf) => (
+                                <button
+                                    type="button"
+                                    role="menuitemradio"
+                                    class="flyout-item"
+                                    classList={{ active: slot().timeframe === tf }}
+                                    aria-checked={slot().timeframe === tf}
+                                    onClick={() => {
+                                        close();
+                                        props.actions.setTimeframe(index(), tf);
+                                    }}
+                                >
+                                    {t(`chart.tfName.${tf}`)}
+                                </button>
+                            )}
+                        </For>
                         <button
                             type="button"
-                            classList={{ active: slot().timeframe === tf }}
-                            aria-pressed={slot().timeframe === tf}
-                            aria-label={t(`chart.tfName.${tf}`)}
-                            title={t(`chart.tfName.${tf}`)}
-                            onClick={() => props.actions.setTimeframe(index(), tf)}
+                            role="menuitem"
+                            class="flyout-item"
+                            classList={{ active: !isDailyTimeframe(slot().timeframe) }}
+                            onClick={() => {
+                                close();
+                                const tf = slot().timeframe;
+                                openPopover('interval', isDailyTimeframe(tf) ? '' : tf);
+                            }}
                         >
-                            {t(`chart.tf.${tf}`)}
+                            {tt('toolbar.customTimeframe')}
                         </button>
-                    )}
-                </For>
-                <Show when={!isDailyTimeframe(slot().timeframe)}>
-                    <button
-                        type="button"
-                        class="active"
-                        aria-pressed="true"
-                        aria-haspopup="dialog"
-                        onClick={() => openPopover('interval', slot().timeframe)}
-                        aria-label={formatTimeframe(slot().timeframe, tt, t).name}
-                        title={formatTimeframe(slot().timeframe, tt, t).name}
-                    >
-                        {formatTimeframe(slot().timeframe, tt, t).short}
-                    </button>
-                </Show>
-            </div>
-            <button
-                ref={(el) => (intervalButton = el)}
-                type="button"
-                class="tb-button"
-                aria-label={tt('toolbar.customTimeframe')}
-                title={tt('toolbar.customTimeframe')}
-                aria-haspopup="dialog"
-                aria-expanded={open()?.kind === 'interval'}
-                onClick={() => {
-                    if (open()?.kind !== 'interval') return openPopover('interval');
-                    closePopover(false);
-                }}
+                    </>
+                )}
             >
-                <Icon name="plus" size={18} />
-            </button>
+                <span class="tb-text">{interval()}</span>
+                <Icon name="chevronDown" size={12} />
+            </MenuButton>
 
             <Show
                 when={!props.phone}
