@@ -1,5 +1,15 @@
 import { expect, test, type Page } from '@playwright/test';
-import { legendField, open, ready, searchSymbol, seed, stored, workspace } from './chart';
+import {
+    legendField,
+    open,
+    ready,
+    searchSymbol,
+    seed,
+    stored,
+    workspace,
+    intervalButton,
+    pickInterval,
+} from './chart';
 import { horizontalOverflow } from './overflow';
 
 // Trang mã `/asset/[symbol]` ngoài phần biểu đồ: dãy số, các ngăn của mã, địa chỉ cũ, điện thoại.
@@ -161,10 +171,9 @@ test.describe('desktop', () => {
         await open(other, '/asset/VCB');
         const writes = (each: Page) =>
             each.evaluate(() => Number(document.documentElement.dataset.writes ?? 0));
-        const week = (each: Page) => each.getByRole('button', { name: 'Nến tuần', exact: true });
         const before = await writes(other);
-        await week(page).click();
-        await expect(week(other)).toHaveAttribute('aria-pressed', 'true');
+        await pickInterval(page, 'Nến tuần');
+        await expect(intervalButton(other)).toHaveText('Nến tuần');
         await expect(other.locator('[data-slot][data-symbol="VCB"]')).toHaveCount(1);
         const mine = await writes(page);
         await page.waitForTimeout(500);

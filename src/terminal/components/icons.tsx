@@ -141,6 +141,7 @@ const PATHS = {
         </>
     ),
     realtime: () => <path d="M3 3l5 5-5 5M9 3l4 5-4 5" />,
+    chevronDown: () => <path d="M3.5 6L8 10.5 12.5 6" />,
     chevronLeft: () => <path d="M10 3.5L5.5 8l4.5 4.5" />,
     chevronRight: () => <path d="M6 3.5l4.5 4.5L6 12.5" />,
     replay: () => <path d="M13 3L8 8l5 5M8 3L3 8l5 5" />,

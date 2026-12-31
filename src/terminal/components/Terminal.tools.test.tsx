@@ -646,8 +646,10 @@ describe('the formula editor and the command list', () => {
         expect(notices().textContent).toContain(tt('indicators.limit', { max: 12 }));
         setWanted([]);
         expect(notices().textContent).not.toContain(tt('notice.unsaved'));
-        for (const name of ['Nến tuần', 'Nến tháng'])
-            fireEvent.click(screen.getByRole('button', { name }));
+        for (const name of ['Nến tuần', 'Nến tháng']) {
+            fireEvent.click(screen.getByRole('button', { name: /^Khung nến/ }));
+            fireEvent.click(screen.getByRole('menuitemradio', { name }));
+        }
         expect(within(notices()).getAllByText(tt('notice.unsaved'))).toHaveLength(1);
         fireEvent.click(within(notices()).getByRole('button', { name: tt('notice.openSymbol') }));
         expect(assign).toHaveBeenCalledExactlyOnceWith('/asset/FPT');

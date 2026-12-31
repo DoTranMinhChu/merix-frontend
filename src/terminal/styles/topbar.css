@@ -34,8 +34,7 @@
 
 /* Mọi nút trên thanh một dáng: mặt không viền, sáng lên khi rê, như TradingView. */
 .top-bar .tb-button,
-.top-bar .symbol-select,
-.top-bar .segmented button {
+.top-bar .symbol-select {
     display: inline-flex;
     flex: none;
     align-items: center;
@@ -55,8 +54,7 @@
 
 .top-bar .tb-button:hover:enabled,
 .top-bar .tb-button.open,
-.top-bar .symbol-select:hover,
-.top-bar .segmented button:hover {
+.top-bar .symbol-select:hover {
     background: var(--color-line);
 }
 
@@ -65,8 +63,7 @@
     opacity: 0.4;
 }
 
-.top-bar .tb-button[aria-pressed='true'],
-.top-bar .segmented button.active {
+.top-bar .tb-button[aria-pressed='true'] {
     color: var(--color-accent);
 }
 
@@ -115,17 +112,6 @@
     .symbol-select :is(.symbol-name, .symbol-exchange) {
         display: none;
     }
-}
-
-.top-bar .segmented {
-    display: flex;
-    flex: none;
-    align-items: center;
-}
-
-.top-bar .segmented button {
-    min-width: 0;
-    padding: 0 8px;
 }
 
 /* ----------------------------------------------------------------- menus */

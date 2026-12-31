@@ -679,8 +679,9 @@ export const pageEn: PageCatalog = {
     'library.basedOn': 'Based on',
     'library.by': 'by',
     'library.basedOnRemoved': 'Based on a removed indicator',
-    'library.note': (symbol: string) =>
-        `Drawn on ${symbol}, the last 4 months. Pick an indicator to open it on the ${symbol} chart.`,
+    'library.drawnOn': 'Drawn on',
+    'library.note': 'the last 4 months. Pick an indicator to open it on the chart.',
+    'library.noSymbol': (symbol: string) => `No prices for ${symbol}.`,
     'library.builtins': 'Built into MERIX',
     'library.community': 'From the community',
     'library.communityEmpty':

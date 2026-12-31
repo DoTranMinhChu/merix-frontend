@@ -3,18 +3,22 @@
 import { localePath } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
 import { categoryName } from './names';
-import { PREVIEW_SYMBOL, tileCategory, VIEW, type Stroke, type TILES } from './previews';
+import { tileCategory, VIEW, type Stroke, type TILES } from './previews';
 
 interface Props {
     tile: (typeof TILES)[number];
     strokes?: Stroke[];
+    symbol: string;
 }
-const { tile, strokes } = Astro.props;
+const { tile, strokes, symbol } = Astro.props;
 const locale = Astro.locals.locale;
 const t = usePageTranslations(locale);
 ---
 
-<a class="tile" href={localePath(locale, `/asset/${PREVIEW_SYMBOL}#indicator=${tile.link}`)}>
+<a
+    class="tile"
+    href={localePath(locale, `/asset/${encodeURIComponent(symbol)}#indicator=${tile.link}`)}
+>
     <h3>{t(`library.tile.${tile.id}.name`)}</h3>
     <span class="tile-group">{categoryName(t, tileCategory(tile))}</span>
     <p>{t(`library.tile.${tile.id}.text`)}</p>

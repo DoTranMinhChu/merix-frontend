@@ -46,6 +46,15 @@ export async function showWatchlist(page: Page) {
     if ((await button.getAttribute('aria-pressed')) !== 'true') await button.click();
 }
 
+/** Nút khung nến trên thanh biểu đồ; chữ trên nút là khung đang xem. */
+export const intervalButton = (page: Page) =>
+    page.locator('.top-bar').getByRole('button', { name: /^(Khung nến|Timeframe): / });
+
+export async function pickInterval(page: Page, name: string) {
+    await intervalButton(page).click();
+    await page.getByRole('menuitemradio', { name, exact: true }).click();
+}
+
 /** Đổi mã của ô đang chọn bằng ô tìm mã. */
 export async function searchSymbol(page: Page, symbol: string) {
     await page.locator('.top-bar .symbol-select').click();
