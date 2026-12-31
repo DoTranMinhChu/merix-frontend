@@ -1,18 +1,10 @@
-/**
- * Dựa trên broker_intelligence `frontend/src/shortcuts/overrides.ts` (`750b1eb`); đã sửa:
- * `Chord.key` là ký tự gõ ra (theo bố cục bàn phím), tổ hợp đặt sau thắng tổ hợp đặt trước, thêm lưu/đọc
- * `merix.shortcuts` và `conflictsOf`.
- */
 import { isRecord } from '@core/storage';
 import { saveDoc, type SaveOutcome } from '../workspace/saveDoc';
 import { SHORTCUTS, shortcutLabel, type Shortcut, type ShortcutId } from './registry';
 
 export const SHORTCUTS_KEY = 'merix.shortcuts';
 
-/**
- * A key combination, as data rather than a predicate: a chord a reader typed is exactly the keys
- * they held.
- */
+/** Dữ liệu chứ không phải hàm kiểm: đúng các phím người dùng đã giữ. */
 export interface Chord {
     /** Ký tự gõ ra, chữ thường (`k`, `1`, `?`); phím không ra ký tự thì là `code` (`End`, `F2`). */
     readonly key: string;
@@ -27,7 +19,7 @@ export interface Chord {
 /** Thứ tự khoá là thứ tự đặt: hai tổ hợp trùng nhau thì cái sau thắng. */
 export type ShortcutOverrides = Readonly<Partial<Record<ShortcutId, Chord>>>;
 
-/** The modifier keys alone are not a chord; they are half of one. */
+/** Riêng phím bổ trợ chưa thành một tổ hợp. */
 const BARE_MODIFIERS = new Set(['Control', 'Meta', 'Alt', 'AltGraph', 'Shift']);
 
 const PUNCTUATION: Readonly<Record<string, string>> = {
@@ -45,9 +37,8 @@ const PUNCTUATION: Readonly<Record<string, string>> = {
 };
 
 /**
- * Ký tự của phím, để ghi, khớp, hiện và so trùng cùng một dạng. Theo ký tự gõ ra nên đúng bố cục
- * bàn phím; chỉ dùng vị trí phím khi không có ký tự, hay khi Option trên Mac (hoặc AltGr) đổi ký
- * tự thành "¬", "†" (K-44): vị trí ấy đọc theo bàn phím US.
+ * Theo ký tự gõ ra nên đúng bố cục bàn phím. Chỉ dùng vị trí phím (bàn phím US) khi không có ký tự,
+ * hay khi Option trên Mac (AltGr) đổi ký tự thành "¬", "†".
  */
 function keyOf(event: KeyboardEvent): string {
     const { key, code = '' } = event;
@@ -57,7 +48,7 @@ function keyOf(event: KeyboardEvent): string {
     return PUNCTUATION[code] ?? code;
 }
 
-/** What the reader just pressed, or null while they are still holding a modifier alone. */
+/** `null` khi mới giữ riêng phím bổ trợ. */
 export function chordFromEvent(event: KeyboardEvent): Chord | null {
     const key = BARE_MODIFIERS.has(event.key) ? '' : keyOf(event);
     if (key === '') return null;
@@ -71,7 +62,7 @@ export function chordFromEvent(event: KeyboardEvent): Chord | null {
     };
 }
 
-/** Whether an event is exactly a chord — the same key and no more, no fewer, modifiers. */
+/** Đúng phím ấy và đúng các phím bổ trợ, không thừa không thiếu. */
 export function matchesChord(chord: Chord, event: KeyboardEvent): boolean {
     return (
         keyOf(event) === chord.key &&
@@ -89,17 +80,13 @@ const ARROWS: Readonly<Record<string, string>> = {
     ArrowDown: '↓',
 };
 
-/**
- * Phím đang dùng của phím tắt `id`, ghi như hộp phím tắt (⌘K trên Mac): tổ hợp người dùng đặt, không
- * thì phím mặc định; `undefined` khi không có phím tắt ấy.
- */
+/** Phím đang dùng, ghi như hộp phím tắt (⌘K trên Mac); `undefined` khi không có phím tắt ấy. */
 export function keysFor(id: string, overrides: ShortcutOverrides): string | undefined {
     const own = overrides[id as ShortcutId];
     const keys = own ? describeChord(own) : SHORTCUTS.find((each) => each.id === id)?.keys;
     return keys === undefined ? undefined : shortcutLabel({ keys });
 }
 
-/** How a chord reads in the shortcuts dialog. */
 export function describeChord(chord: Chord): string {
     const parts: string[] = [];
     if (chord.ctrl) parts.push('Ctrl');
@@ -111,11 +98,8 @@ export function describeChord(chord: Chord): string {
 }
 
 /**
- * Whether a shortcut fires for this event, honouring the reader's own remapping.
- *
- * A shortcut with its own override answers only to that chord — the default is gone. A shortcut
- * with no override gives way once some other shortcut has claimed its chord; between two overrides
- * the one set later wins.
+ * Phím tắt đã đặt lại chỉ nhận tổ hợp mới. Phím tắt còn mặc định nhường khi tổ hợp của nó đã thuộc
+ * phím tắt khác; giữa hai lần đặt thì cái sau thắng.
  */
 export function resolveShortcut(
     shortcut: Pick<Shortcut, 'id' | 'match'>,

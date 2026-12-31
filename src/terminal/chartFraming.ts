@@ -1,20 +1,20 @@
 /**
- * Khung nhìn của một ô: đặt theo mốc, tới ngày, giữ khung người dùng khi nạp lại, và quyết định lần
- * đổi khung nào là của người dùng để phát cho ô liên kết.
+ * Đặt khung nhìn theo mốc, tới ngày, giữ khung khi nạp lại, và quyết định lần đổi khung nào là của
+ * người dùng để phát cho ô liên kết.
  */
 import type { IChart, NavigationResult } from '@merix/chart';
 import type { ChartSlot } from './workspace/storage';
 
 export type TimeRange = { from: number; to: number };
 
-/** Khung người dùng đang xem (chỉ số nến logic) và số nến lúc ấy, để nạp lại giữ nguyên. */
+/** Khung (chỉ số nến logic) và số nến lúc ấy, để nạp lại giữ nguyên. */
 export interface Keep {
     count: number;
     from: number;
     to: number;
 }
 
-/** Các lần đổi khung trong lúc lượt đặt khung thứ hai chờ engine tải trang (theo thời gian nến). */
+/** Các lần đổi khung trong lúc chờ engine tải trang (theo thời gian nến). */
 interface Flight {
     moves: number;
     before: TimeRange | null;
@@ -53,7 +53,7 @@ export function createFraming(chart: IChart, host: FramingHost) {
     };
     const listeners = new Set<(range: TimeRange) => void>();
 
-    /** Phát mỗi khung hình khi kéo: đọc hai nến mép, không chép cả mảng. */
+    /** Đường nóng khi kéo: đọc hai nến mép, không chép cả mảng. */
     function timeRange(): TimeRange | null {
         const count = chart.barCount();
         if (count === 0) return null;
@@ -66,13 +66,15 @@ export function createFraming(chart: IChart, host: FramingHost) {
         const range = timeRange();
         if (range) for (const cb of listeners) cb(range);
     };
-    /** Đặt khung theo thời gian nến; mốc trước nến đầu thì lấy nến đầu. */
+    /** Mốc trước nến đầu thì lấy nến đầu. */
     const showTimeRange = ({ from, to }: TimeRange) => {
         if (chart.barCount() === 0) return;
         const at = (time: number) => Math.max(0, host.barIndexAt(time));
         chart.timeScale().setVisibleLogicalRange({ from: at(from) - 0.5, to: at(to) + 0.5 });
     };
-    /** Trong lúc chạy `run`, `userView` là null: nạp lại giữa chừng đặt lại mốc, không giữ khung dở. */
+    /**
+     * Trong lúc chạy `run`, `userView` là null: nạp lại giữa chừng đặt lại mốc, không giữ khung dở.
+     */
     async function whileFraming<T>(run: () => Promise<T>): Promise<T> {
         state.framing++;
         try {
@@ -85,8 +87,7 @@ export function createFraming(chart: IChart, host: FramingHost) {
         await whileFraming(() => chart.applyRangePreset(preset));
     };
     /**
-     * Lệnh đi tới chỗ khác trong lúc nạp thắng lần kéo trước đó, và thay lượt đặt khung theo mốc: khung
-     * lúc nạp xong là của người dùng.
+     * Lệnh đi tới chỗ khác trong lúc nạp thắng lần kéo trước đó và thay lượt đặt khung theo mốc.
      */
     const dropFlight = () => {
         if (!state.flight) return;
@@ -113,12 +114,12 @@ export function createFraming(chart: IChart, host: FramingHost) {
         showTimeRange,
         frame,
         /**
-         * Đặt khung theo mốc trong khi engine tải thêm trang tới khi phủ mốc. Trong lúc chờ, người dùng
-         * có thể kéo: engine chỉ đặt khung ở cuối lượt, nên lần đổi khung cuối là của engine và lần ngay
-         * trước nó là chỗ người dùng kéo tới. Trả khung ấy lại.
+         * Đặt khung theo mốc trong khi engine tải thêm trang tới khi phủ mốc. Engine chỉ đặt khung
+         * ở cuối lượt, nên lần đổi khung cuối là của engine và lần ngay trước nó là chỗ người dùng
+         * kéo tới: trả khung ấy lại.
          *
-         * shortcut: người dùng kéo trúng đúng khung của mốc thì không nhận ra lần kéo; nâng cấp khi
-         * engine phân biệt khung do lệnh đặt với khung do người dùng kéo.
+         * shortcut: người dùng kéo trúng đúng khung của mốc thì không nhận ra; nâng cấp khi engine
+         * phân biệt khung do lệnh đặt với khung do người dùng kéo.
          */
         async framePaging(preset: ChartSlot['range']): Promise<void> {
             const load = host.loadId();
@@ -151,7 +152,6 @@ export function createFraming(chart: IChart, host: FramingHost) {
             state.quiet = false;
             return true;
         },
-        /** Đổi nến hay khung mà không phát gì. */
         silently(run: () => void): void {
             const was = state.quiet;
             state.quiet = true;

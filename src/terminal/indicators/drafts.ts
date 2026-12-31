@@ -1,9 +1,6 @@
 /**
- * Bản nháp chỉ báo của người dùng, mỗi nháp một khoá `merix.customIndicators.<id>`. Khi đã đăng nhập,
- * mỗi nháp là một tài liệu của tài khoản (xem `src/account`).
- *
- * Không import Solid hay engine biểu đồ: `account/units.ts`, dùng cả ở proxy phía máy chủ, import file
- * này.
+ * Mỗi nháp một khoá `merix.customIndicators.<id>`. Không import Solid hay engine: proxy phía máy
+ * chủ cũng dùng file này.
  */
 import { isRecord, parseJson } from '@core/storage';
 import { announceWrite, LOCAL_WRITE_EVENT } from '../../account/announce';
@@ -12,13 +9,13 @@ import { uuid } from '../ids';
 export const DRAFT_PREFIX = 'merix.customIndicators.';
 /** `sessionStorage`: chữ đang gõ mà chưa lưu, không đồng bộ. */
 export { EDITOR_BUFFER_KEY } from '../../account/editorBuffer';
-/** Chỉ chặn lúc tạo nháp mới: đồng bộ có thể mang về nhiều hơn, và không nháp nào bị bỏ vì thế. */
+/** Chỉ chặn lúc tạo nháp mới; đồng bộ có thể mang về nhiều hơn. */
 export const MAX_DRAFTS = 100;
 export const DRAFT_ID = /^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
 
 /** Cùng giá trị với `MAX_SOURCE_BYTES` của `terminal/formula/protocol.ts`. */
 const MAX_SOURCE_BYTES = 65_536;
-/** Dưới trần 1 MiB mỗi tài liệu của tài khoản, như `MAX_DOC_BYTES` của hình vẽ. */
+/** Dưới trần 1 MiB mỗi tài liệu của máy chủ. */
 const MAX_DOC_BYTES = 1_000_000;
 const MAX_NAME = 60;
 
@@ -42,11 +39,11 @@ export interface Draft {
 }
 export type DraftOrigin = NonNullable<Draft['derivedFrom']>;
 
-// Theo điểm mã và NFC, như tên bộ chỉ báo (`sets.ts`).
+// Cắt theo điểm mã, sau khi chuẩn hoá NFC.
 const cut = (name: string, max: number) => Array.from(name).slice(0, max).join('').trim();
 const cleanName = (name: string) => cut(name.normalize('NFC').trim(), MAX_NAME);
 
-/** `null` hay vắng là không có; đúng các trường và kiểu thì là bản ghi đó, còn lại là hỏng. */
+/** `null` hay vắng là không có; thiếu trường hay sai kiểu là hỏng. */
 function link<T>(value: unknown, fields: Record<keyof T & string, 'number' | 'string'>) {
     if (value === null || value === undefined) return null;
     if (!isRecord(value)) return undefined;
@@ -122,8 +119,8 @@ export function loadDrafts(storage: Storage | null): Draft[] {
 }
 
 /**
- * Bản đang lưu khi nó không còn là bản đã mở (`openedAt` là `updatedAt` lúc mở; `null`: nháp chưa từng
- * lưu): tab khác hay thiết bị khác vừa đổi nó, và `saveDraft` sẽ đè lên. `null` khi không có bản nào khác.
+ * Bản đang lưu khi nó khác bản đã mở (`openedAt` là `updatedAt` lúc mở; `null`: chưa từng lưu), tức
+ * nơi khác vừa đổi nó. Không thì `null`.
  */
 export function changedDraft(
     id: string,
@@ -136,10 +133,7 @@ export function changedDraft(
 
 const byteLength = (text: string) => new TextEncoder().encode(text).length;
 
-/**
- * Lưu, đóng dấu `updatedAt` lúc này. Ghi đè bản đang có mà không so: người gọi giữ nháp trong bộ nhớ
- * phải hỏi `changedDraft` trước.
- */
+/** Ghi đè mà không so: người gọi giữ nháp trong bộ nhớ phải hỏi `changedDraft` trước. */
 export function saveDraft(
     draft: Draft,
     storage: Storage | null,
@@ -161,8 +155,8 @@ export function saveDraft(
         announceWrite(key);
         const now = storage.getItem(key);
         if (now === json) return 'saved';
-        // Đồng bộ nghe thông báo trên và xoá lần ghi mà nó không ghi được chủ (`markEdit` ở
-        // `account/sync.ts`). Bản cũ thì phải còn; không báo, vì với đồng bộ nó chưa hề đổi.
+        // `markEdit` (`account/sync.ts`) vừa xoá bản không ghi được chủ. Trả lại bản cũ, không báo
+        // vì với đồng bộ nó chưa hề đổi.
         if (now === null && old !== null) storage.setItem(key, old);
         return 'failed';
     } catch {
@@ -202,7 +196,7 @@ export function newDraft(init: {
     };
 }
 
-/** Tên cho một bản sao, không trùng `taken` (không phân biệt hoa thường). */
+/** Tên không trùng `taken`, không phân biệt hoa thường. */
 export function copyName(name: string, taken: readonly string[]): string {
     const keyOf = (text: string) => cleanName(text).toLocaleLowerCase('vi');
     const used = new Set(taken.map(keyOf));
@@ -218,8 +212,7 @@ const contentOf = ({ source, params }: Draft) =>
     JSON.stringify([source, Object.entries(params).sort(([a], [b]) => (a < b ? -1 : 1))]);
 
 /**
- * Id suy từ chữ, dạng UUID v8. Trùng id giữa hai nội dung khác nhau không làm mất gì: người gọi so nội
- * dung (xem `splitConflict`), nên FNV-1a là đủ.
+ * UUID v8 suy từ chữ bằng FNV-1a. Trùng id không mất gì vì người gọi so nội dung (`splitConflict`).
  */
 function idFrom(text: string): string {
     const h = [0x811c9dc5, 0x01000193, 0x9e3779b9, 0x85ebca6b]
@@ -234,12 +227,10 @@ function idFrom(text: string): string {
 }
 
 /**
- * Hai bản của một nháp khác nhau: bản trên máy thành một nháp mới, bản máy chủ giữ id cũ. null khi mã
- * và tham số giống nhau, hay khi bản trên máy không đọc được.
- *
- * Id mới suy từ id cũ và nội dung: tách lại sau khi bị ngắt giữa chừng, ở hai tab hay ở hai máy cũng
- * ra đúng nháp đó, không đẻ thêm bản. Id ấy đang giữ nội dung khác (người dùng đã sửa bản tách lần
- * trước) thì gọi lại với bản đang có làm `remoteRaw`, bản vừa tách làm `localRaw`.
+ * Bản trên máy thành nháp mới, bản máy chủ giữ id cũ. `null` khi hai bản giống nhau hay bản trên
+ * máy không đọc được.
+ * Id mới suy từ id cũ và nội dung, nên tách lại ở tab hay máy khác không đẻ thêm bản. Id ấy đang
+ * giữ nội dung khác thì gọi lại với bản đang có làm `remoteRaw`, bản vừa tách làm `localRaw`.
  */
 export function splitConflict(
     remoteRaw: string,
@@ -252,7 +243,7 @@ export function splitConflict(
     return { ...mine, id, name: copyName(mine.name, taken) };
 }
 
-/** Báo id của nháp vừa được ghi hay xoá: ở trang này, ở tab khác, hay do đồng bộ. */
+/** Báo id của nháp vừa được ghi hay xoá, kể cả từ tab khác hay do đồng bộ. */
 export function onDraftsChange(cb: (id: string) => void): () => void {
     const tell = (key: string | null) => {
         const id = key?.startsWith(DRAFT_PREFIX) ? key.slice(DRAFT_PREFIX.length) : '';

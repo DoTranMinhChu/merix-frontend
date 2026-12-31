@@ -1,7 +1,4 @@
-/**
- * Bàn phím của terminal: bảng việc theo phím tắt, gõ để tìm, và một trình nghe `keydown` ở
- * `document`. Gọi trong component (`onCleanup` gỡ trình nghe).
- */
+/** Gọi trong component: `onCleanup` gỡ trình nghe. */
 import { onCleanup, type Accessor } from 'solid-js';
 import type { ChartCell } from '../chartCell';
 import { OPEN_EVENT } from '../components/MenuButton';
@@ -24,9 +21,7 @@ export interface KeyboardDeps {
     /** Thẻ của điện thoại. */
     onTab(tab: 'indicators' | 'watchlist' | 'chart'): void;
     openBrowser(opener: HTMLElement | null): void;
-    /** Mở hộp "Tới ngày" của ô đang chọn. */
     openGoToDate(): void;
-    /** Mở lớp chọn nến phát lại của ô đang chọn. */
     openReplay(): void;
     notices: Pick<NoticeStore, 'push'>;
     browserOpen: Accessor<boolean>;
@@ -35,17 +30,12 @@ export interface KeyboardDeps {
     overrides: Accessor<ShortcutOverrides>;
     popovers(): PopoverApi | undefined;
     chartActions: Pick<ChartActions, 'copyImage' | 'exportCsv' | 'dataWindow'>;
-    /** Bảng lệnh (Ctrl/Cmd+K). */
     commandsOpen: Accessor<boolean>;
     openCommands(): void;
-    /**
-     * Hộp modal khác (tới ngày, cài đặt biểu đồ) đang mở, kể cả khi chunk còn tải: phím không tới
-     * biểu đồ khuất sau nền tối.
-     */
+    /** Kể cả khi chunk còn tải: phím không tới biểu đồ khuất sau nền tối. */
     dialogOpen: Accessor<boolean>;
 }
 
-/** Việc trên biểu đồ của `Terminal`, cho phím tắt, thanh trên và bảng lệnh. */
 export interface ChartActions {
     copyImage(): void;
     screenshot(): void;
@@ -53,9 +43,7 @@ export interface ChartActions {
     dataWindow(): void;
 }
 
-/**
- * Trả về việc của các phím tắt đã nối, cho bảng lệnh; hộp phím tắt chỉ liệt kê các id này.
- */
+/** Trả về việc của các phím tắt đã nối; hộp phím tắt chỉ liệt kê các id này. */
 export function bindKeyboard(deps: KeyboardDeps): Partial<Record<ShortcutId, () => void>> {
     const { ws, actions, mode } = deps;
     const cell = () => deps.cells.get(ws.activeSlot);
@@ -66,7 +54,9 @@ export function bindKeyboard(deps: KeyboardDeps): Partial<Record<ShortcutId, () 
         if (scaleLocked(slot)) deps.notices.push('scale.lockedByCompare');
         else actions.setSlot(ws.activeSlot, toggleScaleMode(slot, next));
     };
-    /** Home/End chỉ của biểu đồ khi tiêu điểm ở trang trống hay ô (không ở menu, hộp, danh sách). */
+    /**
+     * Home/End chỉ của biểu đồ khi tiêu điểm ở trang trống hay ô (không ở menu, hộp, danh sách).
+     */
     const onChart = (target: EventTarget | null) => {
         const el = target as Element;
         return (
@@ -88,7 +78,7 @@ export function bindKeyboard(deps: KeyboardDeps): Partial<Record<ShortcutId, () 
         goToRealtime: (e) => onChart(e.target) && void cell()?.toLatest(),
         goToStart: (e) => onChart(e.target) && void cell()?.toStart(),
         help: () => deps.setHelp(true),
-        // Không chồng lên hộp modal khác (tới ngày…); `onKey` đã chặn Ctrl/Cmd+K của trình duyệt.
+        // Không chồng lên hộp modal khác; `onKey` đã chặn Ctrl/Cmd+K của trình duyệt.
         commandPalette: () => {
             if (document.querySelector('[aria-modal="true"]')) return;
             // Đóng menu đang mở trước khi dựng hộp: Esc đầu tiên là của hộp, tiêu điểm về nút menu.
@@ -132,7 +122,7 @@ export function bindKeyboard(deps: KeyboardDeps): Partial<Record<ShortcutId, () 
         dataWindow: deps.chartActions.dataWindow,
     };
 
-    // Gõ để tìm: chỉ khi tiêu điểm ở trang trống hay ô biểu đồ, không ở hộp hay menu trong ô.
+    // Chỉ khi tiêu điểm ở trang trống hay ô biểu đồ, không ở hộp hay menu trong ô.
     const typeToSearch = (e: KeyboardEvent) => {
         if (e.ctrlKey || e.metaKey || e.altKey || inField(e.target)) return;
         const target = e.target as Element;
@@ -153,7 +143,7 @@ export function bindKeyboard(deps: KeyboardDeps): Partial<Record<ShortcutId, () 
         const found = shortcutFor(e, (s, event) => resolveShortcut(s, deps.overrides(), event));
         // Ctrl/Cmd+K là của trang ở mọi nơi, kể cả khi hộp bên dưới không mở bảng lệnh.
         if (found?.id === 'commandPalette') e.preventDefault();
-        // Hộp modal (bảng lệnh, chỉ báo, phím tắt): phím không tới biểu đồ khuất sau nền tối.
+        // Phím không tới biểu đồ khuất sau nền tối của hộp modal.
         if (deps.commandsOpen() || deps.dialogOpen()) return;
         if (deps.browserOpen()) {
             if (found?.id === 'indicatorSearch') e.preventDefault();

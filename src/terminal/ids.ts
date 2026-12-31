@@ -1,8 +1,6 @@
 /**
- * UUID v4 cho mã hình, mã nhóm, phiên bản chỉ báo và bộ chỉ báo. Nằm ngoài `drawings/` để trang mã
- * cũng import được (`asset.imports.test.ts`).
- * `crypto.randomUUID` chỉ có trong ngữ cảnh an toàn (https, localhost): trang http thường thì dựng
- * UUID v4 từ `crypto.getRandomValues`, hàm có ở mọi ngữ cảnh.
+ * UUID v4. `crypto.randomUUID` chỉ có trong ngữ cảnh an toàn; trang http thường thì dựng từ
+ * `crypto.getRandomValues`.
  */
 export function uuid(): string {
     if (typeof crypto.randomUUID === 'function') return crypto.randomUUID();

@@ -1,10 +1,3 @@
-/**
- * Dựa trên broker_intelligence `frontend/src/indicators/recents.ts` và `favouriteIndicators` của
- * workspace BI (`750b1eb`); đã sửa: khoá `merix.indicatorFavourites`, `merix.indicatorRecents`, giá
- * trị bọc `{ version: 1, ids }`, id lạ bị bỏ, kho ghi không được thì giữ danh sách trong bộ nhớ.
- *
- * Ưa thích và gần đây là thói quen của máy này, không thuộc bố cục: nằm ngoài `merix.workspace`.
- */
 import { quietly } from '../../account/announce';
 import { saveDoc } from '../workspace/saveDoc';
 import { isBuiltinId, type BuiltinId } from './registry';
@@ -54,7 +47,7 @@ export function loadFavouriteIndicators(storage: Storage | null): BuiltinId[] {
     return readIds(storage, FAVOURITE_INDICATORS_KEY);
 }
 
-/** Gắn hay bỏ sao một chỉ báo; trả danh sách mới (theo thứ tự gắn), đã lưu. */
+/** Trả danh sách mới (theo thứ tự gắn), đã lưu. */
 export function toggleFavouriteIndicator(id: BuiltinId, storage: Storage | null): BuiltinId[] {
     const current = readIds(storage, FAVOURITE_INDICATORS_KEY);
     const next = current.includes(id) ? current.filter((each) => each !== id) : [...current, id];
@@ -65,7 +58,7 @@ export function loadRecentIndicators(storage: Storage | null): BuiltinId[] {
     return readIds(storage, RECENT_INDICATORS_KEY).slice(0, RECENT_LIMIT);
 }
 
-/** Đưa `id` lên đầu (mới nhất trước, không trùng, tối đa 8); trả danh sách mới, đã lưu. */
+/** Mới nhất trước, không trùng; trả danh sách mới, đã lưu. */
 export function pushRecentIndicator(id: BuiltinId, storage: Storage | null): BuiltinId[] {
     const rest = loadRecentIndicators(storage).filter((each) => each !== id);
     return writeIds(storage, RECENT_INDICATORS_KEY, [id, ...rest].slice(0, RECENT_LIMIT));

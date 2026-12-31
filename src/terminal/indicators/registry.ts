@@ -1,6 +1,3 @@
-// Dựa trên broker_intelligence `frontend/src/indicators/registry.ts` (`750b1eb`); đã sửa: 30 mục của
-// MERIX (bỏ 4 mục `legacy` và VWAP; thêm Khối lượng, CMF, Envelope, Aroon, Stochastic RSI), bỏ
-// `placement`, `alert`, `intradayOnly` và chỉ báo tự viết, `labelKey` theo catalog terminal.
 import type { TerminalKey } from '../i18n/vi';
 import {
     AROON,
@@ -66,14 +63,13 @@ export type BuiltinId =
     | 'donchian'
     | 'keltner';
 
-/** Các thẻ của trình duyệt chỉ báo (khoá `indicators.tab.<nhóm>`). */
 export type IndicatorCategory = 'trend' | 'momentum' | 'volatility' | 'volume';
 
 export interface IndicatorDef {
     readonly id: BuiltinId;
     /** Luôn là `indicator.<id>`. */
     readonly labelKey: TerminalKey;
-    /** Tên tắt trên chú giải ("SMA"), không dịch. */
+    /** Tên tắt trên chú giải, không dịch. */
     readonly short: string;
     readonly category: IndicatorCategory;
     /** Màu ô mẫu ở dòng trình duyệt; màu từng đường do công thức chọn. */
@@ -82,15 +78,15 @@ export interface IndicatorDef {
     readonly source: string | null;
     /** Input có giá trị hiện sau tên tắt: `['length']` cho "SMA 20". */
     readonly argsInShort?: readonly string[];
-    /** Thêm vào khi chưa chọn khung thì vào khung khối lượng (Vol MA). */
+    /** Chưa chọn khung thì vào khung khối lượng. */
     readonly onVolume?: true;
-    /** Engine vẽ hồ sơ khối lượng; công thức chỉ khai báo input (VPVR). */
+    /** Engine vẽ hồ sơ khối lượng; công thức chỉ khai báo input. */
     readonly volumeProfile?: true;
 }
 
 type Entry = Omit<IndicatorDef, 'labelKey'>;
 
-// Thứ tự là thứ tự hiện trong trình duyệt: theo nhóm, nhóm khối lượng trước.
+// Thứ tự là thứ tự hiện trong trình duyệt.
 const ENTRIES = [
     { id: 'volume', short: '', category: 'volume', color: '#16c784', source: null },
     {
@@ -213,7 +209,6 @@ const ENTRIES = [
         id: 'rsi',
         short: 'RSI',
         category: 'momentum',
-        // Màu RSI 14 của trang mã từ 1a, để trang mã không đổi màu khi chuyển sang danh mục này.
         color: '#22C7E5',
         source: rsiFormula(14, '#22C7E5'),
         argsInShort: ['length'],
@@ -316,7 +311,7 @@ const ENTRIES = [
     },
 ] as const satisfies readonly Entry[];
 
-/** 30 chỉ báo dựng sẵn. `labelKey` suy từ id, nên id thiếu khoá catalog là lỗi kiểu. */
+/** `labelKey` suy từ id, nên id thiếu khoá catalog là lỗi kiểu. */
 export const BUILTINS: readonly IndicatorDef[] = ENTRIES.map((entry) => ({
     ...entry,
     labelKey: `indicator.${entry.id}` satisfies TerminalKey,

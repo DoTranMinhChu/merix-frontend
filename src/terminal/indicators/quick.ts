@@ -1,7 +1,4 @@
-/**
- * Bảy chỉ báo có id cố định: bộ mặc định của một ô mới, và những gì workspace v1 đã lưu dưới dạng
- * `QuickId` (chuyển bằng `quickInstance`).
- */
+/** `QuickId` cũng là dạng workspace v1 đã lưu (chuyển bằng `quickInstance`). */
 import type { IndicatorInstance } from './instance';
 
 export type QuickId = 'ma20' | 'ma50' | 'ma200' | 'ema20' | 'bbands' | 'rsi14' | 'volume';
@@ -37,7 +34,9 @@ const INSTANCES: Readonly<Record<QuickId, IndicatorInstance>> = {
     rsi14: { id: 'rsi:rsi14', defId: 'rsi' },
 };
 
-/** Bản sao mới mỗi lần: store của terminal sửa đối tượng tại chỗ, không được chạm bảng dùng chung. */
+/**
+ * Bản sao mới mỗi lần: store của terminal sửa đối tượng tại chỗ, không được chạm bảng dùng chung.
+ */
 export function quickInstance(id: QuickId): IndicatorInstance {
     return structuredClone(INSTANCES[id]);
 }

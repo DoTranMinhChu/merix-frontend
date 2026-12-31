@@ -1,25 +1,3 @@
-// Dựa trên broker_intelligence `frontend/src/indicators/catalogue.ts` (`750b1eb`), chép ngày
-// 21/12/2026 và định dạng theo prettier của MERIX; đã sửa (kế hoạch 1d): xoá `VWAP` (trên nến ngày
-// luôn trống), `PIVOTS` lấy mốc tháng dương lịch trước thay phiên trước, thêm `ENVELOPE`, `AROON`,
-// `STOCH_RSI`, `CMF`.
-
-/**
- * The built-in indicators, written in the product's own formula language.
- *
- * Written rather than coded, so a broker can open one, change it and save it
- * as their own — nothing here could not have been typed by a user — and so
- * panes, bands, reference lines and multiple plots, which already work for a
- * formula, do not need a second implementation in TypeScript.
- *
- * Every entry declares its inputs, so the settings dialog offers them without
- * knowing anything about the indicator.
- */
-
-/*
- * Colours are left to the formula, not to the list, because an indicator that
- * draws three lines needs three and the row only shows one.
- */
-
 export const MOVING_AVERAGES = `indicator("WMA", overlay = true)
 input length = int(20, min = 1)
 input src = source(close)
@@ -98,13 +76,7 @@ input src = source(close)
 plot(wilders(src, length), title = "Wilders", color = "#F97316")
 `;
 
-/*
- * SMA, EMA and RSI shipped as TypeScript before the formula language did.
- * Written as formulas now so they take a `source` like every other built-in
- * (an SMA of Volume needs no second implementation); the language's own
- * functions seed exactly as the old code did, which the parity test pins.
- * The length default and colour vary per catalogue entry, hence builders.
- */
+/* Hàm dựng vì độ dài mặc định và màu đổi theo từng mục của danh mục. */
 export const smaFormula = (
     length: number,
     color: string,
@@ -135,11 +107,6 @@ hline(50, title = "Middle", color = "#64748B", lineStyle = "dotted")
 hline(30, title = "Oversold", color = "#64748B", lineStyle = "dashed")
 `;
 
-/*
- * WP-13: what a trader expects to find. Each is checked against a plain
- * reimplementation in frontend/test/catalogue.test.ts.
- */
-
 export const VOLUME_MA = `indicator("Volume MA", overlay = false)
 input length = int(20, min = 1)
 input src = source(volume)
@@ -150,8 +117,7 @@ export const OBV = `indicator("OBV", overlay = false)
 plot(cum(sign(change(close)) * volume), title = "OBV", color = "#38BDF8")
 `;
 
-// As a share of the whole flow, so a window with no falling flow reads 100
-// (the ratio form divides by zero there); a gap only when nothing traded.
+// Tính theo phần của cả dòng tiền: không có dòng giảm thì ra 100, không chia cho 0.
 export const MFI = `indicator("MFI", overlay = false)
 input length = int(14, min = 1)
 tp = (high + low + close) / 3
@@ -217,15 +183,8 @@ input maximum = float(0.2, min = 0.01)
 plot(sar(start, increment, maximum), title = "SAR", color = "#F472B6", style = "dots")
 `;
 
-/*
- * TradingView's: the leading spans and their cloud are drawn 25 bars ahead
- * (displacement 26 counts the bar itself), past the newest bar; the lagging
- * line is the close drawn 25 bars back. Offsets move where a value is drawn,
- * never what it is computed from.
- *
- * MERIX: `displacement` có trần `MAX_OFFSET`, đúng mức lớp chỉ báo kẹp `offset`, để hộp cài đặt
- * từ chối tại chỗ thay vì vẽ đường lệch ra ngoài biểu đồ.
- */
+/* Độ dời 26 đếm cả nến hiện tại nên đường vẽ lệch 25 nến. `offset` chỉ dời chỗ vẽ, không đổi cách
+   tính. */
 /** Độ lệch lớn nhất (số nến) mà một đường được vẽ; lớp chỉ báo kẹp `offset` ở đây. */
 export const MAX_OFFSET = 500;
 
@@ -246,11 +205,7 @@ plot(spanB, title = "Lead 2", color = "#EF9A9A", offset = displacement - 1)
 fill(spanA, spanB, color = "#43A047", opacity = 0.1, title = "Cloud", offset = displacement - 1)
 `;
 
-/*
- * WP-22: the volume traded at each price over the bars on screen. Inputs only:
- * the chart's own renderer draws it (a histogram is not a plot over time), and
- * the inputs give the settings dialog its bounded, checked fields.
- */
+/* Chỉ có `input` cho hộp cài đặt; engine vẽ thẳng từ nến. */
 export const VOLUME_PROFILE = `indicator("VPVR", overlay = true)
 input rows = int(24, min = 10, max = 200)
 input width = int(30, min = 5, max = 100)
@@ -260,17 +215,10 @@ input developingPoc = bool(false)
 input excludeAuction = bool(false)
 `;
 
-/*
- * Standard floor pivots from the previous session's high, low and close. A
- * session's high so far restarts at its first bar; read one bar back at the
- * next session's first bar, it is the whole previous session's.
- *
- * MERIX: "phiên" ở đây là tháng dương lịch (như chế độ "Auto" của TradingView cho khung ngày),
- * vì trên nến ngày phiên trước chỉ là nến trước. `start` đúng ở nến đầu chuỗi (`nz` thay tháng
- * trước còn thiếu bằng 0) để cao, thấp tích luỹ từ đó; tháng đầu chuỗi vì vậy chưa có mốc. Trên
- * khung tuần, một tháng là các tuần bắt đầu trong tháng đó. Khoá tháng gồm cả năm: mã ngừng giao
- * dịch đúng 12 tháng (tháng Ba sang tháng Ba) vẫn sang tháng mới.
- */
+/* Mốc lấy từ tháng dương lịch trước. Đỉnh, đáy tích luỹ lại từ nến đầu tháng, nên giá trị lùi một
+   nến tại đó là của cả tháng trước.
+   `start` đúng ở nến đầu chuỗi nhờ `nz`; tháng đầu chưa có mốc. Khoá tháng gồm cả năm, để hai tháng
+   cùng số cách nhau một năm vẫn khác nhau. */
 export const PIVOTS = `indicator("Pivot Points", overlay = true)
 key = year() * 12 + month()
 start = key != nz(ref(key, 1))
@@ -287,11 +235,6 @@ plot(p - (ph - pl), title = "S2", color = "#22C55E", style = "stepLine")
 plot(pl - 2 * (ph - p), title = "S3", color = "#22C55E", style = "stepLine")
 `;
 
-/*
- * Bốn chỉ báo MERIX thêm (kế hoạch 1d), đều có nghĩa trên nến ngày. Chia cho 0 là khoảng trống,
- * do runtime công thức coi mọi giá trị không hữu hạn là thiếu.
- */
-
 /** Dải bao: SMA cộng, trừ một tỉ lệ phần trăm cố định. */
 export const ENVELOPE = `indicator("Envelope", overlay = true)
 input length = int(20, min = 1)
@@ -306,14 +249,17 @@ plot(lower, title = "Lower", color = "#60A5FA")
 fill(lower, upper, color = "#60A5FA", opacity = 0.06, title = "Band")
 `;
 
-/** Số nến kể từ đỉnh (đáy) trong `length + 1` nến gần nhất, đổi ra 100 ở nến đỉnh và 0 sau `length` nến. */
+/**
+ * Số nến kể từ đỉnh (đáy) trong `length + 1` nến gần nhất, đổi ra 100 ở nến đỉnh và 0 sau `length`
+ * nến.
+ */
 export const AROON = `indicator("Aroon", overlay = false)
 input length = int(14, min = 1)
 plot(100 * (length - highestBars(high, length + 1)) / length, title = "Aroon Up", color = "#22C55E", pane = "aroon")
 plot(100 * (length - lowestBars(low, length + 1)) / length, title = "Aroon Down", color = "#EF4444", pane = "aroon")
 `;
 
-/** Stochastic của RSI: RSI nằm ở đâu trong khoảng cao–thấp của chính nó. RSI phẳng là khoảng trống. */
+/** Vị trí của RSI trong khoảng cao–thấp của chính nó; RSI phẳng là khoảng trống. */
 export const STOCH_RSI = `indicator("Stochastic RSI", overlay = false)
 input rsiLength = int(14, min = 1)
 input stochLength = int(14, min = 1)
@@ -329,10 +275,7 @@ hline(80, title = "Overbought", color = "#64748B", lineStyle = "dashed", pane = 
 hline(20, title = "Oversold", color = "#64748B", lineStyle = "dashed", pane = "stochRsi")
 `;
 
-/**
- * Dòng tiền Chaikin. Nến có cao bằng thấp (phiên chỉ có giá đóng) không có vị trí đóng cửa trong
- * biên độ nên hệ số bằng 0: khối lượng của nó vẫn vào mẫu số nhưng không đẩy dòng tiền.
- */
+/** Dòng tiền Chaikin. Nến có cao bằng thấp có hệ số 0: khối lượng của nó chỉ vào mẫu số. */
 export const CMF = `indicator("Chaikin Money Flow", overlay = false)
 input length = int(20, min = 1)
 mfm = iif(high == low, 0, ((close - low) - (high - close)) / (high - low))

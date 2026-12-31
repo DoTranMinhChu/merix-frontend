@@ -1,12 +1,4 @@
-/**
- * Dựa trên broker_intelligence `frontend/src/shortcuts/commands.ts` (`750b1eb`); đã sửa: nhóm thay
- * cho `meta`/`keys`, phím hiện ở `detail`, bỏ chủ đề, ngôn ngữ, chỉ báo tự viết và thư viện, mã do
- * máy chủ tìm, chỉ liệt kê việc đã nối.
- *
- * The command palette's list: every action the terminal already names somewhere, found by typing.
- * Built from the registries the menus are built from, so a tool or shortcut added there is in the
- * palette without a line here.
- */
+/** Dựng từ chính các bảng mà menu dùng: công cụ hay phím tắt thêm ở đó tự có trong bảng lệnh. */
 import { DAILY_TIMEFRAMES, type DailyTimeframe } from '@merix/market';
 import type { DrawingKind } from '@merix/chart';
 import { useTranslations, type Locale } from '@core/i18n';
@@ -59,12 +51,9 @@ export interface CommandContext {
     onShare?(): void;
     onReplay?(): void;
     onChartType?(type: ChartDataType): void;
-    /** Mở ô tìm mã ở chế độ so sánh cho ô đang chọn. */
     onCompare?(): void;
     onChartSettings?(): void;
-    /** Mở trình soạn công thức. */
     onFormulaEditor?(): void;
-    /** Mở bảng lọc mã, bảng kiểm thử (cảnh báo là một trang của thanh bên). */
     onScan?(): void;
     onTester?(): void;
 }
@@ -164,7 +153,8 @@ export function buildCommands(context: CommandContext): readonly Command[] {
             every('compare.title', 'compare.add'),
             onCompare,
             undefined,
-            // Tiêu đề tiếng Anh là "Comparisons": tên trên nút ("Compare another symbol") cũng là tên.
+            // Tiêu đề tiếng Anh là "Comparisons": tên trên nút ("Compare another symbol") cũng là
+            // tên.
             [...named('compare.title'), ...named('compare.add')],
         );
     // Đã nối bằng phím thì dòng phím tắt ở trên đã có.
@@ -264,8 +254,8 @@ export function buildCommands(context: CommandContext): readonly Command[] {
 }
 
 /**
- * Dòng mã: kết quả máy chủ cho chữ đang gõ (khớp sẵn, nên chữ đó nằm trong `keywords`). Chưa gõ gì
- * thì chỉ hiện mã vừa chọn từ đây, để bảng mở ra là lệnh.
+ * Kết quả máy chủ đã khớp sẵn, nên chữ đang gõ nằm trong `keywords`. Chưa gõ gì thì chỉ hiện mã vừa
+ * chọn.
  */
 export function symbolCommands(
     query: string,
@@ -305,7 +295,7 @@ export function startsName(command: Command, query: string): boolean {
     });
 }
 
-/** Lower is better; null is no match. */
+/** Nhỏ hơn là tốt hơn; `null` là không khớp. */
 function score(command: Command, needle: string): number | null {
     const label = foldVi(command.label);
     if (label === needle) return 0;
@@ -317,14 +307,13 @@ function score(command: Command, needle: string): number | null {
     const words = needle.split(/\s+/u);
     if (words.length > 1 && words.every((word) => label.includes(word) || rest.includes(word)))
         return 5;
-    // No scattered-letter matching: "line" found Watchlist and Language.
+    // Không khớp chữ rải rác: gõ "line" sẽ ra cả Watchlist và Language.
     return null;
 }
 
 /**
- * The rows for a query, best first: the whole name, its start, a word's start, anywhere in it, then
- * the detail and keywords, and last every word somewhere. Folded both sides. Recent picks win a tie;
- * nothing typed, they lead.
+ * Thứ tự: cả tên, đầu tên, đầu một từ, ở giữa tên, rồi `detail` và `keywords`, cuối cùng là mọi từ
+ * nằm rải đâu đó. Bằng điểm thì mục vừa dùng đứng trước.
  */
 export function rankCommands(
     commands: readonly Command[],
@@ -336,7 +325,7 @@ export function rankCommands(
         const at = recents.indexOf(command.id);
         return at === -1 ? recents.length : at;
     };
-    // Array.prototype.sort is stable: equal rows keep the registry's order.
+    // `sort` là ổn định: dòng bằng điểm giữ thứ tự của bảng.
     if (needle === '') return [...commands].sort((a, b) => recency(a) - recency(b));
     // Đúng mã đã gõ (máy chủ trả về) đứng trên mọi lệnh, kể cả lệnh trùng tên vừa dùng.
     const ticker = `symbol:${needle.toUpperCase()}`;
