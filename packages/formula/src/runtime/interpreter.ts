@@ -58,21 +58,7 @@ import {
     toBoolean,
 } from './values.js';
 
-/** What a register may hold. Text is carried for plot titles and colours. */
-/**
- * A colour per bar.
- *
- * A separate slot kind rather than a number series, because the IR carries
- * numbers and a colour is not one. Null inside it is a bar the formula could
- * not decide about, which keeps the plot's own colour.
- */
-/**
- * Whether a slot holds colours.
- *
- * A written predicate rather than an `in` check: `Float64Array` is an object
- * with an index signature, so the narrowing an `in` would give is not the
- * one it looks like.
- */
+/** Không dùng `in` để thu hẹp kiểu: `Float64Array` cũng là đối tượng có chỉ mục. */
 function isColorSeries(slot: Slot): slot is ColorSeries {
     return (
         slot !== null &&
@@ -86,29 +72,18 @@ type Slot = Value | string | ColorSeries | null;
 
 export type ParameterValue = number | boolean | string;
 
-/**
- * A program this one may call, already compiled and already authorised.
- *
- * Only the compiled form: the caller never receives the callee's source, and
- * nothing here would let it reconstruct one. Resolution and the permission
- * check both happen before a run starts, so by the time the interpreter sees
- * this map, every entry in it is something the caller may call.
- */
+/** Chỉ có bản đã biên dịch. Quyền gọi đã được kiểm trước khi chạy. */
 export interface ImportedProgram {
     readonly lowered: LoweredProgram;
     readonly inputs: readonly InputDeclaration[];
     /**
-     * Các chương trình nó gọi, theo bí danh nó tự đặt.
-     *
-     * Bí danh chỉ có nghĩa trong công thức đã viết ra nó: `x` của người gọi và
-     * `x` ở đây có thể là hai chương trình khác nhau. Thiếu thì mọi import bên
-     * trong đọc ra khoảng trống, không mượn bảng của người gọi.
+     * Các chương trình nó gọi, theo bí danh nó tự đặt. Bí danh chỉ có nghĩa trong công thức đã viết
+     * ra nó; thiếu thì mọi import bên trong đọc ra khoảng trống, không mượn bảng của người gọi.
      */
     readonly imports?: ReadonlyMap<string, ImportedProgram>;
     /**
-     * Chỉ báo ẩn: đối số bị giới hạn ở {@link sealedArgument}, và mỗi lần gọi đều được đếm.
-     *
-     * Ai dựng bảng này phải đặt cờ ở mọi tầng, kể cả khi nó nằm trong một bản mở.
+     * Chỉ báo ẩn: đối số bị giới hạn ở {@link sealedArgument}, và mỗi lần gọi đều được đếm. Ai dựng
+     * bảng này phải đặt cờ ở mọi tầng, kể cả khi nó nằm trong một bản mở.
      */
     readonly sealed?: boolean;
 }
@@ -118,19 +93,16 @@ const NO_IMPORTS: ReadonlyMap<string, ImportedProgram> = new Map();
 const PRICE_FIELDS = ['open', 'high', 'low', 'close', 'volume'] as const;
 
 /**
- * Năm dãy giá mà mỗi lần chạy tự dựng, kèm tên của chúng.
- *
- * Chung cho cả module vì mỗi chương trình con chép lại nến: dãy nó nhận là của người gọi,
- * không trùng với dãy nào của chính nó. Không hàm dựng sẵn nào trả lại hay ghi vào dãy đầu
- * vào, nên có mặt ở đây nghĩa là đúng nguyên dãy giá.
+ * Năm dãy giá mà mỗi lần chạy tự dựng, kèm tên của chúng. Chung cho cả module vì dãy một chương
+ * trình con nhận là của người gọi. Không hàm dựng sẵn nào trả lại hay ghi vào dãy đầu vào, nên có
+ * mặt ở đây nghĩa là đúng nguyên dãy giá.
  */
 const PRICE_SERIES = new WeakMap<Float64Array, (typeof PRICE_FIELDS)[number]>();
 
 /**
- * Đối số một chỉ báo ẩn nhận cho `input`, ở dạng ghi lại được; `null` khi không nhận.
- *
- * Dãy tuỳ ý là cách đọc trộm công thức: đưa một xung vào `sma` thì kết quả là chính các
- * trọng số của nó. `barIndex` và `time` là dãy đều nên cũng dò được, vì vậy không có ở đây.
+ * `null` khi không nhận. Dãy tuỳ ý là cách đọc trộm công thức: đưa một xung vào `sma` thì kết quả
+ * là chính các trọng số của nó. `barIndex` và `time` cũng dò được nên không có trong
+ * `PRICE_FIELDS`.
  */
 function sealedArgument(input: InputDeclaration, value: Value | string): number | string | null {
     if (input.type.kind === 'series') {
@@ -153,9 +125,8 @@ function sealedArgument(input: InputDeclaration, value: Value | string): number 
 }
 
 /**
- * Một lần gọi chỉ báo ẩn thành chuỗi để đếm: JSON các cặp `[tên input, giá trị]` xếp theo tên, đủ
- * mọi input đã khai, đúng sai là 1 và 0. `given` đè lên mặc định, nên gửi đúng mặc định hay để trống
- * đều là một bộ.
+ * JSON các cặp `[tên input, giá trị]` xếp theo tên, đủ mọi input đã khai, đúng sai là 1 và 0.
+ * `given` đè lên mặc định.
  *
  * Mặc định không phải một giá trị viết sẵn (`1 + 1`, `-1`), hay hai input trùng tên khác mặc định,
  * thì là `null`.
@@ -176,53 +147,36 @@ export function fullArguments(
     );
 }
 
-/**
- * How deep a chain of imports may go.
- *
- * Cycles are caught at resolution, where there is a graph to look at. This is
- * the backstop for a chain that is long rather than circular, and for a
- * resolver with a bug in it — a worker that recurses until the stack ends
- * takes every other formula sharing it down too.
- */
+/** Vòng lặp import đã bị chặn lúc nối; trần này cho chuỗi dài. */
 const MAX_IMPORT_DEPTH = 8;
 
 /**
- * Một bí danh dài nhất mấy đoạn.
- *
- * Trong mã nguồn nó chỉ là một định danh. Thử mọi tiền tố của một đường dẫn 30.000
- * đoạn thì một lệnh gọi mất nhiều giây, mà ngân sách chỉ xem đồng hồ giữa các lệnh.
+ * Số đoạn tối đa của một bí danh. Không có trần thì thử mọi tiền tố của một đường dẫn 30.000 đoạn
+ * mất nhiều giây, mà ngân sách chỉ xem đồng hồ giữa các lệnh.
  */
 const MAX_ALIAS_SEGMENTS = 8;
 
 export interface RunOptions {
-    /** Only used to place a diagnostic; never echoed into one. */
+    /** Chỉ để tính vị trí của chẩn đoán. */
     readonly source: string;
     readonly bars: Readonly<Partial<Record<BarField, readonly number[]>>>;
     readonly params: Readonly<Record<string, ParameterValue>>;
     readonly limits: BudgetLimits;
     readonly now: () => number;
-    /** Alias to program, for every import this formula is allowed to call. */
+    /** Theo bí danh. */
     readonly imports?: ReadonlyMap<string, ImportedProgram>;
-    /** Được gọi trước mỗi lời gọi vào một chỉ báo ẩn; xem `RunRequest.onSealedCall`. */
+    /** Xem `RunRequest.onSealedCall`. */
     readonly onSealedCall?: (program: ImportedProgram, args: string) => void;
-    /** Values bound by a caller, which take precedence over this program's own. */
+    /** Giá trị người gọi đã gắn, ưu tiên hơn giá trị của chính chương trình này. */
     readonly bound?: ReadonlyMap<string, Value | string>;
-    /** Series the host computed elsewhere, by name, for `source` inputs to read. */
+    /** Dãy do nơi chạy tính, theo tên, cho input `source`. */
     readonly series?: Readonly<Record<string, readonly (number | null)[]>>;
     readonly depth?: number;
-    /** The outermost call, in the root's own source; absent once a hidden program is on the way. */
+    /** Lời gọi ngoài cùng trong mã của công thức gốc; không có khi đã đi qua một chỉ báo ẩn. */
     readonly callSpan?: Span | undefined;
-    /**
-     * The exchange's timezone, for the time group.
-     *
-     * The viewer's timezone is a presentation concern and never arrives here. A
-     * worker's own clock is set to whatever the datacentre is set to, which is
-     * never a market's opinion about when its session starts.
-     */
+    /** Múi giờ của sàn, không phải của người xem hay của máy chủ. */
     readonly timeZone?: string;
-    /** Other instruments this formula may read, by symbol. */
     readonly foreign?: Readonly<Record<string, Readonly<Record<string, readonly number[]>>>>;
-    /** Minutes per bar, when the host knows. */
     readonly intervalMinutes?: number;
 }
 
@@ -263,10 +217,8 @@ function barCount(bars: RunOptions['bars']): number {
 }
 
 /**
- * Mỗi lệnh vẽ là lệnh thứ mấy của loại nó trong mã nguồn, đếm cả hai nhánh của mọi `if`.
- *
- * Không đếm lúc chạy: nhánh bị bỏ qua sẽ dồn số của các đường sau, và kiểu người dùng đã lưu
- * theo tên "plot 2" nhảy sang đường khác.
+ * Mỗi lệnh vẽ là lệnh thứ mấy của loại nó trong mã nguồn, đếm cả hai nhánh của mọi `if`. Đếm lúc
+ * chạy thì nhánh bị bỏ qua sẽ dồn số của các đường sau.
  */
 function emitPlaces(
     instructions: readonly Instruction[],
@@ -286,16 +238,6 @@ function emitPlaces(
     return places;
 }
 
-/**
- * Walk the instruction list.
- *
- * This is the whole execution model. There is no `eval`, no `new Function` and
- * no host object in scope: a formula does what these eleven opcodes do and
- * nothing else, and an instruction name the table does not know resolves to
- * absence rather than to whatever a prototype chain happens to hold. That
- * property is what protected execution rests on, so it is established here
- * rather than bolted on later.
- */
 class Interpreter {
     readonly #registers: Slot[];
     readonly #context: Context;
@@ -311,15 +253,13 @@ class Interpreter {
     #filter: boolean[] | null = null;
     #buy: boolean[] | null = null;
     #sell: boolean[] | null = null;
-    /** Plot ids handed out so far, so a repeated title still gets a unique one. */
     readonly #plotIds = new PlotIds();
 
     readonly #options: RunOptions;
     readonly #depth: number;
-    /** Inputs declared as series, whose param names a series rather than carrying a value. */
+    /** Input kiểu dãy: tham số của nó là tên một dãy chứ không phải giá trị. */
     readonly #seriesInputs: ReadonlySet<string>;
     readonly #places: ReadonlyMap<EmitInstruction, number>;
-    /** Where the instruction being run was written. */
     #span: Span | undefined = undefined;
 
     constructor(program: LoweredProgram, options: RunOptions, budget: Budget) {
@@ -364,21 +304,10 @@ class Interpreter {
     }
 
     #execute(instructions: readonly Instruction[]): void {
-        // A plain run simply drains the walk below to completion, pausing for
-        // nobody — which is also why every existing test of ordinary execution
-        // exercises the exact path a debugger steps through.
         for (const step of this.#steps(instructions)) void step;
     }
 
-    /**
-     * The walk `#execute` always did, as a generator rather than a plain loop.
-     *
-     * {@link createDebugSession} pauses on each value this yields; nothing
-     * else about how a formula runs is different for it having one. Branch
-     * recursion is handled here, via `yield*`, rather than inside
-     * `#instruction` — generator delegation is what lets a debugger pause
-     * partway through a branch's body without a second, hand-rolled stack.
-     */
+    /** Dạng generator để {@link createDebugSession} dừng được giữa các lệnh, kể cả giữa một nhánh. */
     *#steps(instructions: readonly Instruction[]): Generator<Instruction, void, void> {
         for (const instruction of instructions) {
             this.#budget.step(1);
@@ -397,12 +326,10 @@ class Interpreter {
         }
     }
 
-    /** {@link #steps}, reachable from outside the class for a debug session. */
     debugSteps(instructions: readonly Instruction[]): Generator<Instruction, void, void> {
         return this.#steps(instructions);
     }
 
-    /** A register's value at one bar — a debugger's window into a run in progress. */
     readAt(register: Register, barIndex: number): number | null {
         const slot = this.#numeric(register);
         if (typeof slot === 'number') return isNA(slot) ? null : slot;
@@ -413,7 +340,7 @@ class Interpreter {
         return null;
     }
 
-    /** A register's contents, or absence — never a neighbour's, never a global. */
+    /** Thanh ghi không hợp lệ đọc ra khoảng trống. */
     #read(register: Register | null): Slot {
         if (register === null) return null;
         if (!Number.isInteger(register) || register < 0 || register >= this.#registers.length) {
@@ -424,14 +351,11 @@ class Interpreter {
 
     #numeric(register: Register | null): Value | null {
         const slot = this.#read(register);
-        // A colour series is neither a number nor text; asked for a number, it
-        // is absent rather than something that happens to coerce.
         if (typeof slot === 'string') return NA;
         if (isColorSeries(slot)) return NA;
         return slot;
     }
 
-    /** A colour series, or nothing when the register holds something else. */
     #colors(register: Register | null): readonly (string | null)[] | null {
         const slot = register === null ? null : (this.#registers[register] ?? null);
         return isColorSeries(slot) ? slot.colors : null;
@@ -450,11 +374,8 @@ class Interpreter {
     }
 
     /**
-     * Stop on a series standing where one value is needed.
-     *
-     * The checker refuses it when it can see the type; a helper's parameter or an
-     * import hides it until now. A place inside a library is not the caller's to see:
-     * there, the caller's own call is named instead.
+     * Dừng khi có một dãy ở chỗ cần một giá trị; bộ kiểm tra không thấy khi nó đi qua tham số hàm
+     * hay import. Lỗi trong một import thì chỉ nêu vị trí lời gọi của người gọi.
      */
     #refuseSeries(refusal = 'one value is needed here, not series'): never {
         const at = this.#depth === 0 ? this.#span : this.#options.callSpan;
@@ -521,8 +442,7 @@ class Interpreter {
             }
 
             case OPCODES.Call: {
-                // An impure call is one into an import — the lowering marks it so
-                // precisely because its body is not ours to reason about.
+                // Không thuần là lời gọi vào một import.
                 if (!instruction.pure) {
                     this.#registers[instruction.dest] = this.#callImport(
                         instruction.name,
@@ -533,9 +453,7 @@ class Interpreter {
                     return;
                 }
 
-                // A Map lookup, so a name the table does not hold is simply unknown.
-                // Reaching for a property of an object here is how `constructor` and
-                // every other inherited name would become callable.
+                // Tra bằng `Map` để tên kế thừa như `constructor` không gọi được.
                 const implementation = IMPLEMENTATIONS.get(instruction.name);
                 if (implementation === undefined) {
                     this.#registers[instruction.dest] = NA;
@@ -545,12 +463,10 @@ class Interpreter {
                     this.#registers[instruction.dest] = implementation(
                         this.#context,
                         instruction.args.map((register) => this.#numeric(register)),
-                        // The text arguments beside the numeric ones, for the builtins
-                        // that take words rather than values.
                         instruction.args.map((register) => this.#text(register)),
                     );
                 } catch (error) {
-                    // `asScalar` does not know where the call was written.
+                    // `asScalar` không biết lời gọi được viết ở đâu.
                     if (
                         error instanceof BudgetExceeded &&
                         error.code === DIAGNOSTIC_CODES.typeMismatch
@@ -567,22 +483,13 @@ class Interpreter {
                 return;
 
             case OPCODES.Branch:
-                // Intercepted in #steps before it ever reaches here: deciding which
-                // side to take is what lets a debugger pause mid-branch, so that
-                // decision is made where the pausing happens.
+                // `#steps` đã xử lý.
                 return;
         }
     }
 
-    /**
-     * An input's value: what the host supplied, or what the formula defaulted to.
-     *
-     * The default is a register rather than a literal so `input src =
-     * source(close)` works — a default can be a series as easily as a number.
-     */
     #input(name: string, fallback: Register): Slot {
-        // A value a caller bound wins over anything the host supplied: inside a
-        // called program, the caller's argument *is* the input.
+        // Trong một chương trình được gọi, đối số của người gọi chính là input.
         const bound = this.#options.bound?.get(name);
         if (bound !== undefined) return bound;
 
@@ -597,12 +504,7 @@ class Interpreter {
         return supplied;
     }
 
-    /**
-     * What a `source` input's param names: a bar field, or a series the host bound.
-     *
-     * An unknown name reads as missing rather than falling back to close — a
-     * dependent whose upstream vanished must show that, not quietly plot price.
-     */
+    /** Tên dãy giá, hoặc dãy do nơi chạy cung cấp. Tên lạ đọc ra khoảng trống, không lùi về `close`. */
     #namedSeries(key: string): Float64Array {
         if (BAR_FIELDS.includes(key as BarField)) {
             return this.#context.bars[key as BarField];
@@ -661,8 +563,7 @@ class Interpreter {
         return out;
     }
 
-    /** One plot's worth of output, charged against the output budget. */
-    /** A register's series, with a scalar broadcast and absence as a full gap. */
+    /** Một số thì lặp lại ở mọi nến; không có giá trị thì là khoảng trống. */
     #asSeries(register: Register | null): Float64Array {
         const source = this.#numeric(register);
         if (source instanceof Float64Array) return source;
@@ -670,15 +571,12 @@ class Interpreter {
         return createSeries(this.#length);
     }
 
-    /** A dense array for the wire: `null` where there is no value, never `NaN`. */
     #dense(series: Float64Array): (number | null)[] {
         return Array.from(series, (value) => (isNA(value) ? null : value));
     }
 
     #emit(instruction: EmitInstruction): void {
-        // Argument order is the signature's order, which the lowering already
-        // canonicalised — so each form reads its own slots by name here and
-        // nowhere else has to know what order they were written in.
+        // `lower` đã xếp đối số theo thứ tự chữ ký.
         const at = (index: number): Register | null => instruction.args[index] ?? null;
 
         switch (instruction.form) {
@@ -713,8 +611,7 @@ class Interpreter {
                 const condition = this.#asSeries(at(0));
                 this.#budget.emit(condition.length);
 
-                // Absent is not a match. A bar the formula could not decide about is
-                // how a scan returns symbols nobody asked for.
+                // Khoảng trống không tính là thoả.
                 this.#filter = Array.from(
                     { length: condition.length },
                     (_value, index) => toBoolean(condition[index] ?? NA) === true,
@@ -727,8 +624,6 @@ class Interpreter {
                 const condition = this.#asSeries(at(0));
                 this.#budget.emit(condition.length);
 
-                // Absent is not a signal. A bar the formula could not decide about
-                // is how a backtest takes trades nobody asked for.
                 const signals = Array.from(
                     { length: condition.length },
                     (_value, index) => toBoolean(condition[index] ?? NA) === true,
@@ -760,8 +655,6 @@ class Interpreter {
 
             case 'hline': {
                 const level = this.#scalar(at(0));
-                // A level nobody can place is not drawn. A line at "no value" would
-                // land at the bottom of the scale and read as a real level.
                 if (isNA(level)) return;
                 this.#budget.emit(1);
 
@@ -804,8 +697,6 @@ class Interpreter {
                 const condition = this.#asSeries(at(0));
                 const price = at(6) === null ? null : this.#asSeries(at(6));
 
-                // Sparse: only the bars where the condition held. A signal that fires
-                // twenty times in five years must not ship 1,250 nulls.
                 const points: ShapePoint[] = [];
                 for (let i = 0; i < condition.length; i += 1) {
                     const fired = toBoolean(condition[i] ?? NA);
@@ -834,20 +725,11 @@ class Interpreter {
     }
 
     /**
-     * Run an imported program and take one of its plots.
+     * `team.rsi(close, 14)` gắn đối số vào input theo thứ tự khai báo và lấy đường vẽ đầu tiên;
+     * `team.rsi.signal(close, 14)` lấy đường có id `signal`. Input không được gắn thì dùng mặc định
+     * của nó, không dùng tham số của người gọi.
      *
-     * `team.rsi(close, 14)` binds `close` and `14` to the callee's declared
-     * inputs in order, runs it, and yields its first plot.
-     * `team.rsi.signal(close, 14)` yields the plot whose id is `signal`.
-     *
-     * The callee runs on its own defaults for anything the caller did not bind —
-     * never on the caller's parameters. A formula's parameters belong to that
-     * formula; leaking them across a boundary the caller cannot see inside would
-     * mean a call whose behaviour depends on settings neither party chose.
-     *
-     * The budget is the caller's. A chain of imports cannot multiply the limit,
-     * because there is one meter and it is passed down. A hidden program is the
-     * exception: see {@link Budget.forSealed}.
+     * Ngân sách chung với người gọi, trừ chỉ báo ẩn: xem {@link Budget.forSealed}.
      */
     #callImport(
         path: string,
@@ -860,8 +742,7 @@ class Interpreter {
         const imports = this.#options.imports;
         if (imports === undefined) return NA;
 
-        // Longest alias first, so `team.rsi.signal` prefers the import named
-        // `team.rsi` over one named `team`.
+        // Bí danh dài nhất trước: `team.rsi.signal` ưu tiên import tên `team.rsi` hơn `team`.
         const segments = path.split('.');
         for (let take = Math.min(segments.length, MAX_ALIAS_SEGMENTS); take > 0; take -= 1) {
             const alias = segments.slice(0, take).join('.');
@@ -882,8 +763,7 @@ class Interpreter {
         argNames: readonly (string | null)[],
         span: Span | undefined,
     ): Value {
-        // Dựng chương trình con chép nến và tạo đủ thanh ghi: tính trước khi làm, kể cả
-        // khi nó không vẽ gì.
+        // Dựng chương trình con chép nến và tạo đủ thanh ghi: tính trước khi làm.
         const sealed = program.sealed === true;
         const budget = sealed ? this.#budget.forSealed() : this.#budget;
         budget.step(this.#length + program.lowered.registerCount);
@@ -892,11 +772,8 @@ class Interpreter {
         const named = new Set(argNames);
         const bound = new Map<string, Value | string>();
 
-        // Named arguments bind to the input of that name; the unnamed fill the
-        // remaining inputs in the order the callee declared them. An argument
-        // naming an input the callee does not have binds nothing — silently,
-        // because reporting it would tell the caller what the callee declares
-        // beyond what they are already shown.
+        // Đối số có tên gắn theo tên, còn lại gắn lần lượt vào các input chưa có. Tên không có thì
+        // bỏ qua không báo, để không lộ những gì chương trình kia khai báo.
         const positional = program.inputs
             .map((input) => input.name)
             .filter((name) => !named.has(name));
@@ -925,8 +802,6 @@ class Interpreter {
             program.lowered,
             {
                 ...this.#options,
-                // The callee's own parameters are empty: the caller's belong to the
-                // caller, and the callee falls back to what it declared.
                 params: {},
                 imports: program.imports ?? NO_IMPORTS,
                 bound,
@@ -941,11 +816,10 @@ class Interpreter {
             member === ''
                 ? output.plots[0]
                 : output.plots.find((candidate) => candidate.plotId === member);
-        // Chỉ báo ẩn thì vẫn trả một dãy trống, cùng giá với một đường toàn khoảng trống: nó có
-        // vẽ đường đó hay không là chuyện bên trong nó.
+        // Chỉ báo ẩn thì vẫn trả một dãy trống: nó có vẽ đường đó hay không là chuyện bên trong nó.
         if (plot === undefined && !sealed) return NA;
 
-        // Qua ngân sách như mọi dãy khác: người gọi giữ dãy này tới hết lần chạy.
+        // Người gọi giữ dãy này tới hết lần chạy nên phải tính vào ngân sách.
         const series = this.#context.allocate();
         for (let i = 0; i < this.#length; i += 1) {
             series[i] = plot?.values[i] ?? NA;
@@ -963,8 +837,8 @@ class Interpreter {
         const at = this.#depth === 0 ? span : undefined;
         this.#budget.sealedCall(at);
 
-        // Kiểm cái đã buộc, không phải cái đã viết: đó mới là thứ chương trình ẩn đọc. Hai input
-        // ở hai nhánh có thể trùng tên, nên giá trị phải hợp với mọi khai báo của tên đó.
+        // Kiểm giá trị đã gắn vì đó là thứ chương trình ẩn đọc. Hai input ở hai nhánh có thể trùng
+        // tên, nên giá trị phải hợp với mọi khai báo của tên đó.
         const accepted = new Map<string, number | string>();
         for (const input of program.inputs) {
             const value = bound.get(input.name);
@@ -977,7 +851,6 @@ class Interpreter {
         this.#options.onSealedCall?.(program, fullArguments(program.inputs, accepted));
     }
 
-    /** A title the author gave, or a numbered one so nothing is nameless. */
     #titleOr(register: Register | null, kind: string, instruction: EmitInstruction): string {
         const given = this.#text(register);
         if (given !== null && given !== '') return given;
@@ -989,27 +862,19 @@ function orNull(value: number): number | null {
     return isNA(value) ? null : value;
 }
 
-/** What an aborted run returns: nothing drawn, rather than something partial. */
 function emptyOutput(): FormulaOutput {
     return EMPTY_OUTPUT;
 }
 
-/** One source statement's instructions, grouped by the span lowering gave them. */
+/** Các lệnh liền nhau có cùng `span`. */
 interface InstructionGroup {
     readonly span: Span | null;
     readonly dests: readonly Register[];
 }
 
 /**
- * Collapse an instruction-by-instruction walk into one entry per source
- * statement, so a debugger pauses once per line instead of once per
- * register.
- *
- * Consecutive instructions sharing the same span are always exactly one
- * statement's output: lowering emits a statement's instructions before
- * moving to the next, even when a value is not materialised until some
- * later statement first needs it — at which point it is that later
- * statement's span the deferred instruction carries, grouped there instead.
+ * Gộp các lệnh liền nhau của một câu lệnh, để trình gỡ lỗi dừng mỗi dòng một lần. Hằng số tới lúc
+ * cần mới có lệnh thì mang `span` của câu lệnh cần nó.
  */
 function* groupSteps(
     steps: Generator<Instruction, void, void>,
@@ -1038,29 +903,14 @@ function* groupSteps(
     if (open) yield { span: bucketSpan, dests };
 }
 
-/** One statement's worth of a step, for a reader following along. */
 export interface DebugStepInfo {
-    /** Where this statement sits in the source, or null for one with none. */
+    /** `null` khi lệnh không có vị trí. */
     readonly span: Span | null;
-    /** Declared variables this step just computed. */
+    /** Các biến vừa được tính ở bước này. */
     readonly names: readonly string[];
 }
 
-/**
- * Step through one's own compiled formula, one source statement at a time.
- *
- * Built on {@link Interpreter}'s own instruction walk — the one `execute()`
- * runs — paused between the groups {@link groupSteps} collapses it into,
- * rather than a second interpretation that happens to agree on simple
- * cases. The values a step shows are read mid-run from the real registers a
- * real execution writes.
- *
- * Reachable only for a formula this caller compiled itself: the constructor
- * takes the `LoweredProgram` compiling one's own source produces, and an
- * import arrives as an opaque, already-run `ImportedProgram` with no such
- * program of its own to hand in. "Own non-protected code" is what this
- * class can be given, not a flag it checks.
- */
+/** Chạy từng câu lệnh trên cùng {@link Interpreter} mà `execute()` dùng. */
 export class DebugSession {
     readonly #interpreter: Interpreter;
     readonly #program: LoweredProgram;
@@ -1074,12 +924,11 @@ export class DebugSession {
         this.#groups = groupSteps(this.#interpreter.debugSteps(program.instructions));
     }
 
-    /** Whether every statement has already run. */
     get finished(): boolean {
         return this.#done;
     }
 
-    /** Run the next statement's instructions. `null` once the program has ended. */
+    /** `null` khi đã chạy hết. */
     step(): DebugStepInfo | null {
         if (this.#done) return null;
 
@@ -1105,18 +954,11 @@ export class DebugSession {
         return { span: result.value.span, names };
     }
 
-    /** Run every remaining statement without pausing again. */
     finish(): void {
-        while (this.step() !== null) {
-            // Draining to completion.
-        }
+        while (this.step() !== null) {}
     }
 
-    /**
-     * A declared variable's value at one bar, read off whatever has run so
-     * far — `null` before its step runs, and for a name the formula never
-     * declared a register for.
-     */
+    /** `null` khi bước của nó chưa chạy, hoặc tên không có thanh ghi. */
     valueOf(name: string, barIndex: number): number | null {
         const entry = this.#program.debugNames.find((candidate) => candidate.name === name);
         if (entry === undefined) return null;
@@ -1124,18 +966,11 @@ export class DebugSession {
     }
 }
 
-/** Start a debug session for a program this caller compiled from its own source. */
 export function createDebugSession(program: LoweredProgram, options: RunOptions): DebugSession {
     return new DebugSession(program, options);
 }
 
-/**
- * Run a lowered program.
- *
- * Never throws. A formula that exceeds its budget comes back with a diagnostic
- * and no plots at all — a half-drawn indicator is worse than none, because
- * nothing on the chart says where it stopped.
- */
+/** Vượt ngân sách thì trả kết quả rỗng kèm chẩn đoán, không trả kết quả dở dang. */
 export function execute(program: LoweredProgram, options: RunOptions): RunResult {
     const budget = new Budget(options.limits, options.now);
 

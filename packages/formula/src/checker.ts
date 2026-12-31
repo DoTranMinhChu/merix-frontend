@@ -613,7 +613,6 @@ class Checker {
             }
 
             if (this.#defining.includes(callee.name)) {
-                // Gọi vòng qua hàm khác cũng tới đây: `b` được kiểm trong lúc `a` còn dang dở.
                 this.#report(DIAGNOSTIC_CODES.recursion, callee, callee.name);
                 for (const argument of node.args) this.#expression(argument.value);
                 return UNKNOWN;

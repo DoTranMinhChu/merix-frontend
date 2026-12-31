@@ -4,23 +4,14 @@ import { BAR_FIELDS, EMIT_FORMS, OPCODES, type LoweredProgram } from './ir.js';
 import { MAX_NEST, MAX_REGISTERS } from './lower.js';
 
 /**
- * Bằng `version` trong `package.json` của gói này (có test khớp).
- *
- * Lưu kèm mỗi chương trình đã đóng băng, để biết nó do bản biên dịch nào làm ra. Đổi số này mỗi khi
- * cùng một mã nguồn cho kết quả khác; `fixed-outputs.test.ts` đỏ là dấu hiệu.
- *
- * - 0.2.0: `not` lấy cả phép so sánh sau nó; so được hai chữ; `rsi` và `atr` bắt đầu được sau khoảng
- *   trống; một dãy đứng ở chỗ cần một giá trị thì dừng. Bản ẩn đăng bằng 0.1.0 giữ nghĩa cũ của `not`
- *   cho tới khi đăng lại.
+ * Bằng `version` trong `package.json` của gói này. Đổi số này mỗi khi cùng một mã nguồn cho kết quả
+ * khác; `fixed-outputs.test.ts` đỏ là dấu hiệu.
  */
 export const COMPILER_VERSION = '0.2.0';
 
 /**
- * Chương trình ra JSON và ngược lại.
- *
- * JSON không có chữ cho `NaN` và vô cực: `JSON.stringify` đổi chúng thành `null`,
- * nên một hằng vắng mặt đọc lại sẽ là thứ khác hẳn. Ở đây chúng thành
- * `{ $n: 'NaN' }`; không định danh nào của ngôn ngữ chứa `$` nên không thể lẫn.
+ * JSON đổi `NaN` và vô cực thành `null`, nên chúng được viết thành `{ $n: 'NaN' }`; không định danh
+ * nào của ngôn ngữ chứa `$`.
  */
 const NON_FINITE: ReadonlyMap<unknown, number> = new Map([
     ['NaN', Number.NaN],
@@ -28,7 +19,6 @@ const NON_FINITE: ReadonlyMap<unknown, number> = new Map([
     ['-Infinity', Number.NEGATIVE_INFINITY],
 ]);
 
-/** Dựng lại một giá trị JSON, thay từng phần tử bằng `replace` của nó. */
 function mapValues(value: object, replace: (inner: unknown) => unknown): unknown {
     if (Array.isArray(value)) return value.map(replace);
     return Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, replace(inner)]));
@@ -106,11 +96,8 @@ const isInput: Test = (value) =>
     isSpan(value.span);
 
 /**
- * Một lệnh mà trình thông dịch chạy được không ném lỗi.
- *
- * Hàm dựng sẵn không có trong bản này thì từ chối, đừng để nó lặng lẽ thành khoảng
- * trống. Ít tham số hơn chữ ký thì nhận: bản sau có thể thêm tham số tuỳ chọn, và
- * chương trình đã đóng băng trước đó vẫn phải chạy.
+ * Hàm dựng sẵn không có trong bản này thì từ chối. Ít tham số hơn chữ ký thì nhận: chương trình đã
+ * đóng băng trước khi hàm có thêm tham số tuỳ chọn vẫn phải chạy.
  */
 function isInstruction(value: unknown, isRegister: Test, nest: number): boolean {
     if (!isObject(value) || !isOptional(value.span, isSpan)) return false;
@@ -186,10 +173,7 @@ function isProgram(value: unknown): boolean {
 }
 
 /**
- * Đọc lại một chương trình từ {@link encodeProgram}.
- *
- * Kiểm tới từng lệnh: chương trình qua được đây thì `run` không ném lỗi, dù dữ liệu
- * từ đâu tới. Nó có tính đúng thứ ai đó mong đợi không thì từ đây không biết được.
+ * Kiểm tới từng lệnh: chương trình qua được đây thì `run` không ném lỗi, dù dữ liệu từ đâu tới.
  *
  * @throws {TypeError} khi `raw` không phải một chương trình.
  */
