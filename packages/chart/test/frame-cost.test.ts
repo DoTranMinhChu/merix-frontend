@@ -17,7 +17,6 @@ import {
 } from './helpers/recording-context.js';
 import { makeBars } from './helpers/fixtures.js';
 
-/** Số `Intl.NumberFormat`/`DateTimeFormat` dựng trong lúc chạy `run`. */
 function intlBuilt(run: () => void): number {
     const RealNumber = Intl.NumberFormat;
     const RealDate = Intl.DateTimeFormat;
@@ -67,10 +66,7 @@ describe('drawings repaint', () => {
     });
 });
 
-/**
- * Việc mỗi khung hình khi kéo (e2e `indicators-perf`, trung vị dưới 16 ms): khung vẽ lại không được
- * dựng lại thứ chỉ đổi khi dữ liệu đổi.
- */
+/** Vẽ lại không được dựng lại thứ chỉ đổi khi dữ liệu đổi. */
 describe('per-frame work', () => {
     let container: HTMLElement;
     let raf: FakeRaf;
@@ -121,7 +117,7 @@ describe('per-frame work', () => {
     });
 
     it('setPoints on a band, from the same array changed in place, draws the new lower edge', () => {
-        // Giá trị trong khoảng giá của nến, để autoscale không đổi khi cận dưới đổi.
+        // Giá trị nằm trong khoảng giá của nến, để tự co không đổi khi biên dưới đổi.
         const bars = makeBars(300);
         const mid =
             (Math.min(...bars.map((b) => b.low)) + Math.max(...bars.map((b) => b.high))) / 2;

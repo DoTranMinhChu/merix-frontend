@@ -1,13 +1,10 @@
 import type { Bar, EpochMs } from '../../src/types.js';
 
-/** 2026-01-05T02:15:00Z — a Monday, inside Ho Chi Minh morning session. */
+/** Thứ hai, trong phiên sáng. */
 export const FIRST_BAR_TIME: EpochMs = Date.UTC(2026, 0, 5, 2, 15);
 export const ONE_DAY_MS = 86_400_000;
 
-/**
- * Deterministic pseudo-random generator. Fixed seed, no Math.random, no Date.now,
- * so every run of every test sees byte-identical fixture data.
- */
+/** Hạt giống cố định, để mọi lần chạy ra cùng dữ liệu. */
 function lcg(seed: number): () => number {
     let state = seed >>> 0;
     return () => {
@@ -25,7 +22,6 @@ export interface MakeBarsOptions {
     lastIsForming?: boolean;
 }
 
-/** `count` sorted, strictly increasing, finite bars. */
 export function makeBars(count: number, options: MakeBarsOptions = {}): Bar[] {
     const {
         startTime = FIRST_BAR_TIME,
@@ -66,21 +62,17 @@ export function makeBars(count: number, options: MakeBarsOptions = {}): Bar[] {
     return bars;
 }
 
-/**
- * Five daily bars spanning a weekend: Mon, Tue, Wed, Thu, Fri, then the
- * following Mon — so index 4 → index 5 jumps three calendar days.
- * Used to prove the store positions by index, never by wall-clock arithmetic.
- */
+/** Nến ngày từ thứ hai tới thứ sáu rồi thứ hai kế tiếp: chỉ số 4 sang 5 nhảy ba ngày. */
 export function makeBarsWithWeekendGap(): Bar[] {
     const monday = Date.UTC(2026, 0, 5, 2, 15);
-    const offsets = [0, 1, 2, 3, 4, 7]; // days from that Monday; 5 and 6 are the weekend
+    const offsets = [0, 1, 2, 3, 4, 7]; // số ngày tính từ thứ hai đầu; 5 và 6 là cuối tuần
     const base = makeBars(offsets.length, { seed: 7 });
 
     return base.map((bar, i) => ({ ...bar, time: monday + offsets[i]! * ONE_DAY_MS }));
 }
 
-/** A Saturday inside the gap above — a timestamp no bar occupies. */
+/** Thứ bảy trong khoảng trống trên: không có nến. */
 export const SATURDAY_IN_GAP: EpochMs = Date.UTC(2026, 0, 10, 2, 15);
 
-/** Index of the Monday that follows the weekend gap. */
+/** Thứ hai sau cuối tuần. */
 export const INDEX_AFTER_GAP = 5;

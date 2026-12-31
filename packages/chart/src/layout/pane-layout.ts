@@ -1,37 +1,25 @@
 import type { Rect } from '../types.js';
 
-/** Width of the price axis gutter, in CSS pixels. */
 export const PRICE_AXIS_WIDTH = 64;
 
-/** Height of the time axis strip, in CSS pixels. */
 export const TIME_AXIS_HEIGHT = 28;
 
-/** Gap drawn between stacked panes, in CSS pixels. */
 export const PANE_SEPARATOR = 1;
 
 /**
- * The price pane's floor on a short chart (WP-17): the lesser of this many
- * pixels and this share of the plot. A phone on its side with three
- * indicators otherwise kept a 120px price pane for 140px of oscillators.
- * Only for the panes' own heights: a split the reader dragged is theirs.
+ * Px. Chiều cao tối thiểu của khung giá, không quá phần này của vùng vẽ. Chỉ áp khi người dùng chưa
+ * kéo vạch chia.
  */
 const MAIN_FLOOR_HEIGHT = 160;
 const MAIN_FLOOR_SHARE = 0.6;
 
-/**
- * Which edge the price axis occupies.
- *
- * Left is what a desk moving from another product expects; both is what a
- * reader comparing a long chart against two levels wants, since the price
- * they are watching is as likely to be on one edge as the other.
- */
 export const PRICE_AXIS_PLACEMENTS = ['right', 'left', 'both'] as const;
 
 export type PriceAxisPlacement = (typeof PRICE_AXIS_PLACEMENTS)[number];
 
 export interface PaneSpec {
     readonly id: string;
-    /** Relative share of the available plot height. Normalised against the other panes. */
+    /** Tỉ lệ so với các khung khác, không phải phần của toàn bộ. */
     readonly heightRatio: number;
 }
 
@@ -40,23 +28,14 @@ export interface Size {
     readonly height: number;
 }
 
-/**
- * Divides the chart surface into panes, axis gutters and separators.
- *
- * Everything this returns is in **CSS pixels**. The device pixel ratio appears
- * in exactly one place — `backingSize()`, which the renderer uses to size the
- * canvas backing store before applying a single scale transform. Keeping the
- * ratio out of the rects is what stops it leaking into hit-testing, scales and
- * drawing maths, where a factor of 2 or 3 would be invisible until someone
- * opened the chart on a retina display.
- */
+/** Mọi kích thước trả về theo px CSS. Tỉ lệ điểm ảnh thiết bị chỉ có ở `backingSize()`. */
 export class PaneLayout {
     #cssWidth = 0;
     #cssHeight = 0;
     #dpr = 1;
     #panes: readonly PaneSpec[] = [];
     #placement: PriceAxisPlacement = 'right';
-    /** A series wants a scale of its own on the left: a right-hand axis grows a left one. */
+    /** Có series cần thang bên trái: trục ở bên phải mọc thêm lề trái. */
     #secondary = false;
     #axisWidth = PRICE_AXIS_WIDTH;
     #mainFloor = true;
@@ -102,7 +81,6 @@ export class PaneLayout {
         return this.#dpr;
     }
 
-    /** Canvas backing-store size in device pixels, rounded to whole pixels. */
     backingSize(): Size {
         return {
             width: Math.round(this.#cssWidth * this.#dpr),
@@ -110,11 +88,7 @@ export class PaneLayout {
         };
     }
 
-    /**
-     * False when the surface is too small to draw anything meaningful — a chart
-     * created inside a collapsed panel, or one whose container has not been laid
-     * out yet. Callers skip the frame rather than dividing by zero.
-     */
+    /** False khi quá nhỏ để vẽ (khung thu gọn, chưa dàn trang); nơi gọi phải bỏ khung hình. */
     isRenderable(): boolean {
         return (
             this.#cssWidth > this.#axisWidth &&
@@ -136,12 +110,11 @@ export class PaneLayout {
         return { x: this.#leftGutter(), y, width: this.#plotWidth(), height: heights[index]! };
     }
 
-    /** Whether the price pane keeps its floor: off once the reader sized the panes. */
     setMainFloor(on: boolean): void {
         this.#mainFloor = on;
     }
 
-    /** Whether the price pane is at its floor right now, the others shortened for it. */
+    /** Khung giá đang ở mức tối thiểu và các khung khác bị rút ngắn. */
     floored(): boolean {
         const heights = this.#heights();
         const available = this.#availableHeight();
@@ -152,8 +125,7 @@ export class PaneLayout {
     }
 
     /**
-     * Each pane's height by its ratio, except that the first (the prices)
-     * never drops under its floor: the others give up height in proportion.
+     * Theo tỉ lệ, trừ khung đầu không xuống dưới mức tối thiểu: các khung khác nhường theo tỉ lệ.
      */
     #heights(): number[] {
         const available = this.#availableHeight();
@@ -166,12 +138,7 @@ export class PaneLayout {
         return heights.map((height, index) => (index === 0 ? floor : height * scale));
     }
 
-    /**
-     * Widen (or narrow) the price gutter to fit its labels.
-     *
-     * Floored at the default: a gutter that shrank to fit "1.2" would make the
-     * plot change width every time the price crossed a digit.
-     */
+    /** Không hẹp hơn mặc định, kẻo vùng vẽ đổi bề rộng mỗi khi giá thêm bớt một chữ số. */
     setPriceAxisWidth(width: number): void {
         if (!Number.isFinite(width)) return;
         this.#axisWidth = Math.max(PRICE_AXIS_WIDTH, Math.ceil(width));
@@ -197,12 +164,12 @@ export class PaneLayout {
         return this.#secondary;
     }
 
-    /** The gutters in use: the reader's placement, plus a left one a series asked for. */
+    /** Theo lựa chọn của người dùng, cộng lề trái mà series cần. */
     #effective(): PriceAxisPlacement {
         return this.#secondary && this.#placement === 'right' ? 'both' : this.#placement;
     }
 
-    /** The left-hand gutter, or null when the axis does not use that edge. */
+    /** Null khi không dùng mép trái. */
     leftPriceAxisRect(paneId: string): Rect | null {
         if (this.#effective() === 'right') return null;
         const pane = this.paneRect(paneId);
@@ -214,14 +181,7 @@ export class PaneLayout {
         };
     }
 
-    /**
-     * The right-hand gutter.
-     *
-     * It stays the price axis even when the placement is `left`: callers that
-     * draw or hit-test one axis want the one that is there, and asking them to
-     * pick between two rects per call is how a region check ends up checking
-     * the wrong edge.
-     */
+    /** Khi trục ở bên trái thì trả lề trái: luôn là trục đang có. */
     priceAxisRect(paneId: string): Rect {
         const pane = this.paneRect(paneId);
         const width = Math.min(this.#axisWidth, this.#cssWidth);
@@ -235,8 +195,7 @@ export class PaneLayout {
 
     timeAxisRect(): Rect {
         return {
-            // Under the plot, wherever the price axis is: a time axis running under
-            // the gutter would label pixels that hold no bars.
+            // Chỉ dưới vùng vẽ, không dưới lề giá.
             x: this.#leftGutter(),
             y: Math.max(0, this.#cssHeight - TIME_AXIS_HEIGHT),
             width: this.#plotWidth(),
@@ -253,18 +212,12 @@ export class PaneLayout {
         return this.#effective() === 'both' ? 2 * this.#axisWidth : this.#axisWidth;
     }
 
-    /**
-     * What is left for the plot.
-     *
-     * Floored at zero: a phone-width chart with both gutters would otherwise
-     * have a plot of negative width, and every coordinate derived from it would
-     * be nonsense rather than merely cramped.
-     */
+    /** Không âm, kể cả khi biểu đồ hẹp hơn hai lề. */
     #plotWidth(): number {
         return Math.max(0, this.#cssWidth - this.#gutters());
     }
 
-    /** Plot height left for panes once the time axis and the separators are removed. */
+    /** Đã trừ trục thời gian và các vạch chia. */
     #availableHeight(): number {
         const plotHeight = Math.max(0, this.#cssHeight - TIME_AXIS_HEIGHT);
         const separators = Math.max(0, this.#panes.length - 1) * PANE_SEPARATOR;

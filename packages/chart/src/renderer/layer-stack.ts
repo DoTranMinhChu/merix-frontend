@@ -1,10 +1,7 @@
-/** Paint order, back to front. */
+/** Từ sau ra trước. */
 export type LayerId = 'grid' | 'series' | 'drawings' | 'overlay';
 
-/**
- * Drawings sit between the bars and the crosshair: selecting or dragging one
- * must not repaint the series, and the crosshair must stay on top of both.
- */
+/** Hình vẽ nằm giữa nến và chữ thập: kéo hình không phải vẽ lại nến. */
 export const LAYER_ORDER: readonly LayerId[] = ['grid', 'series', 'drawings', 'overlay'];
 
 export type ContextFactory = (canvas: HTMLCanvasElement) => CanvasRenderingContext2D;
@@ -18,10 +15,7 @@ const defaultContextFactory: ContextFactory = (canvas) => {
 };
 
 /**
- * Stacked canvases with independent dirty tracking: candles live on `series`
- * and the crosshair on `overlay`, so moving the pointer repaints only that
- * layer. The context factory is injected so renderers can be tested against
- * a recording fake, with no browser or native canvas binding.
+ * Mỗi lớp một canvas và một cờ bẩn riêng. Hàm tạo context truyền vào được, để test dùng bản giả.
  */
 export class LayerStack {
     readonly #canvases = new Map<LayerId, HTMLCanvasElement>();
@@ -29,8 +23,7 @@ export class LayerStack {
     #dirty = new Set<LayerId>(LAYER_ORDER);
 
     constructor(container: HTMLElement, contextFactory: ContextFactory = defaultContextFactory) {
-        // Canvases are absolutely positioned, so the container must establish the
-        // containing block. Only set it if the host has not chosen one already.
+        // Canvas đặt vị trí tuyệt đối nên khung chứa phải có `position`; host đã đặt thì giữ.
         if (container.style.position === '') {
             container.style.position = 'relative';
         }
@@ -38,13 +31,13 @@ export class LayerStack {
         LAYER_ORDER.forEach((id, index) => {
             const canvas = container.ownerDocument.createElement('canvas');
             canvas.dataset['layer'] = id;
-            // Decoration, not content: hidden from assistive tech.
+            // Ẩn với trình đọc màn hình.
             canvas.setAttribute('aria-hidden', 'true');
             canvas.style.position = 'absolute';
             canvas.style.left = '0';
             canvas.style.top = '0';
             canvas.style.zIndex = String(index);
-            // Interaction is handled on the container; the canvases must not intercept it.
+            // Sự kiện nghe ở khung chứa.
             canvas.style.pointerEvents = 'none';
 
             container.append(canvas);
@@ -66,9 +59,8 @@ export class LayerStack {
     }
 
     /**
-     * Size every layer. The backing store is in device pixels and the CSS box in
-     * CSS pixels; the resulting scale is applied once per layer as a transform,
-     * so every renderer downstream can work in CSS pixels and ignore the ratio.
+     * Kho điểm ảnh theo px thiết bị, hộp theo px CSS; tỉ lệ áp một lần bằng transform, để mọi hàm
+     * vẽ dùng px CSS.
      */
     resize(cssWidth: number, cssHeight: number, dpr: number): void {
         const backingWidth = Math.round(cssWidth * dpr);
@@ -79,8 +71,7 @@ export class LayerStack {
             canvas.height = backingHeight;
             canvas.style.width = `${cssWidth}px`;
             canvas.style.height = `${cssHeight}px`;
-            // Assigning width/height resets the context state, so the transform is
-            // applied after, not before.
+            // Gán width hay height xoá trạng thái context, nên transform phải đặt sau.
             this.context(id).setTransform(dpr, 0, 0, dpr, 0, 0);
         }
 

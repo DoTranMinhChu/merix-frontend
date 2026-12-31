@@ -8,7 +8,6 @@ import type { DrawingAnchor, DrawingKind } from '../src/drawings/types.js';
 
 const RECT = { x: 0, y: 0, width: 800, height: 400 };
 
-/** A projection with simple, checkable arithmetic. */
 const projection = {
     timeToX: (time: number) => time / 10,
     priceToY: (price: number) => 400 - price,
@@ -21,7 +20,6 @@ function at(time: number, price: number): DrawingAnchor {
     return { time, price };
 }
 
-// Each drawing tool is its own kind rather than a flag on an existing one.
 describe('the second set of drawing tools', () => {
     let store: DrawingStore;
 
@@ -85,8 +83,7 @@ describe('the second set of drawing tools', () => {
         });
 
         it('lets a path have as many as it is given', () => {
-            // A polyline is however long the analyst drew it. A fixed count would
-            // make the tool a four-point tool with a different name.
+            // Số điểm tuỳ người vẽ.
             expect(isVariableAnchorKind('path')).toBe(true);
             expect(isVariableAnchorKind('trendline')).toBe(false);
         });
@@ -103,8 +100,7 @@ describe('the second set of drawing tools', () => {
 
     describe('the cross line (DRW-09)', () => {
         it('draws both a horizontal and a vertical through one point', () => {
-            // One tool rather than two drawings: an analyst marking a moment and a
-            // level means one thing, and moving it should move both.
+            // Thời điểm và mức giá dời cùng nhau.
             draw('crossLine', [at(2_000, 250)]);
 
             const moves = lastRecording.calls.filter((call) => call.method === 'moveTo');
@@ -118,13 +114,11 @@ describe('the second set of drawing tools', () => {
 
             expect(readout).toContain('25');
             expect(readout).toContain('%');
-            // Two bars apart on this projection.
             expect(readout).toContain('2');
         });
 
         it('says nothing about a percentage it cannot compute', () => {
-            // A move from zero has no percentage, and reporting one would be a
-            // number made up on the spot.
+            // Từ giá 0 thì không có phần trăm.
             expect(infoLineReadout(at(1_000, 0), at(3_000, 125), projection, 'en')).not.toContain(
                 '%',
             );
@@ -147,9 +141,7 @@ describe('the second set of drawing tools', () => {
         });
 
         it('measures a short the other way round', () => {
-            // Entry 100, stop 110, target 70: the risk is above and the reward
-            // below, and reporting them as negatives would be a tool that only
-            // works for one direction.
+            // Giá vào 100, cắt lỗ 110, đích 70: rủi ro ở trên, lời ở dưới, cả hai vẫn dương.
             const readout = positionReadout(at(0, 100), at(0, 110), at(0, 70));
 
             expect(readout.risk).toBeCloseTo(10, 9);
@@ -158,8 +150,7 @@ describe('the second set of drawing tools', () => {
         });
 
         it('has no ratio when there is no risk', () => {
-            // A stop at the entry is not a trade with infinite reward; it is a
-            // drawing that is not finished.
+            // Cắt lỗ ngay giá vào: không có tỉ lệ.
             expect(positionReadout(at(0, 100), at(0, 100), at(0, 130)).ratio).toBeNull();
         });
 
@@ -229,8 +220,7 @@ describe('the second set of drawing tools', () => {
                 anchors: [at(1_000, 200), at(2_000, 200), at(3_000, 300)],
             });
 
-            // On the second segment, which a tool that only tested the first and
-            // last anchors would miss entirely.
+            // Trên đoạn thứ hai, không phải neo đầu hay cuối.
             const hit = hitTest({ x: 250, y: 150 }, [drawing], projection, RECT);
             expect(hit?.drawingId).toBe(drawing.id);
         });
@@ -275,7 +265,6 @@ describe('the second set of drawing tools', () => {
         });
     });
 
-    // The angle is read from pixels, since a chart's two axes share no unit.
     describe('the trend angle (DRW-11)', () => {
         it('draws the line and labels it with a degree reading', () => {
             draw('trendAngle', [at(1_000, 100), at(3_000, 100)]);
@@ -286,8 +275,7 @@ describe('the second set of drawing tools', () => {
         });
 
         it('reads a rising line as a positive angle', () => {
-            // This projection is y = 400 - price, so a higher price is a smaller
-            // y: a line from (100,100) to (300,250) rises on screen.
+            // y = 400 - giá: giá cao hơn thì y nhỏ hơn, nên đường đi lên trên màn hình.
             expect(angleDegrees({ x: 10, y: 300 }, { x: 30, y: 150 })).toBeGreaterThan(0);
         });
 
@@ -300,8 +288,6 @@ describe('the second set of drawing tools', () => {
         });
     });
 
-    // A single glyph pinned to a bar; an icon and an emoji are both just a
-    // character for the renderer to draw.
     describe('stamps (DRW-41)', () => {
         it('draws the glyph the analyst chose', () => {
             draw('stamp', [at(2_000, 250)], '🚀');

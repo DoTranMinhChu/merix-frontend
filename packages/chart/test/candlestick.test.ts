@@ -16,7 +16,6 @@ const STYLE = {
     wickDownColor: '#B91C1C',
 };
 
-/** Explicit bars, so colour and geometry assertions do not depend on generated data. */
 function bars(...specs: Array<Pick<Bar, 'open' | 'high' | 'low' | 'close'>>): Bar[] {
     return specs.map((spec, i) => ({ ...spec, time: 1_000 + i * 60_000, isClosed: true }));
 }
@@ -55,7 +54,7 @@ describe('drawCandlesticks', () => {
 
             draw(2);
 
-            // indices 98..152 inclusive
+            // chỉ số 98..152, tính cả hai đầu
             expect(recording.callsTo('fillRect')).toHaveLength(55);
         });
 
@@ -76,7 +75,7 @@ describe('drawCandlesticks', () => {
 
             draw(5);
 
-            // 0..15, never a negative index
+            // 0..15, không có chỉ số âm
             expect(recording.callsTo('fillRect')).toHaveLength(16);
         });
 
@@ -87,7 +86,7 @@ describe('drawCandlesticks', () => {
 
             draw(5);
 
-            // 35..49, never past the last bar
+            // 35..49, không quá nến cuối
             expect(recording.callsTo('fillRect')).toHaveLength(15);
         });
 
@@ -106,8 +105,8 @@ describe('drawCandlesticks', () => {
         beforeEach(() => {
             store.setData(
                 bars(
-                    { open: 100, high: 112, low: 98, close: 110 }, // up
-                    { open: 110, high: 111, low: 95, close: 100 }, // down
+                    { open: 100, high: 112, low: 98, close: 110 }, // tăng
+                    { open: 110, high: 111, low: 95, close: 100 }, // giảm
                 ),
             );
             timeScale.setVisibleLogicalRange({ from: 0, to: 1 });

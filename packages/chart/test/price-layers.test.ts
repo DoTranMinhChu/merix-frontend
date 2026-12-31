@@ -1,7 +1,4 @@
 // @vitest-environment happy-dom
-//
-// "Price" is a layer like any other: dropping it on a pane draws the chart's
-// own bars there, in a style of its own.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createChart } from '../src/index.js';
 import type { IChart } from '../src/core/chart.js';
@@ -36,7 +33,6 @@ describe('price layers', () => {
         raf.tick();
     });
 
-    /** Whether a stroke in `color` put a point inside the pane's rectangle. */
     function strokedInside(color: string, paneId: string): boolean {
         const rect = chart.paneRect(paneId);
         let current: unknown = null;
@@ -112,10 +108,8 @@ describe('a recoloured candle price layer', () => {
             height: 600,
         });
         chart.addCandlestickSeries().setData(makeBars(60));
-        // No public path turns candle borders on for a layer (setCandleStyle feeds only the
-        // base candles; layers spread the theme style, whose borderVisible is false), so the
-        // border colours are guaranteed by construction rather than by this assertion.
-        // The base candles would draw the theme colours; a line keeps them out of the way.
+        // Không có đường công khai nào bật viền nến cho một lớp, nên phép thử này không chứng minh
+        // được màu viền. Chuyển nến gốc thành đường để màu của nó không lẫn vào.
         chart.setSeriesType('line');
         chart.setLastPriceLine(false);
         chart.addPane('p2', 0.3);
@@ -130,9 +124,7 @@ describe('a recoloured candle price layer', () => {
     });
 });
 
-// K-106: a series can read a scale of its own instead of its pane's, so Price
-// dropped on the Volume pane (or an RSI pane) is visible rather than a flat
-// line squeezed against the top of someone else's axis.
+// Series có thang riêng không bị ép theo thang của khung.
 describe('series on a scale of their own', () => {
     let chart: IChart;
     let raf: FakeRaf;
@@ -151,7 +143,7 @@ describe('series on a scale of their own', () => {
         });
         chart.addCandlestickSeries().setData(bars);
         chart.addPane('p2', 0.3);
-        // An oscillator in 0..100 owns the pane's axis.
+        // Chỉ báo 0..100 giữ trục của khung.
         chart
             .addLineSeries({ paneId: 'p2' })
             .setPoints(bars.map((_bar, index) => ({ index, value: index % 2 === 0 ? 0 : 100 })));
@@ -191,7 +183,7 @@ describe('series on a scale of their own', () => {
         const own = chart.ownScale('main', 'rsi')!.visibleRange();
         expect(own.min).toBeLessThanOrEqual(30);
         expect(own.max).toBeGreaterThanOrEqual(70);
-        // The price pane's axis is still the price's.
+        // Trục khung giá vẫn theo giá.
         expect(chart.paneScale('main')!.visibleRange().min).toBeGreaterThan(70);
     });
 
@@ -214,7 +206,7 @@ describe('series on a scale of their own', () => {
         line.setPoints(bars.map((_bar, index) => ({ index, value: 5 })));
         raf.tick();
         expect(chart.paneRect('main').x).toBeGreaterThan(0);
-        // The reader's own placement is unchanged.
+        // Lựa chọn của người dùng không đổi.
         expect(chart.priceAxisPlacement()).toBe('right');
         line.remove();
         raf.tick();
@@ -222,9 +214,7 @@ describe('series on a scale of their own', () => {
     });
 });
 
-// WP-14 review I-2: a pane whose every series is on a scale of its own has
-// nothing else for its axis to read; the axis reads that scale rather than
-// an empty one's -1..1, and the levels keep their labels on it.
+// Mọi series của khung đều có thang riêng: trục đọc thang ấy thay vì -1..1 của thang rỗng.
 describe('a pane with nothing on its own axis', () => {
     it('reads the scale its series are on, and labels their levels', () => {
         const container = document.createElement('div');
@@ -256,7 +246,7 @@ describe('a pane with nothing on its own axis', () => {
             true,
         );
 
-        // Another series on the pane's own axis: the axis is its again.
+        // Có series dùng trục của khung thì trục lại là của nó.
         chart
             .addLineSeries({ paneId: 'rsi' })
             .setPoints(bars.map((_bar, index) => ({ index, value: 1000 })));
@@ -266,9 +256,7 @@ describe('a pane with nothing on its own axis', () => {
     });
 });
 
-// WP-14 re-review minor 1: an oscillator alone in its pane, set to the left
-// scale, puts that pane's axis on the left; the right edge has no numbers
-// for it, and the other panes keep theirs on the right.
+// Series duy nhất dùng thang trái: chỉ khung ấy có trục bên trái, bên phải để trống.
 describe('a pane whose only series asked for the left scale', () => {
     it('labels its axis in the left gutter, not on the right', () => {
         const container = document.createElement('div');
@@ -303,7 +291,7 @@ describe('a pane whose only series asked for the left scale', () => {
         expect(drawnAt.length).toBeGreaterThan(0);
         for (const x of drawnAt) expect(x).toBeLessThan(pane.x);
 
-        // The price pane's axis stays on the right.
+        // Trục khung giá vẫn ở bên phải.
         const main = chart.paneRect('main');
         const mainTicks = new Set(chart.axisTicks('main').map((tick) => tick.label));
         const mainAt = rec

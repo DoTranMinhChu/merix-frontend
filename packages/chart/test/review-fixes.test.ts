@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-//
-// Regression tests, each reproducing a specific defect that was found and fixed.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createChart } from '../src/index.js';
 import type { IChart } from '../src/core/chart.js';
@@ -36,8 +34,7 @@ describe('I1 — keyboard reachability', () => {
             height: HEIGHT,
         });
 
-        // A div with no tabindex never receives keydown from a real user, so the
-        // Escape handler was unreachable outside tests that called it directly.
+        // Div không có tabindex không bao giờ nhận keydown.
         expect(container.tabIndex).toBeGreaterThanOrEqual(0);
         chart.destroy();
     });
@@ -154,7 +151,7 @@ describe('M1 — exchange time zone', () => {
 
     function intradayTicks(timeZone: string): string[] {
         const store = new BarSeriesStore();
-        // 09:00 .. 09:59 Ho Chi Minh time on a Monday = 02:00 UTC
+        // 09:00..09:59 giờ Việt Nam ngày thứ hai = 02:00 UTC
         store.setData(makeBars(60, { startTime: Date.UTC(2026, 0, 5, 2, 0), stepMs: 60_000 }));
         const timeScale = new TimeScale();
         timeScale.setWidth(RECT.width);
@@ -186,9 +183,8 @@ describe('M4 — a collapsed price range never throws', () => {
     it('formats ticks for a span needing more fraction digits than Intl allows', () => {
         const scale = new PriceScale();
         scale.setHeight(RECT.height);
-        // Around 1000 a span this narrow is not representable at all — float64's
-        // ULP there is ~1e-13 — but around a very small unit price it is, and the
-        // tick step then needs more than Intl's 20-digit maximum.
+        // Quanh 1000 thì float64 không biểu diễn được khoảng hẹp này; quanh giá rất nhỏ thì được,
+        // và bước trục cần hơn 20 chữ số mà Intl cho phép.
         scale.setManualRange(1e-9, 1e-9 + 1e-22);
         expect(() => priceTicks(scale, RECT, 'en')).not.toThrow();
     });
@@ -228,11 +224,10 @@ describe('M3 — time labels stay pinned to their bars while panning', () => {
     it('places labels on fixed slots of the data, not of the viewport', () => {
         const { store, timeScale, stride } = setup();
         const ticks = timeTicks(store, timeScale, RECT, 'en');
-        // At most one label per slot of `stride` bars counted from the first bar…
+        // Mỗi ô `stride` nến tính từ nến đầu có tối đa một nhãn…
         const slots = ticks.map((tick) => Math.floor(tick.index / stride));
         expect(new Set(slots).size).toBe(slots.length);
-        // …and an unremarkable slot — nothing in it but days — labels its first
-        // bar, so a plain stretch falls back to an even stride.
+        // …và ô chỉ có ngày thường thì nhãn ở nến đầu ô.
         for (const tick of ticks) {
             if (tick.weight === TIME_WEIGHTS.day) expect(tick.index % stride).toBe(0);
         }
@@ -245,7 +240,7 @@ describe('M3 — time labels stay pinned to their bars while panning', () => {
         timeScale.pan(timeScale.barSpacing() * 0.4);
         const after = timeTicks(store, timeScale, RECT, 'en').map((t) => t.time);
 
-        // Edges may gain or lose one label; the rest must be the same bars.
+        // Hai mép có thể thêm hay bớt một nhãn; còn lại phải là cùng các nến.
         const kept = after.filter((time) => before.has(time)).length;
         expect(kept).toBeGreaterThanOrEqual(after.length - 1);
     });

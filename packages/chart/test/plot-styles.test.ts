@@ -12,11 +12,7 @@ import {
     type RecordingContext,
 } from './helpers/recording-context.js';
 
-/**
- * Verifies each plot style draws with the right canvas primitive, asserted
- * against recorded calls rather than stored config. Counts are diffed
- * against an empty chart, since the chart draws its own grid furniture too.
- */
+/** So số lời gọi với một biểu đồ trống, vì biểu đồ tự vẽ cả lưới và trục. */
 describe('plot styles', () => {
     let container: HTMLElement;
     let raf: FakeRaf;
@@ -36,12 +32,11 @@ describe('plot styles', () => {
         return tally;
     }
 
-    /** How many more times a method was called than on an empty chart. */
+    /** Số lần gọi thêm so với biểu đồ trống. */
     function extra(method: string): number {
         return (counts().get(method) ?? 0) - (baseline.get(method) ?? 0);
     }
 
-    /** Plots one series (removing any previous one first) and draws a frame. */
     let plotted: { remove(): void } | null = null;
 
     function plot(
@@ -76,12 +71,10 @@ describe('plot styles', () => {
 
         chart.addCandlestickSeries().setData(makeBars(40));
         chart.timeScale().fitContent(40);
-        // The last price line draws on its own layer; turn it off so it doesn't
-        // affect the baseline.
+        // Tắt đường giá cuối để không lẫn vào mốc.
         chart.setLastPriceLine(false);
 
-        // First redraw with nothing plotted becomes the baseline; a later tick
-        // would draw nothing since the scheduler skips clean layers.
+        // Lần vẽ đầu làm mốc: lần sau không có gì bẩn thì không vẽ.
         recorder.reset();
         raf.tick();
         baseline = counts();
@@ -102,8 +95,7 @@ describe('plot styles', () => {
     });
 
     it('gives columns a wider bar than a histogram', () => {
-        // Line series draw after the candlestick series, so the series' own
-        // rectangle is the last one filled.
+        // Đường vẽ sau nến nên hình chữ nhật cuối là của nó.
         const seriesBarWidth = (): number =>
             recorder.calls.filter((call) => call.method === 'fillRect').at(-1)?.args[2] as number;
 
@@ -129,7 +121,7 @@ describe('plot styles', () => {
     it('draws a bar for a value sitting exactly on the baseline', () => {
         plot('histogram', [100, 100], { baseline: 100 });
 
-        // Zero height would be invisible, which reads as missing data.
+        // Cao 0 thì không thấy được.
         expect(extra('fillRect')).toBe(2);
         const heights = recorder.calls
             .filter((call) => call.method === 'fillRect')
@@ -223,8 +215,6 @@ describe('band fills', () => {
 
         chart.addCandlestickSeries().setData(makeBars(40));
         chart.timeScale().fitContent(40);
-        // The last price line draws on its own layer; turn it off so it doesn't
-        // affect the baseline.
         chart.setLastPriceLine(false);
 
         recorder.reset();
@@ -253,8 +243,7 @@ describe('band fills', () => {
     it('breaks the band where either bound is missing', () => {
         band([98, null, 98, 98], [102, 102, 102, 102]);
 
-        // The single bar before the gap makes no band on its own; the two after
-        // it make one.
+        // Một nến lẻ trước khoảng trống không thành dải.
         expect(fills()).toBe(1);
     });
 

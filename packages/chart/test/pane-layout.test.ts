@@ -177,7 +177,7 @@ describe('PaneLayout', () => {
 });
 
 describe('a short chart keeps its price pane readable (WP-17)', () => {
-    /** A phone on its side: about 265px of plot under the bar. */
+    /** Khoảng 265px vùng vẽ, như điện thoại nằm ngang. */
     const SHORT = 265 + TIME_AXIS_HEIGHT + 3 * PANE_SEPARATOR;
     const CROWDED = [
         { id: 'main', heightRatio: 0.46 },
@@ -191,7 +191,7 @@ describe('a short chart keeps its price pane readable (WP-17)', () => {
         layout.setPanes(CROWDED);
         layout.setSize(750, SHORT, 1);
         expect(layout.paneRect('main').height).toBeCloseTo(265 * 0.6, 6);
-        // The lower panes keep their proportions and fill the rest exactly.
+        // Các khung dưới giữ tỉ lệ với nhau và lấp đúng phần còn lại.
         const rsi = layout.paneRect('rsi');
         expect(rsi.height).toBeCloseTo((265 * 0.4) / 3, 6);
         const ema = layout.paneRect('ema');

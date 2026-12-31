@@ -6,7 +6,7 @@ export interface GridStyle {
     readonly lineWidth: number;
 }
 
-/** Which of the two line families to draw: vertical is the time grid, horizontal the price grid. */
+/** `vertical`: các mốc thời gian; `horizontal`: các mức giá. */
 export interface GridVisibility {
     readonly vertical: boolean;
     readonly horizontal: boolean;
@@ -24,7 +24,7 @@ export interface GridDrawArgs {
     readonly style: GridStyle;
 }
 
-/** Draws the background grid from the axis ticks, so it always lines up with the axis labels. */
+/** Theo các nấc của trục, nên luôn thẳng hàng với nhãn. */
 export function drawGrid(ctx: CanvasRenderingContext2D, args: GridDrawArgs): void {
     const { rect, timeTicks, priceTicks, style } = args;
 
@@ -41,8 +41,7 @@ export function drawGrid(ctx: CanvasRenderingContext2D, args: GridDrawArgs): voi
 
     for (const tick of timeTicks) {
         if (tick.x < rect.x || tick.x > rect.x + rect.width) continue;
-        // Half-pixel snap: an integer coordinate straddles two device pixels and
-        // renders a 1px line as a 2px blur.
+        // Lệch nửa px để nét 1px nằm gọn trên một điểm ảnh.
         const x = Math.round(tick.x) + 0.5;
         ctx.beginPath();
         ctx.moveTo(x, rect.y);

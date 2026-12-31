@@ -112,7 +112,7 @@ describe('drawLine', () => {
         });
 
         it('skips an indicator still inside its warm-up across the whole window', () => {
-            // A 200-period average over 50 visible bars has no value anywhere.
+            // Đường trung bình 200 phiên trên 50 nến không có giá trị nào.
             draw(points(Array.from({ length: 50 }, () => null)));
             expect(recording.callsTo('stroke')).toHaveLength(0);
         });
@@ -122,7 +122,7 @@ describe('drawLine', () => {
         it('draws only the visible range plus overscan, not the whole series', () => {
             timeScale.setVisibleLogicalRange({ from: 100, to: 150 });
             draw(points(Array.from({ length: 1_000 }, (_, i) => i)));
-            // indices 98..152 inclusive: one moveTo plus 54 lineTo
+            // chỉ số 98..152: một moveTo và 54 lineTo
             expect(recording.callsTo('lineTo')).toHaveLength(54);
         });
 
@@ -165,7 +165,7 @@ describe('drawLine', () => {
                 .filter((c) => c.method === 'moveTo' || c.method === 'lineTo')
                 .map((c) => c.args as [number, number]);
         const column = (x: number) => Math.floor(x);
-        // Mặc định 0,5 px: tối đa hai nến một cột. Thu hẹp để có nhiều nến trong một cột.
+        // Thu hẹp để có nhiều nến trong một cột; mặc định thì tối đa hai.
         beforeEach(() => {
             timeScale = new TimeScale({ minBarSpacing: 0.05 });
             timeScale.setWidth(RECT.width);
@@ -180,7 +180,7 @@ describe('drawLine', () => {
             expect(drawn.length).toBeLessThan(800 * 4 + 2);
             expect(drawn.length).toBeGreaterThan(800);
 
-            // Mỗi cột: cùng khoảng dọc và cùng điểm đầu, điểm cuối như khi vẽ mọi điểm.
+            // Mỗi cột có cùng khoảng dọc, điểm đầu và điểm cuối như khi vẽ mọi điểm.
             const all = new Map<number, number[]>();
             values.forEach((value, i) => {
                 const x = column(RECT.x + timeScale.indexToX(i));
@@ -197,7 +197,7 @@ describe('drawLine', () => {
                 expect(Math.max(...got)).toBe(Math.max(...ys));
                 expect(got.length).toBeLessThanOrEqual(4);
             }
-            // Thứ tự chỉ số giữ nguyên: x không bao giờ lùi.
+            // x không bao giờ lùi.
             for (let i = 1; i < drawn.length; i++)
                 expect(drawn[i]![0]).toBeGreaterThanOrEqual(drawn[i - 1]![0]);
         });
@@ -208,8 +208,8 @@ describe('drawLine', () => {
                 i % 7 === 0 ? 90 : 10,
             );
             for (let i = 2_000; i < 2_050; i++) values[i] = null;
-            // Cực trị nằm giữa đoạn, giữa cột (không phải điểm đầu, điểm cuối của đoạn hay cột):
-            // chỉ giữ đúng thấp nhất, cao nhất của cột mới còn chúng.
+            // Cực trị nằm giữa cột, không phải điểm đầu hay cuối: chỉ còn nếu giữ đúng thấp nhất và
+            // cao nhất.
             const inside = (i: number) => {
                 const x = Math.floor(RECT.x + timeScale.indexToX(i));
                 const before = Math.floor(RECT.x + timeScale.indexToX(i - 1));
@@ -226,7 +226,7 @@ describe('drawLine', () => {
             const ys = vertices().map(([, y]) => y);
             expect(ys).toContain(RECT.y + priceScale.priceToY(99));
             expect(ys).toContain(RECT.y + priceScale.priceToY(1));
-            // Đã giảm điểm thật: không phải mọi điểm đều được vẽ.
+            // Có giảm điểm thật.
             expect(vertices().length).toBeLessThan(3_950);
             // Không đỉnh nào nằm trong khoảng trống.
             const gapFrom = RECT.x + timeScale.indexToX(2_000);
@@ -235,7 +235,7 @@ describe('drawLine', () => {
         });
 
         it('leaves a run alone when the bars are half a pixel or more apart', () => {
-            // 1 600 nến trên 800 px: khoảng 0,5003 px, sát mức thu nhỏ tối đa mặc định (0,5 px).
+            // 1 600 nến trên 800 px: khoảng 0,5003 px mỗi nến, sát mức tối thiểu.
             timeScale.setVisibleLogicalRange({ from: 0, to: 1_599 });
             draw(points(Array.from({ length: 1_600 }, (_, i) => i % 3)), 0);
             expect(recording.callsTo('lineTo')).toHaveLength(1_599);
@@ -272,7 +272,7 @@ describe('drawLine', () => {
             }));
             draw(pts, 0);
             const colours = recording.assignmentsTo('strokeStyle');
-            // Một nét mỗi đoạn nối, tô theo màu điểm cuối: không màu nào bị bỏ hay dời chỗ.
+            // Mỗi đoạn một nét theo màu điểm cuối: không màu nào bị bỏ hay dời chỗ.
             expect(recording.callsTo('stroke')).toHaveLength(4_999);
             expect(colours.slice(-4_999)).toEqual(pts.slice(1).map((p) => p.color));
         });
@@ -295,7 +295,7 @@ describe('drawLine', () => {
             const floor = RECT.y + RECT.height;
             const startX = RECT.x + timeScale.indexToX(0);
             const endX = RECT.x + timeScale.indexToX(4_999);
-            // Vùng tô đóng ở đáy khung, đúng hai mép của đoạn: giảm điểm không làm hụt mép.
+            // Vùng tô đóng ở đáy khung, đúng hai mép của đoạn.
             const closing = lineTos.filter(([, y]) => y === floor);
             expect(closing).toEqual([
                 [endX, floor],

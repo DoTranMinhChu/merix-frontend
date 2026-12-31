@@ -113,7 +113,7 @@ describe('context menu', () => {
 
         rightClick(400, 300);
 
-        // Menu của vùng trống (đặt lại khung nhìn…), không phải menu của hình.
+        // Là menu của vùng trống, không phải của hình.
         expect(seen.mock.calls[0]![0]).toMatchObject({ drawingId: null, region: 'plot' });
         expect(chart.drawings().selectedId()).toBeNull();
     });

@@ -22,11 +22,11 @@ const DRAWING: Drawing = {
     visible: true,
 };
 
-/** What comes back from storage after `value` was written to it. */
+/** Giá trị đọc lại sau khi ghi `value` vào kho. */
 const reread = (...value: unknown[]) => readDrawings(JSON.parse(JSON.stringify(value)));
 
 describe('readDrawings', () => {
-    // WP-11: a drawing kept to its symbol must still be kept to it after a reload.
+    // Hình của một mã phải còn thuộc mã ấy sau khi đọc lại.
     it('round-trips where a drawing applies, its group, and its line options', () => {
         const scoped: Drawing = {
             ...DRAWING,

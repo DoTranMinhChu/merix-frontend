@@ -80,7 +80,7 @@ describe('drawing modes and bulk actions', () => {
     });
 
     describe('magnet', () => {
-        /** Pixel position of one bar's high, so the assertion is not left to luck. */
+        /** Toạ độ giá cao của một nến. */
         function highOf(index: number): { x: number; y: number; price: number } {
             const pane = chart.paneRect('main');
             const bar = chart.bars()[index]!;
@@ -106,7 +106,7 @@ describe('drawing modes and bulk actions', () => {
             const target = highOf(Math.floor(chart.bars().length / 2));
             chart.drawings().setMagnet(true);
 
-            // Three pixels below the high: the kind of miss a hand actually makes.
+            // Lệch 3px dưới giá cao.
             expect(placeHorizontalAt(target.x, target.y + 3)).toBeCloseTo(target.price, 9);
         });
 
@@ -121,8 +121,7 @@ describe('drawing modes and bulk actions', () => {
             const target = highOf(Math.floor(chart.bars().length / 2));
             chart.drawings().setMagnet(true);
 
-            // Far above the bar: snapping from here would fight the user rather
-            // than help them.
+            // Quá xa nến: không được hút.
             const placed = placeHorizontalAt(target.x, target.y - 200);
             expect(placed).not.toBeCloseTo(target.price, 9);
         });

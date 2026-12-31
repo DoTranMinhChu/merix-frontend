@@ -35,7 +35,7 @@ describe('createChart', () => {
         });
     }
 
-    /** The series layer is the second of grid, series, overlay. */
+    /** Thứ tự lớp: grid, series, drawings, overlay. */
     function seriesLayer(): RecordingContext {
         return recordings[1]!;
     }
@@ -78,7 +78,7 @@ describe('createChart', () => {
             series.setData(makeBars(100));
             raf.tick();
 
-            // Candles plus volume bars both land on the series layer.
+            // Nến và cột khối lượng đều ở lớp series.
             expect(seriesLayer().callsTo('fillRect').length).toBeGreaterThan(100);
         });
 
@@ -96,7 +96,6 @@ describe('createChart', () => {
         let bars: Bar[];
         let baseline: number;
 
-        /** Candles drawn by the frame the caller's own change scheduled. */
         function drawnCandles(): number {
             raf.tick();
             return seriesLayer().callsTo('fillRect').length;
@@ -106,8 +105,7 @@ describe('createChart', () => {
             series = chart.addCandlestickSeries();
             bars = makeBars(100);
             series.setData(bars);
-            // The last price line also fills a rectangle on this layer, so it is
-            // turned off to keep body counts exact.
+            // Đường giá cuối cũng tô một ô ở lớp này: tắt để đếm đúng số thân nến.
             chart.setLastPriceLine(false);
             seriesLayer().reset();
             baseline = drawnCandles();
@@ -154,7 +152,6 @@ describe('createChart', () => {
             } finally {
                 copy.mockRestore();
             }
-            // Theo kịp nến nối thêm, như `bars()`.
             const next = { ...bars[99]!, time: bars[99]!.time + ONE_DAY_MS };
             series.update(next);
             expect(chart.barCount()).toBe(101);
@@ -209,7 +206,7 @@ describe('createChart', () => {
     });
 
     describe('crosshair painting', () => {
-        /** grid, series, drawings, overlay — the overlay is created last. */
+        /** Lớp overlay tạo sau cùng. */
         function overlayLayer(): RecordingContext {
             return recordings[3]!;
         }
@@ -358,22 +355,7 @@ describe('createChart', () => {
 describe('public barrel', () => {
     it('exports exactly the documented runtime names', async () => {
         const api = await import('../src/index.js');
-        // levelsFor and hasLevels let a host show the level set a drawing inherits;
-        // priceDecimals lets it print a price the way the axis does.
-        // LINE_OPTION_KINDS and TEXT_ALONG name the line options a properties
-        // panel offers; isVariableAnchorKind says which tools need a Done (WP-11).
-        // TEXT_KINDS names the notes a host lets the reader type into (WP-12).
-        // PROFILE_ROWS bounds a volume profile's rows field (WP-22), PROFILE_VALUE_AREA
-        // an FRVP's value area; profileColors is a profile's colours per theme (WP-25).
-        // KIND_STYLES is the look a kind is made with, isStrokeKind the tools
-        // drawn in one drag with no Done (WP-23).
-        // DRAWING_KINDS và readDrawings cho host đọc tài liệu hình vẽ (1c).
-        // INDICATOR_HEIGHT_RATIO, VOLUME_HEIGHT_RATIO: chiều cao mặc định của khung con, để host
-        // trả khung về đúng mức của engine khi bỏ chiều cao đã lưu (1d).
-        // DEFAULT_LINE_STYLE: bề dày đường engine vẽ khi không ai đặt, để hộp cài đặt chỉ báo
-        // hiện đúng nút đang chọn (1d).
-        // themeStyles: màu của từng nền, cho ô màu mặc định của các hộp cài đặt; numberFormat: một
-        // cách viết số cho cả biểu đồ và phần còn lại của trang.
+        // Danh sách đầy đủ của API công khai: thêm hay bỏ một tên phải sửa ở đây.
         expect(Object.keys(api).sort()).toEqual([
             'CROSSHAIR_MODES',
             'DEFAULT_LINE_STYLE',

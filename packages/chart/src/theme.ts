@@ -9,7 +9,6 @@ import { CHART_FONT } from './renderer/font.js';
 
 export type ChartTheme = 'dark' | 'light';
 
-/** Every style the renderers need, resolved for one theme. */
 export interface ChartStyleSet {
     readonly axis: AxisStyle;
     readonly crosshair: CrosshairStyle;
@@ -17,17 +16,15 @@ export interface ChartStyleSet {
     readonly candle: CandleStyle;
     readonly volume: VolumeStyle;
     readonly grid: GridStyle;
-    /** The boxes that follow the crosshair along both axes. */
     readonly axisLabel: AxisLabelStyle;
-    /** The previous-close reference line and its axis box. */
+    /** Dùng cho cả đường và ô trên trục. */
     readonly previousClose: string;
-    /** What sits behind every layer — painted into an exported image. */
+    /** Nền của ảnh xuất ra. */
     readonly background: string;
 }
 
 const SHARED_FONT = CHART_FONT;
 
-/** Màu theo token MERIX (global constraints của kế hoạch 1a), khớp phần còn lại của trang. */
 const UP = '#16c784';
 const DOWN = '#f0435b';
 const TEXT = '#e6e9ef';
@@ -44,9 +41,7 @@ const CANDLE: CandleStyle = {
     downColor: DOWN,
     wickUpColor: UP,
     wickDownColor: DOWN,
-    // A border in the body's own colour draws exactly what the fill already
-    // does, at the cost of a second stroke per bar — so it is off, with the
-    // colours set for whoever turns it on in the chart settings.
+    // Tắt vì viền cùng màu thân chỉ tốn thêm một nét mỗi nến; vẫn đặt màu cho khi người dùng bật.
     borderVisible: false,
     borderUpColor: UP,
     borderDownColor: DOWN,
@@ -59,12 +54,11 @@ const VOLUME: VolumeStyle = {
 
 const LINE: LineStyle = {
     color: ACCENT,
-    // Hộp thoại cài đặt chỉ báo đọc cùng hằng này để đánh dấu độ dày mặc định.
+    // Hộp cài đặt chỉ báo đọc cùng hằng này.
     lineWidth: DEFAULT_LINE_STYLE.lineWidth,
     areaTopColor: 'rgba(61, 139, 253, 0.28)',
 };
 
-/** TradingView draws no tick marks on either axis: the grid already says where. */
 const NO_TICKS = { tickLength: 0, labelPadding: 8 } as const;
 
 export const DARK_THEME: ChartStyleSet = {
@@ -75,22 +69,19 @@ export const DARK_THEME: ChartStyleSet = {
     volume: VOLUME,
     grid: { color: GRID, lineWidth: 1 },
     axisLabel: {
-        // Nền nhãn con trỏ phải tách khỏi lưới và trục để đọc được.
+        // Phải tách khỏi lưới và trục.
         background: LABEL_BG,
         textColor: TEXT,
         font: SHARED_FONT,
         paddingX: 8,
         paddingY: 2,
     },
-    // Đường giá tham chiếu (đóng cửa phiên trước) dùng màu vàng tham chiếu quen thuộc ở VN.
+    // Màu vàng tham chiếu.
     previousClose: REFERENCE,
     background: '#0a0d13',
 };
 
-/**
- * Nền sáng, từ LIGHT_THEME của BI đổi sang token MERIX (`global.css`). Nến sáng hơn token chữ một
- * chút, vẫn đủ 4,5:1 cho chữ trắng trên nhãn giá.
- */
+/** Nhạt hơn màu chữ của trang, vẫn đủ 4,5:1 với chữ trắng trên nhãn giá. */
 const LIGHT_UP = '#0a8049';
 const LIGHT_DOWN = '#cc2434';
 
@@ -113,7 +104,7 @@ export const LIGHT_THEME: ChartStyleSet = {
         ...DARK_THEME.axisLabel,
         background: '#182e37',
         textColor: '#ffffff',
-        // Nhãn mang màu của đường nó đọc: trên màu nhạt thì chữ đậm.
+        // Cho nhãn nằm trên màu nhạt.
         altTextColor: '#182e37',
     },
     previousClose: '#7d5a00',

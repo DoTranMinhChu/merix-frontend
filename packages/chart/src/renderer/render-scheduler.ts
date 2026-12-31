@@ -2,11 +2,8 @@ export type RequestFrame = (callback: FrameRequestCallback) => number;
 export type CancelFrame = (handle: number) => void;
 
 /**
- * Batches redraw requests onto animation frames.
- *
- * Several requests arriving before the next frame produce one draw, using the
- * most recent callback. The frame functions are injected rather than taken
- * from the global scope so tests can drive frames deterministically.
+ * Nhiều yêu cầu trước khung hình kế tiếp thì vẽ một lần, theo hàm gọi sau cùng. Hàm khung hình
+ * truyền vào được, để test tự điều khiển.
  */
 export class RenderScheduler {
     readonly #requestFrame: RequestFrame;
@@ -20,7 +17,7 @@ export class RenderScheduler {
         this.#cancelFrame = cancelFrame;
     }
 
-    /** Ask for a draw on the next frame. Supersedes any draw already queued for it. */
+    /** Thay lần vẽ đang chờ. */
     request(draw: () => void): void {
         if (this.#destroyed) return;
 
@@ -35,7 +32,7 @@ export class RenderScheduler {
         });
     }
 
-    /** Draw now instead of waiting for the frame — used when a result must be visible immediately. */
+    /** Vẽ ngay, không chờ khung hình. */
     flush(): void {
         if (this.#destroyed) return;
 
@@ -49,7 +46,7 @@ export class RenderScheduler {
         pending?.();
     }
 
-    /** Cancel any queued frame and refuse further work. Safe to call more than once. */
+    /** Gọi nhiều lần cũng được; sau đó mọi yêu cầu bị bỏ qua. */
     destroy(): void {
         if (this.#handle !== null) {
             this.#cancelFrame(this.#handle);

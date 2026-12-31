@@ -1,14 +1,11 @@
-/**
- * Màu nơi gọi đưa vào, lúc vẽ: giữ nguyên, trừ khi nó gần như chìm vào nền đang mở (hình trắng vẽ ở
- * nền tối, xem ở nền sáng). Dữ liệu đã lưu không đổi; đổi nền lại là thấy đúng màu đã chọn.
- */
+/** Chỉnh màu lúc vẽ khi nó gần như chìm vào nền; dữ liệu đã lưu không đổi. */
 const HEX = /^#(?:[0-9a-f]{3,4}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
 
 let probe: CanvasRenderingContext2D | null | undefined;
 
 /**
- * Màu CSS viết kiểu khác trong công thức (`White`, `rgb()`, `hsl()`) thành `#…`, nhờ trình duyệt đọc
- * giúp: canvas trả màu đục ở dạng `#rrggbb`, màu trong suốt ở dạng `rgba(r, g, b, a)`.
+ * Đổi `White`, `rgb()`, `hsl()` thành `#…` nhờ canvas: màu đục trả `#rrggbb`, màu trong suốt trả
+ * `rgba(r, g, b, a)`.
  */
 function byBrowser(value: string): string {
     if (probe === undefined)
@@ -43,7 +40,7 @@ function luminance([r, g, b]: readonly [number, number, number, ...unknown[]]): 
 
 const ratio = (a: number, b: number) => (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
 
-/** Tương phản WCAG của hai màu, bỏ qua phần trong suốt; chữ không phải màu thì tính là 21. */
+/** Theo WCAG, bỏ qua độ trong suốt; chuỗi không phải màu thì trả 21. */
 export function contrast(a: string, b: string): number {
     const [left, right] = [parse(a), parse(b)];
     return left && right ? ratio(luminance(left), luminance(right)) : 21;
@@ -51,10 +48,7 @@ export function contrast(a: string, b: string): number {
 
 const cache = new Map<string, string>();
 
-/**
- * `color` khi tương phản với `background` từ `least` trở lên; không thì cùng sắc màu, đậm hay nhạt
- * dần tới `target`.
- */
+/** Giữ `color` khi tương phản đủ `least`; không thì giữ sắc màu, đổi độ sáng dần tới `target`. */
 export function inkOn(
     color: string,
     background: string,
@@ -90,7 +84,7 @@ export function inkStyle<T extends object>(style: T, ink: (color: string) => str
     ) as T;
 }
 
-/** Trường còn mang giá trị của chủ đề cũ thì theo chủ đề mới; trường nơi gọi đã đặt thì giữ. */
+/** Trường còn mang giá trị của `from` thì lấy của `to`; trường host đã đặt thì giữ. */
 export function follow<T extends object>(style: T, from: Partial<T>, to: Partial<T>): T {
     return Object.fromEntries(
         Object.entries(style).map(([key, value]) => {

@@ -1,21 +1,18 @@
 import type { EpochMs, Rect } from '../types.js';
 
 export interface CrosshairPosition {
-    /** Pane the pointer is over. The price below is read from this pane's scale. */
+    /** Giá đọc theo thang của khung này. */
     readonly paneId: string;
-    /** Bar index under the pointer. May address past the end of the series. */
+    /** Có thể vượt quá nến cuối. */
     readonly index: number;
-    /** Timestamp of the bar at `index`, or null when no bar occupies it. */
+    /** Null khi không có nến tại `index`. */
     readonly time: EpochMs | null;
     readonly price: number;
     readonly x: number;
     readonly y: number;
 }
 
-/**
- * How the pointer is marked: `cross` draws both lines, `arrow` only the
- * vertical, `dot` just the point, `hidden` draws nothing.
- */
+/** `cross`: hai đường; `arrow`: chỉ đường dọc; `dot`: chỉ điểm; `hidden`: không vẽ. */
 export const CROSSHAIR_MODES = ['cross', 'arrow', 'dot', 'hidden'] as const;
 
 export type CrosshairMode = (typeof CROSSHAIR_MODES)[number];
@@ -34,10 +31,9 @@ export const DEFAULT_CROSSHAIR_STYLE: CrosshairStyle = {
     mode: 'cross',
 };
 
-/** How big the dot is, in pixels. */
+/** Px. */
 const DOT_RADIUS = 3;
 
-/** Draws the crosshair on its own layer, so tracking the pointer never repaints the bars. */
 export function drawCrosshair(
     ctx: CanvasRenderingContext2D,
     position: CrosshairPosition,
@@ -54,8 +50,7 @@ export function drawCrosshair(
     ctx.lineWidth = style.lineWidth;
     ctx.setLineDash([...style.dash]);
 
-    // The time line crosses every pane: lining a price pane up against the
-    // volume below it needs one continuous vertical, not one stub per pane.
+    // Đường dọc chạy qua mọi khung.
     ctx.beginPath();
     ctx.rect(plot.x, plot.y, plot.width, plot.height);
     ctx.clip();
@@ -76,7 +71,7 @@ export function drawCrosshair(
     ctx.lineTo(x, plot.y + plot.height);
     ctx.stroke();
 
-    // The price line reads one pane's scale, so it stays inside that pane.
+    // Đường ngang chỉ trong khung có thang của nó.
     if (
         style.mode === 'cross' &&
         pane.height > 0 &&

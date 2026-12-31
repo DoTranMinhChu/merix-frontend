@@ -10,7 +10,6 @@ import {
 } from './helpers/recording-context.js';
 import { makeBars } from './helpers/fixtures.js';
 
-/** The vertical (time) and horizontal (price) grid lines can be toggled independently. */
 describe('grid lines per axis', () => {
     let container: HTMLElement;
     let raf: FakeRaf;
@@ -24,11 +23,8 @@ describe('grid lines per axis', () => {
     }
 
     /**
-     * How many long straight lines each axis contributes.
-     *
-     * The recorder shares one context across every layer, so candle wicks also
-     * count as long vertical lines — the tests below compare counts with the
-     * grid on and off instead of asserting a bare zero.
+     * Đếm nét dài của mỗi hướng. Mọi lớp dùng chung một context giả nên bấc nến cũng bị đếm: chỉ so
+     * lúc bật với lúc tắt lưới.
      */
     function lines(): { vertical: number; horizontal: number } {
         let vertical = 0;
@@ -50,7 +46,6 @@ describe('grid lines per axis', () => {
         return { vertical, horizontal };
     }
 
-    /** What the two axes contribute on top of everything else that draws. */
     function gridContribution(): { vertical: number; horizontal: number } {
         chart.setGridVisible({ vertical: false, horizontal: false });
         redraw();
@@ -132,7 +127,7 @@ describe('grid lines per axis', () => {
     });
 
     it('changes one axis without disturbing the other', () => {
-        // A partial update: naming one axis leaves the other axis's visibility unchanged.
+        // Trường vắng giữ giá trị cũ.
         chart.setGridVisible({ vertical: false });
         chart.setGridVisible({ horizontal: false });
         chart.setGridVisible({ vertical: true });
@@ -170,7 +165,7 @@ describe('resetting the viewport', () => {
         chart.resetViewport();
 
         const range = chart.timeScale().visibleLogicalRange();
-        // TradingView opens a chart at 6 px a bar, not with the whole history crammed in.
+        // Khoảng cách mặc định, không phải thu cả lịch sử vào màn hình.
         expect(chart.timeScale().barSpacing()).toBeCloseTo(6, 6);
         expect(range.to).toBeCloseTo(199 + chart.rightMargin(), 6);
         expect(chart.rightMargin()).toBe(5);

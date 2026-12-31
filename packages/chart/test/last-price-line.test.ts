@@ -10,7 +10,6 @@ import {
 } from './helpers/recording-context.js';
 import { makeBars } from './helpers/fixtures.js';
 
-/** Draws a line at the latest close. */
 describe('the last price line', () => {
     let container: HTMLElement;
     let raf: FakeRaf;
@@ -19,7 +18,7 @@ describe('the last price line', () => {
 
     function redraw(): void {
         recorder.reset();
-        // Resizing dirties every layer, forcing a full redraw regardless of which layer changed.
+        // Đổi cỡ đánh dấu bẩn mọi lớp, buộc vẽ lại toàn bộ.
         chart.resize(900, 500);
         raf.tick();
     }
@@ -77,7 +76,7 @@ describe('the last price line', () => {
             .filter((call) => call.method === 'fillText')
             .map((call) => String(call.args[0]));
 
-        // Compare against the same formatter rather than a hand-written string.
+        // So với cùng bộ định dạng, không viết tay chuỗi.
         const formatted = new Intl.NumberFormat(undefined, {
             minimumFractionDigits: 2,
             maximumFractionDigits: 2,
@@ -100,9 +99,8 @@ describe('the last price line', () => {
         redraw();
         const down = recorder.assignmentsTo('strokeStyle');
 
-        // The last stroke on the chart is the price line itself — drawn last so
-        // it sits above the bars. Wicks share the candles' colours now, so the
-        // set of every stroke no longer tells the two apart; the line does.
+        // Nét cuối cùng là đường giá, vì nó vẽ sau nến; bấc nến cùng màu nên không so được cả tập
+        // nét.
         expect(up.at(-1)).toBe(chart.candleStyle().upColor);
         expect(down.at(-1)).toBe(chart.candleStyle().downColor);
     });
@@ -121,8 +119,7 @@ describe('the last price line', () => {
 
         redraw();
 
-        // The overlay clears, but the line is redrawn on the next full frame since
-        // it isn't part of the overlay.
+        // Lớp trên bị xoá, còn đường giá nằm ở lớp khác.
         expect(afterLeaving).toBeGreaterThanOrEqual(0);
         expect(dashedStrokes()).toBeGreaterThan(0);
     });
@@ -139,15 +136,14 @@ describe('the last price line', () => {
             .map((call) => String(call.args[0]));
         expect(chart.formatPrice(131.23)).toBe(new Intl.NumberFormat().format(131.23));
         expect(texts).toContain(chart.formatPrice(131.23));
-        // On the grid, the axis precision decides as before.
+        // Giá nằm trên lưới: theo độ chính xác của trục.
         expect(chart.formatPrice(131.2)).toBe(
             new Intl.NumberFormat(undefined, { minimumFractionDigits: 1 }).format(131.2),
         );
     });
 
     it("prints derived prices, like Heikin Ashi's, at the precision", () => {
-        // A computed average carries every digit floating point gives it; only
-        // a print from the market has digits worth keeping.
+        // Giá tính ra mang đuôi số thực, không đáng giữ.
         chart.setPricePrecision(1);
         expect(chart.exactPrices()).toBe(true);
         chart.setExactPrices(false);

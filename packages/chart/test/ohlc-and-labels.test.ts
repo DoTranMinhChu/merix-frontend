@@ -78,9 +78,9 @@ describe('drawOhlcBars', () => {
         const moves = recording.callsTo('moveTo').map((c) => c.args[0] as number);
         const lines = recording.callsTo('lineTo').map((c) => c.args[0] as number);
         const centre = moves[0]!;
-        expect(moves[1]!).toBeLessThan(centre); // open starts left
-        expect(lines[1]!).toBe(centre); //        open ends at centre
-        expect(moves[2]!).toBe(centre); //        close starts at centre
+        expect(moves[1]!).toBeLessThan(centre); // nét giá mở bắt đầu bên trái
+        expect(lines[1]!).toBe(centre); // và dừng ở giữa
+        expect(moves[2]!).toBe(centre); // nét giá đóng bắt đầu ở giữa
         expect(lines[2]!).toBeGreaterThan(centre);
     });
 
@@ -154,8 +154,7 @@ describe('drawPriceLabel', () => {
     });
 
     it('fills the gutter edge to edge, whatever the text', () => {
-        // A box sized to its own text jitters in width as the digits under the
-        // pointer change; TradingView's fills the gutter.
+        // Ô rộng bằng lề, không theo độ dài chữ.
         draw(200, '1234');
         const [left, , width] = recording.callsTo('roundRect')[0]!.args as number[];
         expect(left).toBe(AXIS.x);
@@ -173,9 +172,9 @@ describe('drawPriceLabel', () => {
         const [, top, , height] = recording.callsTo('roundRect')[0]!.args as number[];
         const texts = recording.callsTo('fillText');
         expect(texts.map((call) => call.args[0])).toEqual(['1,288.60', '12:04']);
-        // The price is still centred on the level it names…
+        // Giá vẫn ở giữa mức của nó…
         expect(texts[0]!.args[2]).toBeCloseTo(200, 6);
-        // …and the box reaches below it for the countdown.
+        // …và ô nở xuống dưới cho dòng đếm ngược.
         expect(top! + height!).toBeGreaterThan((texts[1]!.args[2] as number) + 4);
     });
 

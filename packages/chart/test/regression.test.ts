@@ -6,7 +6,6 @@ function bar(close: number): Bar {
     return { time: 0, open: close, high: close, low: close, close, isClosed: true };
 }
 
-/** Least-squares fit over bar closes, used by the regression trend tool. */
 describe('a linear regression over closes', () => {
     it('fits a perfectly straight run exactly', () => {
         const bars = [10, 20, 30, 40, 50].map(bar);
@@ -35,8 +34,7 @@ describe('a linear regression over closes', () => {
     });
 
     it('only fits the window it was given, not the whole series', () => {
-        // A sharp bend outside [1, 3] would drag the fit if the whole array
-        // leaked in.
+        // Hai nến ngoài [1, 3] lệch hẳn, để lộ ra nếu chúng lọt vào phép khớp.
         const bars = [1000, 10, 20, 30, -1000].map(bar);
         const fit = regressionLine(bars, 1, 3)!;
         expect(fit.valueAt(1)).toBeCloseTo(10, 6);
@@ -51,7 +49,7 @@ describe('a linear regression over closes', () => {
     });
 
     it('gives nothing for a window of one bar', () => {
-        // A line needs two points' worth of spread to have a slope at all.
+        // Một nến thì không có độ dốc.
         expect(regressionLine([bar(10)], 0, 0)).toBeNull();
     });
 

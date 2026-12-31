@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PriceScale } from '../src/scales/price-scale.js';
 
-/** A logarithmic price scale: equal percentage moves take equal vertical space. */
 describe('a logarithmic price scale', () => {
     function scale(min: number, max: number, height = 400): PriceScale {
         const instance = new PriceScale({ topMarginRatio: 0, bottomMarginRatio: 0 });
@@ -18,9 +17,8 @@ describe('a logarithmic price scale', () => {
         const instance = scale(10, 1000);
         instance.setMode('logarithmic');
 
-        // 100 is the geometric mean of 10 and 1000: halfway up the pane.
+        // 100 là trung bình nhân của 10 và 1000: đúng giữa khung.
         expect(instance.priceToY(100)).toBeCloseTo(200, 0);
-        // The arithmetic mean sits far higher, which is the whole difference.
         expect(instance.priceToY(505)).toBeLessThan(100);
     });
 
@@ -65,14 +63,12 @@ describe('a logarithmic price scale', () => {
         const instance = scale(-10, 100);
         instance.setMode('logarithmic');
 
-        // A range that reaches zero has no logarithm, so the scale falls back to
-        // linear instead of producing infinities.
+        // Khoảng chạm 0 thì về thang tuyến tính.
         expect(instance.effectiveMode()).toBe('linear');
         expect(Number.isFinite(instance.priceToY(50))).toBe(true);
     });
 
     it('cannot be given a range with no span in the first place', () => {
-        // A scale with no span has no transform to offer.
         expect(() => scale(100, 100)).toThrow(/max > min/);
     });
 

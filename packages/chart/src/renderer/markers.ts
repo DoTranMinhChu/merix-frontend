@@ -1,10 +1,6 @@
 import type { Rect } from '../types.js';
 
-/**
- * Signals drawn at a bar. Points are already in pixels — the caller has
- * turned a bar index and a price into a point, so this is testable without a
- * chart.
- */
+/** Nhận điểm theo px, nơi gọi đã đổi từ nến và giá. */
 
 export const MARKER_SHAPES = [
     'arrowUp',
@@ -29,17 +25,17 @@ export type MarkerSize = 'tiny' | 'small' | 'normal' | 'large';
 
 export interface MarkerPoint {
     readonly x: number;
-    /** The price the marker is about, already in pixels. */
+    /** Giá đã đổi ra px. */
     readonly y: number;
     readonly shape: MarkerShape;
     readonly location: MarkerLocation;
     readonly size: MarkerSize;
     readonly color: string;
-    /** Drawn beside the shape. Empty means the shape alone. */
+    /** Rỗng: chỉ có hình. */
     readonly text: string;
 }
 
-/** Half-widths, in pixels. A marker is twice this across. */
+/** Px, nửa bề rộng. */
 const SIZES: Record<MarkerSize, number> = {
     tiny: 3,
     small: 5,
@@ -47,10 +43,10 @@ const SIZES: Record<MarkerSize, number> = {
     large: 10,
 };
 
-/** How far a marker stands off the price it is about. */
+/** Px, khoảng cách tới giá. */
 const OFFSET = 10;
 
-/** Where a marker sits: above/below offset from the price, top/bottom pin to the pane. */
+/** `above`, `below` lệch khỏi giá; `top`, `bottom` ghim vào mép khung. */
 function anchorY(point: MarkerPoint, rect: Rect, half: number): number {
     switch (point.location) {
         case 'aboveBar':
@@ -133,8 +129,7 @@ function path(
             ctx.lineTo(x - half, y + half);
             return;
 
-        // A label is a tab with a point on it, so the point marks the bar and
-        // the tab holds the text.
+        // Thẻ có mũi nhọn chỉ vào nến.
         case 'labelUp':
             ctx.moveTo(x, y - half);
             ctx.lineTo(x + half, y);
@@ -154,7 +149,7 @@ function path(
     }
 }
 
-/** Shapes drawn as a line rather than filled. */
+/** Chỉ vẽ nét, không tô. */
 const STROKED = new Set<MarkerShape>(['cross', 'xCross']);
 
 export function drawMarkers(
@@ -169,7 +164,7 @@ export function drawMarkers(
     ctx.font = '10px system-ui, -apple-system, sans-serif';
 
     for (const point of points) {
-        // A signal from last March on a chart showing this week costs nothing.
+        // Ngoài khung nhìn thì bỏ qua.
         if (point.x < rect.x || point.x > rect.x + rect.width) continue;
 
         const half = SIZES[point.size];

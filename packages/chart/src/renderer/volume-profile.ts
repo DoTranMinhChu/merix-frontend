@@ -2,72 +2,63 @@ import { PROFILE_ROWS } from '../drawings/types.js';
 import type { Bar, EpochMs } from '../types.js';
 import type { ChartTheme } from '../theme.js';
 
-/**
- * Volume at price: how much traded in each band of price over a run of bars.
- *
- * Pure, so the visible-range profile and the fixed-range drawing share one
- * answer and a test can pin it. Drawing is separate (`drawVolumeProfile`).
- */
-
-/** One band of price, bottom edge inclusive, top edge exclusive. */
+/** Tính cả mép dưới, không tính mép trên. */
 export interface ProfileRow {
     readonly low: number;
     readonly high: number;
-    /** Volume of bars that closed at or above their open. */
+    /** Khối lượng của các nến đóng không thấp hơn giá mở. */
     readonly up: number;
     readonly down: number;
 }
 
 export interface VolumeProfile {
-    /** Bottom to top. */
+    /** Từ dưới lên. */
     readonly rows: readonly ProfileRow[];
-    /** Index of the row that traded most: the point of control. */
+    /** Chỉ số hàng có khối lượng lớn nhất. */
     readonly poc: number;
-    /** Rows of the value area, inclusive. */
+    /** Chỉ số hàng, tính cả hai đầu. */
     readonly valueAreaLow: number;
     readonly valueAreaHigh: number;
-    /** The value area's edges in price: VAL is its lowest row's bottom, VAH its highest row's top. */
+    /** VAL là đáy hàng thấp nhất, VAH là đỉnh hàng cao nhất. */
     readonly valueAreaLowPrice: number;
     readonly valueAreaHighPrice: number;
     readonly total: number;
-    /** The most any one row holds, which the histogram's widths are scaled to. */
     readonly maxRow: number;
     /**
-     * The point of control's price (its row's middle) after each bar from
-     * `from` to `to`, null until a bar has traded. Only when asked for.
+     * Giá giữa hàng POC sau mỗi nến từ `from` tới `to`; null khi chưa có giao dịch. Chỉ có khi được
+     * yêu cầu.
      */
     readonly developing?: readonly (number | null)[];
 }
 
 export interface ProfileRequest {
-    /** Bar indices, inclusive. */
+    /** Chỉ số nến, tính cả hai đầu. */
     readonly from: number;
     readonly to: number;
-    /** At most this many rows; fewer when the range holds fewer ticks. */
+    /** Số hàng tối đa; ít hơn khi miền giá có ít bước giá hơn. */
     readonly rows: number;
-    /** The instrument's price step: every row edge is a multiple of it. */
+    /** Bước giá: mọi mép hàng là bội của nó. */
     readonly tick: number;
-    /** Share of the volume the value area holds, 0..1 (0.7 is the usual). */
+    /** 0..1. */
     readonly valueArea: number;
-    /** Bars to leave out (an auction's single print would otherwise be the POC). */
+    /** Nến cần bỏ: một lệnh khớp lớn của phiên đấu giá sẽ thành POC. */
     readonly exclude?: (time: EpochMs) => boolean;
     readonly developing?: boolean;
 }
 
 /**
- * The price's tick number. The epsilon absorbs binary fractions: 10.2 / 0.05
- * is 203.99999999999997, which is tick 204.
+ * Số thứ tự bước giá. Epsilon bù sai số nhị phân: 10.2 / 0.05 ra 203.99999999999997 mà phải là 204.
  */
 function tickOf(price: number, tick: number): number {
     return Math.floor(price / tick + 1e-7);
 }
 
-/** A tick number back to a price, without the binary-fraction tail. */
+/** Đổi ngược ra giá, bỏ đuôi sai số nhị phân. */
 function priceOf(ticks: number, tick: number): number {
     return Math.round(ticks * tick * 1e8) / 1e8;
 }
 
-/** An array of bars, or the chart's own store: read by index, never copied. */
+/** Mảng nến hay kho nến của biểu đồ: đọc theo chỉ số, không chép. */
 export interface BarSource {
     readonly length: number;
     at(index: number): Bar | undefined;
@@ -78,8 +69,7 @@ export function computeVolumeProfile(
     request: ProfileRequest,
 ): VolumeProfile | null {
     const { tick } = request;
-    // A saved workspace or a shared link can carry anything: a row count that
-    // is not a whole number draws nothing, and none draws more than a profile may.
+    // `rows` có thể đến từ dữ liệu lưu hay link chia sẻ, nên phải kiểm.
     if (!(tick > 0) || !Number.isInteger(request.rows) || request.rows < 1) return null;
     const rows = Math.min(request.rows, PROFILE_ROWS.max);
     const valueArea = Number.isFinite(request.valueArea)
@@ -102,9 +92,8 @@ export function computeVolumeProfile(
     }
     if (counted.length === 0) return null;
 
-    // Rows are whole ticks, and their edges whole multiples of the row: a
-    // low-priced stock gets one row per tick rather than ragged slices of one,
-    // and a pan that moves the low by a tick does not shift every row.
+    // Hàng là số nguyên bước giá và mép là bội của hàng, để giá thấp nhất đổi một bước không làm
+    // mọi hàng dời theo.
     const lowTick = tickOf(lowest, tick);
     const highTick = tickOf(highest, tick);
     let size = Math.max(1, Math.ceil((highTick - lowTick + 1) / rows));
@@ -122,8 +111,7 @@ export function computeVolumeProfile(
         const bar = bars.at(index)!;
         if (bar === counted[barAt]) {
             barAt += 1;
-            // Evenly over every tick the bar's range touched; a row takes the
-            // share of the ticks it holds.
+            // Chia đều khối lượng cho mọi bước giá nến đi qua.
             const low = tickOf(bar.low, tick);
             const high = tickOf(bar.high, tick);
             const share = bar.volume! / (high - low + 1);
@@ -146,8 +134,8 @@ export function computeVolumeProfile(
     const total = totals.reduce((sum, value) => sum + value, 0);
     const poc = pointOfControl(up, down, counted.at(-1)!.close, middle);
 
-    // Out from the point of control, taking whichever neighbour traded more
-    // (both on a tie), until the share is held or there is nothing left.
+    // Mở từ POC ra, mỗi lần lấy hàng kề lớn hơn (bằng nhau thì lấy cả hai), tới khi đủ phần hay hết
+    // hàng.
     let lowRow = poc;
     let highRow = poc;
     let held = totals[poc]!;
@@ -177,12 +165,12 @@ export function computeVolumeProfile(
     };
 }
 
-/** How close, relatively, two volumes or two distances are to count as equal. */
+/** Sai số tương đối để coi hai khối lượng hay hai khoảng cách là bằng nhau. */
 const TIE = 1e-9;
 
 /**
- * The row that traded most. A tie goes to the row whose middle is nearer the
- * last close, then to the lower row, so the line never flickers between two.
+ * Bằng nhau thì lấy hàng gần giá đóng cuối hơn, rồi tới hàng thấp hơn, để đường không nhấp nháy
+ * giữa hai hàng.
  */
 function pointOfControl(
     up: Float64Array,
@@ -194,8 +182,7 @@ function pointOfControl(
     let bestVolume = -1;
     for (let row = 0; row < up.length; row += 1) {
         const volume = up[row]! + down[row]!;
-        // Volumes are sums of fractional shares: two rows a rounding error apart
-        // traded the same, and are told apart by the close, not the float noise.
+        // Khối lượng là tổng số lẻ: lệch nhau cỡ sai số làm tròn thì coi là bằng.
         const near = TIE * Math.max(1, volume, bestVolume);
         if (
             volume > bestVolume + near ||
@@ -212,26 +199,19 @@ function pointOfControl(
 export interface ProfileColors {
     readonly up: string;
     readonly down: string;
-    /** The point of control's line. */
     readonly poc: string;
-    /** The value area's edges. */
     readonly valueArea: string;
 }
 
-/**
- * Blue and amber rather than the candles' green and red: the histogram sits
- * under the bars, and in their colours it would read as more candles.
- */
+/** Khác màu nến, vì các hàng nằm dưới nến. */
 export const PROFILE_COLORS: ProfileColors = {
     up: '#3B82F6',
     down: '#F59E0B',
-    // Fuchsia, not red: red is the falling candle and the last-price line, and
-    // a red POC read as one more price line (review M-4).
+    // Khác đỏ, vì đỏ là nến giảm và đường giá cuối.
     poc: '#D946EF',
     valueArea: '#3B82F6',
 };
 
-/** Deeper tints on white, where the dark theme's rows read faint (WP-22 review M-4). */
 const LIGHT_PROFILE_COLORS: ProfileColors = {
     ...PROFILE_COLORS,
     up: '#2563EB',
@@ -239,28 +219,26 @@ const LIGHT_PROFILE_COLORS: ProfileColors = {
     valueArea: '#2563EB',
 };
 
-/** A profile's colours in a theme, before the reader picks their own. */
 export function profileColors(theme: ChartTheme): ProfileColors {
     return theme === 'light' ? LIGHT_PROFILE_COLORS : PROFILE_COLORS;
 }
 
 export interface ProfileDrawArgs {
     readonly priceToY: (price: number) => number;
-    /** Where the rows start, in pixels, and which way they grow. */
+    /** Px nơi các hàng bắt đầu, và hướng mọc. */
     readonly edge: number;
     readonly direction: 1 | -1;
-    /** How long the busiest row is drawn, in pixels. */
+    /** Px, của hàng dài nhất. */
     readonly length: number;
-    /** How far the POC and value-area lines run. */
+    /** Miền ngang của các đường POC, VAH, VAL. */
     readonly lineFrom: number;
     readonly lineTo: number;
     readonly colors: ProfileColors;
     readonly lineWidth?: number;
-    /** The x of the bar `offset` bars after the profile's first: where the developing POC steps. */
+    /** Toạ độ x của nến thứ `offset` tính từ nến đầu của miền. */
     readonly barX?: (offset: number) => number;
 }
 
-/** The rows as a histogram, the value area stronger than the rest, and its three lines. */
 export function drawVolumeProfile(
     ctx: CanvasRenderingContext2D,
     profile: VolumeProfile,
@@ -268,13 +246,13 @@ export function drawVolumeProfile(
 ): void {
     const { priceToY, edge, direction, colors } = args;
     ctx.save();
-    // A drawing's own opacity is already on the context; the profile's tints go on top of it.
+    // Context đã mang độ đục của hình; độ đục của hàng nhân thêm vào.
     const alpha = ctx.globalAlpha;
 
     for (const [index, row] of profile.rows.entries()) {
         const top = Math.min(priceToY(row.high), priceToY(row.low));
         let height = Math.abs(priceToY(row.low) - priceToY(row.high));
-        // A hairline between rows, once they are tall enough to spare one.
+        // Khe 1px giữa các hàng khi đủ cao.
         if (height > 3) height -= 1;
         const inside = index >= profile.valueAreaLow && index <= profile.valueAreaHigh;
         ctx.globalAlpha = alpha * (inside ? 0.55 : 0.32);
@@ -312,7 +290,7 @@ export function drawVolumeProfile(
     const poc = profile.rows[profile.poc]!;
     across((poc.low + poc.high) / 2);
 
-    // The developing POC as steps: it holds a price until a bar moves it.
+    // POC theo thời gian, vẽ bậc thang.
     if (profile.developing !== undefined && args.barX !== undefined) {
         ctx.lineWidth = 1;
         ctx.beginPath();

@@ -6,7 +6,6 @@ function at(time: number, price: number): DrawingAnchor {
     return { time, price };
 }
 
-/** Store-level drawing management: selection, stacking order, and which chart a drawing belongs to. */
 describe('drawing management', () => {
     let store: DrawingStore;
 
@@ -32,9 +31,7 @@ describe('drawing management', () => {
         });
 
         it('keeps the single selection in step with the set', () => {
-            // `selectedId` is what the floating toolbar reads. Two sources of
-            // truth would mean a toolbar acting on something the reader did not
-            // select.
+            // `selectedId` phải là phần tử cuối của lựa chọn, không phải một trường riêng.
             const [a, b] = three();
             store.select(a!);
             store.addToSelection(b!);
@@ -53,8 +50,7 @@ describe('drawing management', () => {
 
         it('selects everything inside a marquee', () => {
             const ids = three();
-            // Every horizontal spans the chart, so a band of prices catches the
-            // ones inside it and no others.
+            // Đường ngang kéo hết biểu đồ nên lọc theo giá.
             store.selectWithin((drawing) => drawing.anchors[0]!.price >= 205);
 
             expect([...store.selectedIds()].sort()).toEqual([ids[1], ids[2]].sort());
@@ -133,7 +129,6 @@ describe('drawing management', () => {
         });
 
         it('refuses a group of one', () => {
-            // A group of one is a drawing with extra bookkeeping.
             const ids = three();
             store.group([ids[0]!]);
             expect(store.get(ids[0]!)?.groupId).toBeUndefined();
@@ -147,8 +142,7 @@ describe('drawing management', () => {
         });
 
         it('hides one pinned to another timeframe', () => {
-            // A level drawn on a weekly chart is noise on a one-minute one, and
-            // an analyst who says so should not have to delete it.
+            // Giới hạn khung thời gian thì hình ẩn, không bị xoá.
             const [a] = three();
             store.update(a!, { timeframes: ['1D', '1W'] });
 
@@ -167,8 +161,7 @@ describe('drawing management', () => {
         });
 
         it("treats an empty list as 'everywhere', not 'nowhere'", () => {
-            // Clearing the restriction is how an analyst undoes it, and reading
-            // an empty list as 'nowhere' would make the drawing vanish instead.
+            // Danh sách rỗng nghĩa là mọi nơi.
             const [a] = three();
             store.update(a!, { timeframes: [] });
             expect(store.appliesTo(store.get(a!)!, { symbol: 'VN30', timeframe: '1m' })).toBe(true);
@@ -189,9 +182,7 @@ describe('drawing management', () => {
 
     describe('ids (review M-1)', () => {
         it('never reuses an id, even after a restore of older drawings', () => {
-            // An undo of a delete restores d1 after d2 was removed: the next
-            // drawing must not become a second d2, or what was bound to d2 (a
-            // drawing alert) would follow it.
+            // Hoàn tác việc xoá d1 sau khi d2 đã bị xoá: hình mới không được nhận lại id d2.
             const [a, b] = three();
             const kept = store.get(a!)!;
             store.remove(b!);
@@ -229,8 +220,6 @@ describe('drawing management', () => {
         });
 
         it('selects what it pasted', () => {
-            // Pasting and then hunting for what landed is the whole of the
-            // annoyance this removes.
             const [a] = three();
             const pasted = store.paste(store.copy([a!]));
 

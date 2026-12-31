@@ -27,16 +27,16 @@ export interface CandlestickDrawArgs {
     readonly priceScale: PriceScale;
     readonly rect: Rect;
     readonly style: CandleStyle;
-    /** Bars drawn beyond each edge, so a partially scrolled bar is not clipped away. */
+    /** Số nến vẽ thêm ngoài mỗi mép, để nến nằm dở ở mép không bị mất. */
     readonly overscan?: number;
 }
 
 const DEFAULT_OVERSCAN = 2;
 
-/** Share of the bar spacing the body occupies, leaving a visible gap between candles. */
+/** Phần của khoảng cách nến mà thân chiếm. */
 const BODY_WIDTH_RATIO = 0.7;
 
-/** Draws candlesticks for the visible window only; cost scales with bars on screen, not history length. */
+/** Chi phí theo số nến trên màn hình, không theo độ dài lịch sử. */
 export function drawCandlesticks(ctx: CanvasRenderingContext2D, args: CandlestickDrawArgs): void {
     const { store, timeScale, priceScale, rect, style } = args;
     const overscan = args.overscan ?? DEFAULT_OVERSCAN;
@@ -60,13 +60,11 @@ export function drawCandlesticks(ctx: CanvasRenderingContext2D, args: Candlestic
         const bar = store.at(index);
         if (bar === undefined) continue;
 
-        // A doji counts as up: a bar that closed where it opened is not a decline,
-        // and painting it red reads as one.
+        // Giá đóng bằng giá mở tính là tăng.
         const isUp = bar.close >= bar.open;
         const centreX = rect.x + timeScale.indexToX(index);
 
-        // Snap the wick to a half-pixel so a 1px line lands on one device pixel
-        // instead of straddling two and rendering as a 2px blur.
+        // Lệch nửa px để nét 1px nằm gọn trên một điểm ảnh.
         const wickX = Math.round(centreX) + 0.5;
         ctx.strokeStyle = isUp ? style.wickUpColor : style.wickDownColor;
         ctx.beginPath();
@@ -77,7 +75,7 @@ export function drawCandlesticks(ctx: CanvasRenderingContext2D, args: Candlestic
         const openY = rect.y + priceScale.priceToY(bar.open);
         const closeY = rect.y + priceScale.priceToY(bar.close);
         const bodyTop = Math.min(openY, closeY);
-        // Never collapse to nothing: a doji still has to be visible.
+        // Tối thiểu 1px, để nến không thân vẫn thấy được.
         const bodyHeight = Math.max(1, Math.abs(closeY - openY));
 
         ctx.fillStyle = isUp ? style.upColor : style.downColor;

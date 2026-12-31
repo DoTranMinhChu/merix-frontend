@@ -1,6 +1,4 @@
 // @vitest-environment happy-dom
-// The visible-range volume profile on the chart and the fixed-range drawing
-// (WP-22): drawn from the store, kept until its key moves.
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createChart, profileColors } from '../src/index.js';
 import type { Drawing, IChart, ICandlestickSeries, VolumeProfileOptions } from '../src/index.js';
@@ -30,7 +28,7 @@ describe('the volume profile on a chart', () => {
     let series: ICandlestickSeries;
     const bars = makeBars(300);
 
-    /** A fixed-range profile between two bars, as pasted onto the chart. */
+    /** Hình khối lượng theo giá giữa hai nến, dán vào biểu đồ. */
     function frvp(from: number, to: number): Drawing {
         chart.drawings().paste([
             {
@@ -90,7 +88,7 @@ describe('the volume profile on a chart', () => {
         chart.setVolumeProfile(VPVR);
         raf.tick();
         const first = chart.volumeProfile();
-        chart.setRangeLabels(true); // a redraw for something else
+        chart.setRangeLabels(true); // vẽ lại vì việc khác
         raf.tick();
         expect(chart.volumeProfile()).toBe(first);
 
@@ -100,7 +98,7 @@ describe('the volume profile on a chart', () => {
         expect(fewer).not.toBe(first);
         expect(fewer.rows.length).toBeLessThanOrEqual(12);
 
-        // The forming bar trades: the profile reads it.
+        // Nến đang chạy có thêm khối lượng: phải tính lại.
         const last = bars.at(-1)!;
         series.update({ ...last, volume: last.volume! + 1_000_000 });
         raf.tick();
@@ -173,7 +171,7 @@ describe('the volume profile on a chart', () => {
         const from = index(Math.min(drawing.anchors[0]!.time, drawing.anchors[1]!.time));
         const to = index(Math.max(drawing.anchors[0]!.time, drawing.anchors[1]!.time));
         const spanned = bars.slice(from, to + 1);
-        // On the edges of the profile's own rows, which lie round the bars by under a row.
+        // Theo mép các hàng, rộng hơn miền giá của nến chưa tới một hàng.
         const profile = chart.volumeProfile(drawing.id)!;
         expect(drawing.anchors[0]!.price).toBe(profile.rows.at(-1)!.high);
         expect(drawing.anchors[1]!.price).toBe(profile.rows[0]!.low);
@@ -250,7 +248,7 @@ describe('the volume profile on a chart', () => {
         expect(chart.volumeProfile(drawn.id)!.total).toBeGreaterThan(0);
     });
 
-    /** Share of a profile's volume its value-area rows hold. */
+    /** Phần khối lượng nằm trong vùng giá trị. */
     const held = (drawingId?: string): number => {
         const profile = chart.volumeProfile(drawingId)!;
         const inside = profile.rows
@@ -303,7 +301,7 @@ describe('the volume profile on a chart', () => {
     });
 
     it("draws the VPVR in the colours it is given, else in its theme's (WP-25)", () => {
-        // The fill colours set since the last call: the layers' contexts live for the chart.
+        // Màu tô từ lần gọi trước; context của các lớp sống cùng biểu đồ.
         let seen = 0;
         const fills = (): unknown[] => {
             const all = recordings.flatMap((recording) => recording.assignmentsTo('fillStyle'));
@@ -343,7 +341,7 @@ describe('the volume profile on a chart', () => {
         chart.drawings().update(drawing.id, { style: { profileRows: 500, excludeAuction: true } });
         const read = readDrawings(chart.drawings().all()).drawings[0]!;
         expect(read.kind).toBe('fixedRangeVolumeProfile');
-        // Out of bounds on the way in is held to the most a profile may have.
+        // Vượt giới hạn thì kẹp về số hàng tối đa.
         expect(read.style.profileRows).toBe(200);
         expect(read.style.excludeAuction).toBe(true);
     });

@@ -1,12 +1,6 @@
 import type { Bar, EpochMs, PriceRange } from '../types.js';
 
-/**
- * A bar was rejected at the store boundary.
- *
- * `field` names the offending property. Rejecting here is deliberate: a NaN
- * admitted into the store poisons every coordinate derived from it, and the
- * resulting chart is subtly wrong rather than loudly broken.
- */
+/** `field`: thuộc tính sai. */
 export class InvalidBarError extends Error {
     readonly field: string;
     readonly index: number;
@@ -69,11 +63,8 @@ function validate(bar: Bar, index: number): void {
 }
 
 /**
- * Ordered bar storage with an index-based time lookup.
- *
- * Invariants, enforced on every mutation: every value finite, timestamps
- * strictly increasing, high/low consistent with open/close. Nothing downstream
- * re-checks them, so nothing downstream has to defend against them.
+ * Bất biến sau mọi thay đổi: giá trị hữu hạn, thời điểm tăng ngặt, cao và thấp bao giá mở và đóng.
+ * Nơi đọc không kiểm lại.
  */
 export class BarSeriesStore {
     #bars: Bar[] = [];
@@ -83,17 +74,11 @@ export class BarSeriesStore {
         return this.#bars.length;
     }
 
-    /** Goes up on every change, so a result computed from the bars knows when it is stale. */
     get revision(): number {
         return this.#revision;
     }
 
-    /**
-     * Replace the whole series.
-     *
-     * Validation runs to completion before anything is assigned, so a rejected
-     * payload leaves the previous series untouched rather than half-applied.
-     */
+    /** Kiểm hết rồi mới gán: dữ liệu bị từ chối thì chuỗi cũ còn nguyên. */
     setData(bars: readonly Bar[]): void {
         const next: Bar[] = [];
 
@@ -117,13 +102,7 @@ export class BarSeriesStore {
         this.#revision += 1;
     }
 
-    /**
-     * Add a page of older bars before the series — the lazy-history path.
-     *
-     * The page must end strictly before the oldest bar already held. A page that
-     * overlaps is a provider or paging bug, and merging it silently would
-     * duplicate bars that indicators then treat as real history.
-     */
+    /** Trang phải kết thúc trước nến cũ nhất đang giữ; chồng lên thì ném lỗi. */
     prepend(bars: readonly Bar[]): void {
         if (bars.length === 0) return;
 
@@ -158,7 +137,7 @@ export class BarSeriesStore {
         this.#revision += 1;
     }
 
-    /** Add a bar after the last one. Appending into or before the series is a bug, not a merge. */
+    /** Phải mới hơn nến cuối, không thì ném lỗi. */
     append(bar: Bar): void {
         validate(bar, this.#bars.length);
 
@@ -175,12 +154,7 @@ export class BarSeriesStore {
         this.#revision += 1;
     }
 
-    /**
-     * Replace the final bar in place — the forming-bar update path.
-     *
-     * Distinct from `append` on purpose: a forming bar revises the bar it already
-     * occupies, and must never silently extend the series.
-     */
+    /** Cùng thời điểm với nến cuối, không thì ném lỗi. */
     updateLast(bar: Bar): void {
         const index = this.#bars.length - 1;
         const last = this.#bars[index];
@@ -208,12 +182,8 @@ export class BarSeriesStore {
     }
 
     /**
-     * Lower-bound binary search: the index of `time`, or the index it would be
-     * inserted at. O(log n) — pointer movement calls this on every event, so a
-     * linear scan here would make the chart's cost depend on history length.
-     *
-     * A timestamp falling in a gap (a weekend, a holiday, a halt) returns the
-     * index of the next bar, never an interpolated position.
+     * Tìm nhị phân cận dưới: chỉ số của `time`, hoặc chỗ sẽ chèn nó. Thời điểm rơi vào khoảng trống
+     * trả nến kế tiếp.
      */
     indexOfTime(time: EpochMs): number {
         let low = 0;
@@ -231,14 +201,13 @@ export class BarSeriesStore {
         return low;
     }
 
-    /** Bars in `[from, to)`, clamped to what exists. */
     slice(from: number, to: number): readonly Bar[] {
         const start = this.#clampIndex(from);
         const end = Math.max(start, this.#clampIndex(to));
         return this.#bars.slice(start, end);
     }
 
-    /** Lowest low and highest high across `[from, to)`, or null when that window holds no bars. */
+    /** `to` không tính; null khi miền không có nến. */
     priceRange(from: number, to: number): PriceRange | null {
         const start = this.#clampIndex(from);
         const end = Math.max(start, this.#clampIndex(to));
@@ -256,7 +225,6 @@ export class BarSeriesStore {
         return { min, max };
     }
 
-    /** Highest volume across `[from, to)`, or null when no bar in it carries volume. */
     maxVolume(from: number, to: number): number | null {
         const start = this.#clampIndex(from);
         const end = Math.max(start, this.#clampIndex(to));
