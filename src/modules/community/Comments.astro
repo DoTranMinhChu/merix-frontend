@@ -1,5 +1,4 @@
 ---
-/** Phần bình luận của trang chỉ báo: trang mới nhất, một trang cũ hơn, hay đúng một chuỗi. */
 import '@modules/library/library.css';
 import './comments.css';
 import { localePath } from '@core/i18n';
@@ -14,11 +13,9 @@ interface Props {
     /** `null`: chưa tải được. */
     social: Promise<SocialPage | null>;
     slug: string;
-    /** Phiên bản ghi trên địa chỉ; các liên kết ở đây giữ nguyên nó. */
     version: string | null;
     /** Mã bất kỳ trong chuỗi cần xem riêng. */
     thread: string | null;
-    /** Đang xem một trang cũ hơn. */
     older: boolean;
 }
 const { slug, version, thread, older } = Astro.props;
@@ -27,7 +24,6 @@ const { locale } = Astro.locals;
 const t = communityT(locale);
 const signedIn = !!Astro.locals.user;
 
-/** Số trả lời backend gửi kèm mỗi chuỗi trong danh sách. */
 const FIRST_REPLIES = 20;
 
 /** `param` và `hash` chỉ gồm mã số hoặc chỗ trống `{id}` của `social.ts`, nên không mã hoá. */

@@ -1,9 +1,4 @@
 ---
-/**
- * `/methodology` — bài viết dài, một file nội dung cho mỗi locale.
- *
- * Xem `src/content.config.ts` về việc vì sao trang này **không** dùng catalog khoá–giá trị.
- */
 import { getEntry, render } from 'astro:content';
 import PublicLayout from '@layouts/PublicLayout.astro';
 import '../content/methodology/methodology.css';
@@ -11,10 +6,7 @@ import '../content/methodology/methodology.css';
 const locale = Astro.locals.locale;
 const entry = await getEntry('methodology', locale);
 
-// Thiếu bản dịch là LỖI, không phải một phép rơi về im lặng.
-//
-// Rơi về tiếng Việt thì trang vẫn hiện, vẫn 200, và một người đọc tiếng Anh gặp nguyên bài tiếng
-// Việt — đúng loại lỗi không ai báo và không CI nào thấy. Ném ở đây làm nó đỏ ngay lúc build.
+// Ném lỗi thay vì lặng lẽ hiện bản tiếng Việt cho người đọc tiếng Anh.
 if (!entry) {
     throw new Error(
         `thiếu src/content/methodology/${locale}.md — mỗi locale trong LOCALES phải có một file`,

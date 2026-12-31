@@ -39,7 +39,6 @@ const type = (text: string) => {
 const enter = () =>
     input.form!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
 const shown = () => vi.waitFor(() => expect(box.hidden).toBe(false));
-/** Kết quả của chữ vừa gõ, không phải danh sách của ô trống còn hiện lúc chờ. */
 const found = (text: string) => vi.waitFor(() => expect(box.textContent).toContain(text));
 
 beforeEach(() => {

@@ -1,7 +1,3 @@
-/**
- * Tổng quan một mã: `GET /api/v1/symbol-overview/{symbol}`, 404 khi mã không có.
- * `contract.test.ts` đối chiếu với hợp đồng.
- */
 import type { SessionTone } from './marketBoard';
 import type { AssetLevel } from './types';
 
@@ -10,7 +6,6 @@ export interface SymbolQuote {
     /** Giá thật của phiên: đồng (cổ phiếu) hay điểm (chỉ số). */
     close: number;
     reference: number;
-    /** Chỉ số và ngành không có trần, sàn. */
     ceiling: number | null;
     floor: number | null;
     tone: SessionTone;
@@ -19,7 +14,7 @@ export interface SymbolQuote {
     volume: number | null;
     valueVnd: number | null;
     foreignNetVnd: number | null;
-    /** Phiên của `foreignNetVnd`; chậm hơn `tradingDate` tới khoảng 22:00 mỗi ngày. */
+    /** Phiên của `foreignNetVnd`; có thể chậm hơn `tradingDate`. */
     foreignDate: string | null;
     yearLow: number;
     yearHigh: number;
@@ -50,12 +45,10 @@ export interface SymbolOverview {
     name: string;
     level: AssetLevel;
     exchange: string | null;
-    /** Mã ngành ICB. */
     sector: string | null;
-    /** `null` khi mã chưa có giá nào. */
     quote: SymbolQuote | null;
-    /** Mới trước, tối đa 126 phiên, gồm cả phiên mới nhất. */
+    /** Mới trước, gồm cả phiên mới nhất. */
     sessions: SymbolSession[];
-    /** Mới trước, tối đa 20 tin trong 12 tháng. */
+    /** Mới trước. */
     news: SymbolNews[];
 }

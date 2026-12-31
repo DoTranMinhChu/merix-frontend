@@ -1,4 +1,3 @@
-/** Trang Thị trường dựng ở máy chủ, với bảng giá đủ, thiếu, trống và lỗi. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearApiCache } from '@core/api/cache';
 import { boardItem, marketBoard } from '@modules/workspace/board/fixture';
@@ -36,7 +35,7 @@ const row = (html: string, symbol: string) =>
 
 beforeEach(() => {
     clearApiCache();
-    // Bảng ghi sẵn là của phiên 30/12/2026: giữ giờ trước phiên sau để nó không thành số liệu cũ.
+    // Trước phiên sau của bảng ghi sẵn (30/12/2026), để nó không thành số liệu cũ.
     vi.useFakeTimers({ now: new Date('2026-12-31T01:30:00Z'), toFake: ['Date'] });
 });
 afterEach(() => {
@@ -52,7 +51,6 @@ describe('trang Thị trường', () => {
             'VNINDEX',
             'UPCOMINDEX',
         ]);
-        // Chỉ số chậm hơn bảng giá ghi phiên của nó.
         expect(text(strip).match(/Phiên/g)).toHaveLength(1);
         expect(text(strip)).toContain('Phiên 28/12');
         expect(text(strip)).toContain('308 mã tăng 345 giảm 178 đứng giá');
@@ -60,7 +58,7 @@ describe('trang Thị trường', () => {
         expect(row(html, 'VIC')).toBeDefined();
         expect(html).toMatch(/data-sector="8300"/);
         expect(html).toContain('1 mã giao dịch nhiều nhất');
-        expect(html.match(/là số thử nghiệm: mức nền, chưa kiểm chứng/g)).toHaveLength(2); // Một cho mỗi khổ màn hình.
+        expect(html.match(/là số thử nghiệm: mức nền, chưa kiểm chứng/g)).toHaveLength(2);
         expect(html).not.toContain('NaN');
     });
 
@@ -78,7 +76,6 @@ describe('trang Thị trường', () => {
         const fresh = (await open([200, marketBoard({ items })])).html;
         expect(fresh).toMatch(/<table[^>]* data-age="fresh"/);
         expect(text(fresh)).toContain('Dự báo phát trước phiên 30/12/2026.');
-        // Từ 09:00 hôm sau mà chưa có lượt phát mới; giá của phiên cũ cũng chưa về.
         for (const tradingDate of ['2026-12-30', '2026-12-29']) {
             clearApiCache();
             vi.setSystemTime(new Date('2026-12-31T02:00:00Z'));
@@ -89,7 +86,6 @@ describe('trang Thị trường', () => {
                 'Hôm nay không phát dự báo. Khả năng tăng đang hiện tính từ giá mở cửa phiên 30/12/2026.',
             );
         }
-        // Chỉ số không tải được thì dự báo của sáng nay vẫn là của sáng nay.
         clearApiCache();
         vi.setSystemTime(new Date('2026-12-30T11:00:00Z'));
         backend({ '/api/v1/market-snapshot': null, '/api/v1/market-board': [200, marketBoard()] });
@@ -116,7 +112,6 @@ describe('trang Thị trường', () => {
         expect(bank).toContain('1 trong 2 mã giao dịch nhiều nhất');
         const watch = (await open([200, board], '/?view=watchlist')).html;
         expect(watch).toMatch(/data-tab="watch"[^>]*aria-selected="true"/);
-        // Không có script thì danh mục không bao giờ hiện: nói vậy thay vì "Đang tải".
         expect(watch).toMatch(/<noscript>Danh mục theo dõi nằm trong trình duyệt này/);
         expect(text(watch)).not.toContain('Đang tải dữ liệu');
     });

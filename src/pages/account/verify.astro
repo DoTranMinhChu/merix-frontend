@@ -1,8 +1,7 @@
 ---
 /**
- * Xác minh email. GET chỉ hiện form để trình quét liên kết của hộp thư không tiêu mất token; POST
- * kèm mật khẩu mới xác minh. Token sai dạng thì báo ngay, không gọi backend. Không có token (tải
- * lại trang sau khi nó đã bị bỏ khỏi thanh địa chỉ) thì liên kết trong thư vẫn còn dùng được.
+ * GET chỉ hiện form, để trình quét liên kết của hộp thư không tiêu mất token. Không có token (tải lại trang sau
+ * khi nó bị bỏ khỏi thanh địa chỉ) thì liên kết trong thư vẫn còn dùng được.
  */
 import { errorMessage, localePath } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
@@ -50,7 +49,6 @@ const usable = isToken(token) && code !== 'TOKEN_INVALID';
 if (!usable && !resend)
     error = token === '' ? t('account.openLinkAgain') : t('error.TOKEN_INVALID');
 const wrong = errorFields(code).includes('password');
-// Lỗi của ô mật khẩu thì nằm ngay dưới ô đó.
 const beside = wrong ? error : null;
 ---
 

@@ -1,10 +1,3 @@
-/**
- * Test các ràng buộc nghiệp vụ ở phía frontend, và đối chiếu kiểu với hợp đồng OpenAPI sinh từ backend.
- *
- * # Vì sao frontend cần test riêng cho những điều này
- *
- * Kiểu viết tay lệch hợp đồng thì trang hiện `undefined` mà không gì báo.
- */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -21,7 +14,6 @@ import { LOCALES } from '@core/i18n';
 import { vi } from '@core/i18n/vi';
 import { en } from '@core/i18n/en';
 
-/** Catalog của từng locale, để kiểm "mọi giá trị enum đều có nhãn **ở mọi ngôn ngữ**". */
 const CATALOGS: Record<(typeof LOCALES)[number], Record<string, unknown>> = { vi, en };
 
 const openapi = JSON.parse(
@@ -31,12 +23,7 @@ const openapi = JSON.parse(
     ),
 );
 
-/**
- * Các giá trị của một schema enum trong hợp đồng sinh từ backend (`contracts/openapi.json`).
- *
- * Thiếu schema hoặc enum rỗng thì ném lỗi chứ không trả mảng rỗng: một phép đối chiếu với tập
- * rỗng không còn là đối chiếu — nó chỉ báo đỏ vì chính nó sai.
- */
+/** Thiếu schema hay enum rỗng thì ném lỗi: đối chiếu với tập rỗng thì luôn xanh. */
 function enumValues(name: string): string[] {
     const schema = openapi?.components?.schemas?.[name];
     if (!schema)
@@ -48,14 +35,6 @@ function enumValues(name: string): string[] {
 }
 
 describe('đối chiếu với contracts/openapi.json', () => {
-    /**
-     * Mọi giá trị enum của hợp đồng phải có nhãn **ở mọi ngôn ngữ**.
-     *
-     * Trước ADR-035 phép kiểm này đọc một bảng `Record<Status, string>` trong TypeScript, nên nó
-     * chỉ chứng minh được *một* ngôn ngữ có nhãn. Giờ nhãn nằm trong catalog, và phép kiểm duyệt
-     * **từng locale** — thêm một trạng thái ở backend mà chỉ dịch tiếng Việt sẽ đỏ ở đây, thay vì
-     * hiện ra dưới dạng một ô trống trên bản tiếng Anh.
-     */
     function expectLabelled(prefix: string, values: string[]) {
         for (const [code, catalog] of Object.entries(CATALOGS)) {
             for (const value of values) {
@@ -80,7 +59,6 @@ describe('đối chiếu với contracts/openapi.json', () => {
 });
 
 describe('kiểu dữ liệu biểu đồ khớp hai chiều với hợp đồng', () => {
-    /** Tên thuộc tính của một schema; thiếu schema thì ném lỗi, không trả mảng rỗng. */
     function properties(name: string): string[] {
         const schema = openapi?.components?.schemas?.[name];
         if (!schema?.properties)
@@ -88,7 +66,6 @@ describe('kiểu dữ liệu biểu đồ khớp hai chiều với hợp đồng
         return Object.keys(schema.properties).sort();
     }
 
-    // Một đối tượng đầy đủ theo kiểu: thiếu hay thừa khoá đều là lỗi biên dịch (`astro check`).
     const samples: Record<string, Record<string, true>> = {
         ChartBarDto: {
             date: true,
@@ -141,7 +118,7 @@ describe('kiểu dữ liệu biểu đồ khớp hai chiều với hợp đồng
 describe('ngưỡng dữ liệu cũ', () => {
     it('đường và đủ nhỏ để phát hiện được trễ thực tế', () => {
         expect(STALE_LAG_DAYS).toBeGreaterThan(0);
-        // Nghỉ Tết dài nhất ở VN khoảng 9 ngày lịch. Ngưỡng trên mức đó sẽ không bao giờ báo.
+        // Đợt nghỉ dài nhất khoảng 9 ngày lịch.
         expect(STALE_LAG_DAYS).toBeLessThanOrEqual(10);
     });
 });

@@ -1,8 +1,6 @@
-/** Kiểu của "Hợp đồng API" thư viện chỉ báo (kế hoạch 3a và 4a). JSON camelCase. */
 import type { Signal } from '@merix/formula';
 import type { SafeOutput } from '../terminal/formula/protocol';
 
-/** Mức của từng phiên bản: một chỉ báo có thể có cả bản mở lẫn bản ẩn. */
 export type Visibility = 'OPEN' | 'PROTECTED';
 
 export interface AuthorRef {
@@ -32,7 +30,6 @@ export interface IndicatorCard {
     indicatorId: number;
     slug: string;
     name: string;
-    /** 160 ký tự đầu của mô tả. */
     summary: string;
     category: string;
     /** Mức của bản mới nhất. */
@@ -65,7 +62,6 @@ export interface VersionSummary {
 }
 
 export interface VersionDetail extends VersionSummary {
-    /** `null` khi `PROTECTED`. */
     source: string | null;
     inputs: object[];
     imports: ImportRef[];
@@ -109,7 +105,6 @@ export interface BundleVersion {
     version: string;
     author: AuthorRef;
     visibility: Visibility;
-    /** `null` khi `PROTECTED`. */
     source: string | null;
     runsOnServer: boolean;
     signals: Signal[];
@@ -124,7 +119,6 @@ export interface IndicatorBundle {
     /** `ref`: chuỗi đã hỏi, `slug@x.y.z` hay `<versionId>`. */
     roots: { ref: string; versionId: number }[];
     versions: BundleVersion[];
-    /** `code`: `INDICATOR_NOT_FOUND` | `INDICATOR_REMOVED`. */
     problems: { ref: string; code: string }[];
 }
 
@@ -137,12 +131,11 @@ export interface OwnIndicator {
     sourceReads: { version: string; reason: string; at: string }[];
 }
 
-/** Khoảng nến biểu đồ đang có. Máy chủ tự đọc nến; không bao giờ gửi nến lên. */
+/** Máy chủ tự đọc nến; không gửi nến lên. */
 export interface BarWindow {
     symbol: string;
     /** `1D`, `3D`, `2W`, `6M`… */
     timeframe: string;
-    /** Phiên đầu và phiên cuối. */
     from: string;
     to: string;
     priceBasis: string | null;

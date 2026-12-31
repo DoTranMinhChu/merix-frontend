@@ -1,12 +1,7 @@
 @import 'tailwindcss';
 
-/*
- * Bộ biến chung của mọi trang, hai nền. Nền tối là mặc định, nền sáng ở `html[data-theme='light']`.
- * Màu giá theo bảng giá Việt Nam: xanh lá tăng, đỏ giảm, vàng tham chiếu, tím trần, xanh lơ sàn;
- * chỉ dùng cho giá và dòng tiền. Nút và liên kết dùng `accent`, `button`.
- * Mọi màu chữ đạt 4,5:1 trên `surface`, `panel`, `panel2` ở cả hai nền: `a11y.test.ts` đọc thẳng từ đây.
- * `static`: Tailwind phát đủ biến kể cả khi chỉ tệp CSS khác dùng.
- */
+/* Màu chữ phải đạt 4,5:1 trên `surface`, `panel`, `panel2` ở cả hai nền: `a11y.test.ts` đọc thẳng từ đây.
+   `static`: Tailwind phát đủ biến kể cả khi chỉ tệp CSS khác dùng. */
 @theme static {
     --color-surface: #0b1017;
     --color-panel: #131b26;
@@ -25,7 +20,6 @@
     --color-accent: #82b1ff;
     --color-warn: #f0c33c;
     --color-control: #6b7b94;
-    /* Nền của nút chính; chữ trên nó luôn trắng. */
     --color-button: #2b66dd;
     --color-button-hover: #2359c4;
     --color-logo: #69e6be;
@@ -34,7 +28,6 @@
 :root {
     color-scheme: dark;
 
-    /* Cỡ chữ 12/13/15/18/28, khoảng cách 4…32, bo góc 3/6/10. */
     --fs-1: 12px;
     --fs-2: 13px;
     --fs-3: 15px;
@@ -49,7 +42,7 @@
     --r-1: 3px;
     --r-2: 6px;
     --r-3: 10px;
-    /* Chiều cao hàng bảng và nút; màn dưới 1024 px chạm bằng ngón tay nên cao hơn. */
+    /* Màn dưới 1024 px chạm bằng ngón tay nên cao hơn. */
     --row: 32px;
     --ctl: 28px;
 }
@@ -90,7 +83,7 @@ body {
     font-family: Inter, system-ui, sans-serif;
     font-size: 13px;
     line-height: 1.4;
-    /* Số thẳng cột: giá và phần trăm trong bảng không nhảy ngang khi đổi chữ số. */
+    /* Giá và phần trăm không nhảy ngang khi đổi chữ số. */
     font-variant-numeric: tabular-nums;
 }
 
@@ -98,7 +91,6 @@ body {
     display: none !important;
 }
 
-/* Chỉ cho trình đọc màn hình (chú thích bảng, nhãn ẩn); dùng ở cả trang công khai lẫn quản trị. */
 .sr-only {
     position: absolute;
     width: 1px;
@@ -111,30 +103,18 @@ body {
     border: 0;
 }
 
-/*
- * Vành focus thấy được trên cả hai nền, chỉ khi điều hướng bằng bàn phím. Nằm phía trong phần tử,
- * vì nhiều khung cuộn cắt mất phần ngoài.
- *
- * Dùng `outline` chứ không `box-shadow`: `outline` không bị `overflow: hidden` của phần tử cha
- * cắt mất, và nó vẫn hiện trong chế độ tương phản cao của hệ điều hành.
- */
+/* Nằm phía trong vì khung cuộn cắt mất phần ngoài. `outline` thay `box-shadow`: vẫn hiện ở chế độ tương phản cao. */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
     outline: 2px solid var(--color-accent);
     outline-offset: -2px;
     border-radius: var(--r-1);
 }
 
-/* Bỏ vành khi bấm chuột, nhưng KHÔNG bỏ `:focus-visible` ở trên. */
 :where(a, button, input, select, textarea, summary, [tabindex]):focus:not(:focus-visible) {
     outline: none;
 }
 
-/*
- * Liên kết bỏ qua điều hướng.
- *
- * Nằm ngoài khung nhìn tới khi được focus. Không dùng `display: none` — phần tử ẩn kiểu đó
- * không nhận được focus, nên liên kết sẽ không bao giờ dùng được.
- */
+/* Nằm ngoài khung nhìn tới khi được focus. `display: none` thì không nhận được focus. */
 .skip-link {
     position: absolute;
     left: 0.5rem;
@@ -152,7 +132,6 @@ body {
     top: 0;
 }
 
-/* Tôn trọng lựa chọn giảm hiệu ứng của hệ điều hành. */
 @media (prefers-reduced-motion: reduce) {
     .skip-link {
         transition: none;

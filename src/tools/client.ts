@@ -1,7 +1,4 @@
-/**
- * Client trình duyệt của lọc mã, kiểm thử ở máy chủ và cảnh báo, gọi qua proxy `/api/tools/*`.
- * Không ném: mọi lỗi là một `Result`. `code` là `signIn` khi phiên đã hết hay chưa đăng nhập.
- */
+/** Không ném: mọi lỗi là một `Result`. `code` là `signIn` khi phiên đã hết hay chưa đăng nhập. */
 import { retryExpired } from '../account/retry';
 import type { LibResult as Result } from '../library/client';
 import type {
@@ -87,7 +84,6 @@ export function createToolsClient(fetcher: typeof fetch = fetch) {
         cancelScan(id: string): void {
             void call('DELETE', scanPath(id), undefined, true);
         },
-        /** Chỉ cho công thức có phần ẩn; công thức mở chạy trong trình duyệt. */
         runTest: (target: FormulaTarget, req: TestRequest) =>
             'versionId' in target
                 ? call<TestReply>('POST', `tests/${target.versionId}`, req)

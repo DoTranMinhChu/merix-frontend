@@ -1,13 +1,7 @@
 /**
- * Kiểu viết tay của bảng giá, trang mã, cộng đồng, thư viện, công thức ẩn, công cụ, tài khoản và
- * nhóm cảnh báo khớp hai chiều với `contracts/openapi.json`: tên trường, loại (mã số hay mã chữ), có thể thiếu hay `null`, giá trị cố
- * định, và mọi mã lỗi hiện ra được đều có câu.
- *
- * `Fields<T>` tính bảng trường từ kiểu, nên bảng sai với kiểu là lỗi biên dịch, bảng sai với hợp đồng
- * là test đỏ. Hợp đồng không phân biệt "thiếu" với `null`: `?` là cả hai.
- *
- * Chưa kiểm được: ruột của `output`, `report`, `trades`, `cells` và `inputs` (hợp đồng chỉ ghi là đối
- * tượng), và `ReportInput` (trang gửi thẳng các ô của biểu mẫu, không có kiểu viết tay).
+ * Kiểu viết tay khớp hai chiều với `contracts/openapi.json`. Bảng sai với kiểu là lỗi biên dịch, bảng sai với
+ * hợp đồng là test đỏ. Hợp đồng không phân biệt "thiếu" với `null`: `?` là cả hai.
+ * Chưa kiểm được ruột của `output`, `report`, `trades`, `cells`, `inputs` (hợp đồng chỉ ghi là đối tượng) và `ReportInput`.
  */
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
@@ -78,7 +72,6 @@ function schemaOf(name: string): Schema {
     return schema;
 }
 
-/** Thuộc tính của một schema, gộp cả các phần `allOf`. */
 function properties(schema: Schema): Record<string, { schema: Schema; required: boolean }> {
     const target = schema.$ref ? schemaOf(schema.$ref.split('/').at(-1)!) : schema;
     const own = Object.entries(target.properties ?? {}).map(([name, each]) => [
@@ -95,7 +88,6 @@ function kindOf(schema: Schema): string {
         const kinds = schema.oneOf.map(kindOf);
         return `${kinds.includes('null') ? '?' : ''}${kinds.find((kind) => kind !== 'null')}`;
     }
-    // Không ghi loại nghĩa là gì cũng được, kể cả `null`.
     if (!schema.type) return '?any';
     const types = [schema.type].flat();
     const type = types.find((each) => each !== 'null')!;
@@ -174,7 +166,6 @@ const LIST_INPUT = {
 } as const satisfies Fields<ListInput>;
 
 const TYPES: Record<string, Record<string, string>> = {
-    // Bảng giá và trang mã.
     MarketBoard: {
         tradingDate: '?string',
         foreignDate: '?string',
@@ -302,7 +293,6 @@ const TYPES: Record<string, Record<string, string>> = {
         source: 'string',
     } satisfies Fields<SymbolNews>,
 
-    // Nhóm cảnh báo của trang quản trị.
     AlertGroup: {
         code: 'string',
         severity: 'string',
@@ -319,7 +309,6 @@ const TYPES: Record<string, Record<string, string>> = {
         createdAt: 'string',
     } satisfies Fields<OpenGroup['alerts'][number]>,
 
-    // Cộng đồng.
     Person: PERSON,
     AuthorProfile: {
         ...PERSON,
@@ -383,7 +372,6 @@ const TYPES: Record<string, Record<string, string>> = {
         repeat: '?boolean',
     } satisfies Fields<Community.NotificationItem['detail']>,
 
-    // Kiểm duyệt.
     CasePage: { cases: 'object[]', nextBefore: '?string' } satisfies Fields<Community.CasePage>,
     CaseView: {
         caseId: 'string',
@@ -443,7 +431,6 @@ const TYPES: Record<string, Record<string, string>> = {
         lastDecisionId: '?string',
     } satisfies Fields<Community.DecisionInput>,
 
-    // Thư viện.
     AuthorRef: { handle: 'string', displayName: 'string' } satisfies Fields<Library.AuthorRef>,
     VersionRef: VERSION_REF,
     ImportRef: {
@@ -493,7 +480,6 @@ const TYPES: Record<string, Record<string, string>> = {
     PublicInput: {
         name: 'string',
         type: 'object',
-        // Chữ, số, đúng/sai hay `null`: hợp đồng để trống loại.
         defaultValue: '?any',
         title: '?string',
         min: '?number',
@@ -579,7 +565,6 @@ const TYPES: Record<string, Record<string, string>> = {
         listed: '?boolean',
     } satisfies Fields<Library.IndicatorPatchInput>,
 
-    // Công thức ẩn ở trang quản trị.
     SourceReadInput: { versionId: 'number', reason: 'string' } satisfies Fields<SourceReadInput>,
     HiddenSource: {
         slug: 'string',
@@ -603,7 +588,6 @@ const TYPES: Record<string, Record<string, string>> = {
         detail: 'object',
     } satisfies Fields<AuditEntry>,
 
-    // Lọc mã và kiểm thử.
     ScanInput: {
         target: 'object',
         params: 'object',
@@ -658,7 +642,6 @@ const TYPES: Record<string, Record<string, string>> = {
         step: 'number',
     } satisfies Fields<Axis>,
 
-    // Cảnh báo giá.
     AlertAnchor: { time: 'number', price: 'number' } satisfies Fields<
         LineGeometry['anchors'][number]
     >,
@@ -720,7 +703,6 @@ const TYPES: Record<string, Record<string, string>> = {
     AlertLastFire: FIRE,
     AlertFireItem: { ...FIRE, alertId: 'string' } satisfies Fields<Tools.AlertFire>,
 
-    // Tài khoản và đồng bộ.
     TokenPair: {
         accessToken: 'string',
         refreshToken: 'string',
@@ -981,7 +963,6 @@ describe('sổ ghi của công thức ẩn', () => {
     it.each(['vi', 'en'] as const)('mọi việc và mọi trường đều có tên (%s)', (locale) => {
         for (const action of documented('AuditEntry', 'action'))
             expect(actionLabel(locale, action), action).not.toBe(action);
-        // `detail` không có trong hợp đồng: các trường mà `NewEntry` của backend ghi.
         for (const field of [
             'visibility',
             'state',
@@ -1013,7 +994,6 @@ describe('sổ ghi của công thức ẩn', () => {
     });
 });
 
-/** Các mã lỗi mà mô tả câu trả lời của những đường này nêu tên. */
 function errorCodes(path: RegExp, method = /./): string[] {
     const codes = Object.entries(openapi.paths)
         .filter(([route]) => path.test(route))

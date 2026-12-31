@@ -1,12 +1,9 @@
-/**
- * Client SSR của tài khoản. Mỗi lời gọi mang `clientIp` để backend giới hạn theo từng người dùng.
- */
+/** `clientIp` để backend giới hạn theo từng người dùng. */
 import { checked, request, type FetchState } from './client';
 import type { Account, Profile, TokenPair } from './account-types';
 
 export * from './account-types';
 
-/** Người gọi một endpoint cần đăng nhập: token của phiên và IP trình duyệt. */
 export interface Caller {
     token: string;
     clientIp: string;
@@ -70,7 +67,7 @@ export function refreshTokens(refreshToken: string, clientIp: string) {
     return tokens(auth('refresh', { refreshToken }, clientIp));
 }
 
-/** Người dùng đang chờ, và cookie bị xoá dù backend trả lời hay không. */
+/** Hạn ngắn: người dùng đang chờ, và cookie bị xoá dù backend trả lời hay không. */
 export function signOutBackend(refreshToken: string, clientIp: string) {
     return auth<unknown>('logout', { refreshToken }, clientIp, 3000);
 }

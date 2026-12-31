@@ -1,8 +1,4 @@
 ---
-/**
- * Đăng ký. Backend trả cùng một câu dù email đã có tài khoản hay chưa, nên trang chỉ nói "mở hộp
- * thư".
- */
 import { errorMessage, localePath } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
 import { resendVerification, signUp } from '@core/api/account';
@@ -50,7 +46,6 @@ if (Astro.request.method === 'POST') {
     }
 }
 const invalid = errorFields(code);
-// Lỗi của đúng một ô thì nằm ngay dưới ô đó.
 const beside = invalid.length === 1 ? error : null;
 const focus = focusField(['email', 'handle', 'displayName', 'password'], invalid, values);
 ---

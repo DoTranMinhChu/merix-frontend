@@ -7,7 +7,6 @@ const MIN = 60_000;
 let hidden = false;
 let reply: () => Response | Promise<Response>;
 let calls: { url: string; headers: Record<string, string> }[];
-/** Bộ nghe của trang trước, gỡ đi khi sang trang mới. */
 let listeners: [EventTarget, string, EventListenerOrEventListenerObject][];
 let timers: ReturnType<typeof setInterval>[];
 
@@ -146,7 +145,6 @@ describe('bell', () => {
         await open('8');
         expect(badge()).toBeNull();
         expect(link().getAttribute('aria-label')).toBe('Thông báo');
-        // Số của người trước không được giữ lại để hỏi thưa đi.
         expect(calls).toHaveLength(2);
     });
 

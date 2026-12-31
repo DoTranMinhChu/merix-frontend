@@ -1,4 +1,3 @@
-/** Câu, liên kết và ghi chú của từng thông báo. Chỉ dùng ở máy chủ (catalog cộng đồng). */
 import { handleError } from '@core/api/account-types';
 import { localePath, type Locale } from '@core/i18n';
 import { communityCatalog, communityT, type CommunityKey } from '@core/i18n/community';
@@ -12,7 +11,6 @@ export interface NoticeView {
     text: string;
     /** `null` khi thứ được nói tới không còn mở được. */
     href: string | null;
-    /** Chữ thuần, có thể nhiều dòng. */
     note: string | null;
 }
 
@@ -32,17 +30,13 @@ function price(locale: Locale, value: unknown): string | null {
     return formatFixed(locale, value, Math.max(2, decimals));
 }
 
-/**
- * Chỉ báo so với mức người dùng đặt (`alertLevel`), hay giá đóng cửa so với đường của chỉ báo (`null`):
- * câu sau như của hình vẽ. Thông báo cũ không có trường này thì không biết là câu nào.
- */
+/** `alertLevel` là `null`: so giá đóng cửa với đường của chỉ báo, câu như của hình vẽ. Thông báo cũ không có trường này. */
 function alertSentence({ kind, alertLevel }: NotificationItem['detail']) {
     if (kind !== 'INDICATOR') return known(`notice.ALERT.${kind}`);
     if (alertLevel === null) return 'notice.ALERT.DRAWING';
     return alertLevel === undefined ? 'notice.ALERT.INDICATOR.old' : 'notice.ALERT.INDICATOR';
 }
 
-/** Cảnh báo đã xảy ra, hay đã dừng. `null` khi thiếu thứ mà câu phải nói. */
 function alertView({ detail, count }: NotificationItem, locale: Locale): NoticeView | null {
     const t = communityT(locale);
     const { symbol, kind, condition, session, message, stopReason } = detail;
@@ -54,7 +48,6 @@ function alertView({ detail, count }: NotificationItem, locale: Locale): NoticeV
         const reason = known(`notice.stop.${stopReason}`);
         return {
             text: t('notice.ALERT.stopped', { label, symbol }),
-            // Trang Cảnh báo mà câu này nhắc tới nằm ở biểu đồ.
             href: chart,
             note: reason && t('notice.reason', { reason: t(reason, { symbol }) }),
         };
@@ -90,10 +83,7 @@ function alertView({ detail, count }: NotificationItem, locale: Locale): NoticeV
     };
 }
 
-/**
- * `null`: loại mà bản này chưa biết, hay mục thiếu tên. Người trong ban quản trị không bao giờ có tên
- * ở đây.
- */
+/** `null`: loại mà bản này chưa biết, hay mục thiếu tên. */
 export function noticeView(item: NotificationItem, locale: Locale): NoticeView | null {
     const t = communityT(locale);
     if (!item) return null;
@@ -103,7 +93,7 @@ export function noticeView(item: NotificationItem, locale: Locale): NoticeView |
     const detail = item.detail ?? {};
 
     const vars = {
-        // Luôn kèm handle: tên hiển thị là chữ tự do, ai cũng đặt được là "Quản trị MERIX".
+        // Luôn kèm handle: tên hiển thị là chữ tự do, ai cũng đặt được.
         name: actor ? `${plain(actor.displayName)} (@${actor.handle})` : t('notice.someone'),
         n: formatCount(locale, count - 1),
         indicator: indicator ? plain(indicator.name) : t('notice.anIndicator'),

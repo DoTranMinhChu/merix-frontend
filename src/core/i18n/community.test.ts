@@ -10,7 +10,6 @@ const { vi, en } = communityCatalog;
 const keys = Object.keys(vi) as CommunityKey[];
 const names = (text: string) => [...text.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).sort();
 
-/** Mọi mã trong bảng lỗi của "Hợp đồng API". */
 const CONTRACT = [
     'COMMENT_INVALID',
     'LINKS_NOT_ALLOWED',
@@ -29,7 +28,6 @@ const CONTRACT = [
     'AUTHOR_NOT_FOUND',
     'AUTHOR_LOCKED',
 ];
-/** Mã do proxy và trình duyệt tự đặt. */
 const OWN = ['ACCOUNT_MISMATCH', 'NETWORK', 'REQUEST_TOO_LARGE', 'BAD_GATEWAY', 'UNAUTHORIZED'];
 
 describe('community catalog', () => {
@@ -91,7 +89,6 @@ describe('community catalog', () => {
         expect(t('notice.FOLLOW.many', { name: '$& {n}', n: 3 })).toBe(
             '$& {n} and 3 more started following you.',
         );
-        // Thiếu biến thì giữ chỗ trống: chuông điền số ở trình duyệt.
         expect(t('bell.unread')).toContain('{n}');
     });
 });

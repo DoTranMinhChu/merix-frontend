@@ -1,13 +1,9 @@
-/**
- * Tìm địa chỉ web trong chữ của người dùng (kế hoạch 5a, quyết định 2). Chỉ dùng ở máy chủ, qua
- * `RichText.astro`. Chữ hiện ra luôn là đúng địa chỉ sẽ mở.
- */
 export type Segment = { text: string } | { text: string; href: string };
 
 const CANDIDATE = /(?<![\p{L}\p{N}])https?:\/\/[^\s<>"]+/giu;
 /**
- * Tên miền chữ thường gồm chữ cái không dấu và số, đuôi chỉ gồm chữ cái; ngay sau nó là đường dẫn hay
- * hết. Vì thế địa chỉ IP, cổng, `user@`, `xn--`, chữ ngoài ASCII và `\` đều trượt.
+ * Tên miền chữ thường không dấu và số, đuôi chỉ gồm chữ cái, rồi đến đường dẫn hay hết.
+ * Vì thế địa chỉ IP, cổng, `user@`, `xn--`, chữ ngoài ASCII và `\` đều trượt.
  */
 const SAFE = /^https?:\/\/(?:(?!xn--)[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}(?:[/?#]|$)/i;
 /** Ký tự không nhìn thấy hay đổi chiều chữ: địa chỉ có nó không phải thứ người đọc thấy. */
@@ -29,7 +25,6 @@ function trimmed(url: string): number {
     return end;
 }
 
-/** Nối `text` của mọi đoạn lại thì ra đúng `body`. */
 export function linkify(body: string): Segment[] {
     // Ký tự đảo chiều đứng ngoài địa chỉ vẫn làm địa chỉ đọc thành một trang khác.
     if (/\p{Bidi_Control}/u.test(body)) return [{ text: body }];

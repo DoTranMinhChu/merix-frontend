@@ -1,5 +1,4 @@
 ---
-/** Dải trên cùng của trang Thị trường: hai chỉ số, độ rộng, giá trị giao dịch và khối ngoại ròng. */
 import { boardQuote } from '@core/api/board';
 import type { MarketAsset } from '@core/api/market';
 import type { MarketBoard } from '@core/api/marketBoard';
@@ -35,7 +34,7 @@ const foreignDate = board && lateForeignDate(board);
                 <b class={tone}>{formatBoardPrice(q.price, a.level)}</b>
                 <span class={tone}>{formatBoardChange(q.change, a.level)}</span>
                 <span class={tone}>{formatBoardPct(q.changePct)}</span>
-                {/* Chỉ số chậm hơn bảng giá thì phải nói là của phiên nào. */}
+                {/* Chỉ số chậm hơn bảng giá. */}
                 {date && session && date < session && (
                     <span>{t('home.indexSession', formatBoardDate(t.locale, date))}</span>
                 )}

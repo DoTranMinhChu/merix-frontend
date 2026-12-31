@@ -1,8 +1,6 @@
 /**
- * Proxy `/api/account/*` → `/api/v1/me/*`, mang token từ cookie `HttpOnly`.
- *
- * Chỉ đúng các cặp phương thức và đường dẫn dưới đây: không bao giờ chuyển tiếp đường dẫn tuỳ ý
- * (kể cả `/api/v1/dev/*`).
+ * Proxy `/api/account/*` → `/api/v1/me/*`, mang token từ cookie `HttpOnly`. Chỉ chuyển tiếp các cặp phương thức
+ * và đường dẫn dưới đây.
  */
 import type { APIRoute } from 'astro';
 import { tokenClaims } from '@core/api/account-types';
@@ -58,7 +56,6 @@ export const ALL: APIRoute = async ({ url, request, cookies, locals, clientAddre
         const type = request.headers.get('content-type')?.toLowerCase() ?? '';
         if (!type.startsWith('application/json')) return fail(415, 'UNSUPPORTED_MEDIA_TYPE');
     }
-    // Middleware đã thử làm mới phiên trước khi tới đây.
     const { token } = readSession(cookies);
     const claims = token && tokenClaims(token);
     if (!token || !claims)
@@ -78,7 +75,7 @@ export const ALL: APIRoute = async ({ url, request, cookies, locals, clientAddre
         const text = await readTextLimited(request, MAX_BODY_BYTES);
         if (text === null) {
             const res = fail(413, 'DOCUMENT_TOO_LARGE');
-            // Như form: phần thân còn lại không được đọc, kết nối này không dùng lại được.
+            // Thân còn lại không được đọc: kết nối này không dùng lại được.
             res.headers.set('Connection', 'close');
             return res;
         }
@@ -100,8 +97,7 @@ export const ALL: APIRoute = async ({ url, request, cookies, locals, clientAddre
         );
     }
     if (result.data !== null) return Response.json(result.data, { headers });
-    // `data` rỗng chỉ đúng với 204 của DELETE; ở GET và PUT đó là thân đứt giữa chừng hay không
-    // phải JSON.
+    // `data` rỗng chỉ đúng với 204 của DELETE; ở GET và PUT đó là thân đứt giữa chừng hay không phải JSON.
     return method === 'DELETE'
         ? new Response(null, { status: 204, headers })
         : fail(502, 'BAD_GATEWAY');

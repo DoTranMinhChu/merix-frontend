@@ -1,8 +1,7 @@
 ---
 /**
- * Khung trang công khai: thanh đầu trang, `main`, và thanh dưới trên điện thoại. Trang không cuộn:
- * `frame="page"` (mặc định) cuộn cả `main`, chân trang nằm cuối nó; `frame="fixed"` thì `main`
- * cao đúng phần còn lại, trang tự đặt `.scroll-pane` và tự viết câu miễn trừ (không có chân trang).
+ * `frame="page"` cuộn cả `main`, chân trang nằm cuối nó; `frame="fixed"` thì `main` cao đúng phần còn lại,
+ * trang tự đặt `.scroll-pane` và tự viết câu miễn trừ (không có chân trang).
  */
 import '@core/styles/global.css';
 import '@core/styles/shell.css';
@@ -18,9 +17,7 @@ import { PUBLIC_APP_NAME } from 'astro:env/client';
 interface Props {
     title: string;
     description?: string;
-    /** Ngày phiên mới nhất (`YYYY-MM-DD`). Trang không biết thì bỏ trống, thanh đầu trang tự hỏi. */
     dataThrough?: string | null;
-    /** Mục đang mở. */
     active?: 'market' | 'scan' | 'library' | 'method';
     frame?: 'page' | 'fixed';
     noindex?: boolean;

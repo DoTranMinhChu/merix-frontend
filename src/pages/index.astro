@@ -1,8 +1,4 @@
 ---
-/**
- * Trang Thị trường: dải số toàn thị trường, bảng 250 mã giao dịch nhiều nhất, bảng ngành. Trang không
- * cuộn, hai bảng tự cuộn. Bản mẫu: `deep-analys/audits/ban-mau-giao-dien-2026-12-30/vong-2/`.
- */
 import PublicLayout from '@layouts/PublicLayout.astro';
 import { errorMessage, localePath } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
@@ -19,15 +15,14 @@ import SectorTable from '@modules/workspace/board/SectorTable.astro';
 import { TABS, stateFromUrl, visibleRows } from '@modules/workspace/board/boardState';
 import '@modules/workspace/home.css';
 
-/** HNX-Index đã ngừng: không còn cổ phiếu nào ở sàn này. */
 const INDICES = ['VNINDEX', 'UPCOMINDEX'];
 const t = usePageTranslations(Astro.locals.locale);
 const opts = { timeoutMs: SSR_BUDGET_MS.core, clientIp: Astro.clientAddress };
 
 const loadBoard = (query = '') => cachedApiGet<MarketBoard>(`/api/v1/market-board${query}`, opts);
 /**
- * Không có JS thì ô tìm mã gửi `?search=` về đây: tìm mã trước, rồi lấy dòng bảng giá của chúng. Bảng
- * giá bỏ mã không giao dịch ở phiên cuối, nên giữ cả danh sách tìm được.
+ * Không có JS thì ô tìm mã gửi `?search=` về đây. Bảng giá bỏ mã không giao dịch ở phiên cuối, nên giữ cả danh sách
+ * tìm được.
  */
 async function searchBoard(search: string) {
     const found = await cachedApiGet<MarketSnapshot>(
@@ -59,7 +54,6 @@ const rows = board ? visibleRows(board.items, state).length : 0;
 const total = board?.items.length ?? 0;
 const priced = new Set(board?.items.map((i) => i.symbol));
 const unpriced = found.filter((a) => !priced.has(a.symbol));
-/** Danh mục nằm trong trình duyệt nên máy chủ không biết có mã nào. */
 const needsScript = !!session && !search && state.tab === 'watch';
 const message = !board
     ? ''

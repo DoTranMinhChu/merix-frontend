@@ -1,4 +1,4 @@
-/** Client trình duyệt của `/api/community/*`. Không ném: mọi lỗi là một `Result`. */
+/** Không ném: mọi lỗi là một `Result`. */
 import type { Result } from '../account/client';
 import { retryExpired } from '../account/retry';
 

@@ -1,7 +1,4 @@
-/**
- * Đọc thân request dạng chữ với trần byte: đếm khi đang đọc và huỷ luồng khi vượt, nên một request
- * chunked (không khai độ dài) không làm đầy bộ nhớ. `null` là vượt trần.
- */
+/** Đọc thân dạng chữ, đếm byte khi đang đọc: request chunked không khai độ dài. `null` là vượt trần. */
 export async function readTextLimited(request: Request, maxBytes: number): Promise<string | null> {
     if (Number(request.headers.get('content-length')) > maxBytes) return null;
     if (!request.body) return '';

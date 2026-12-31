@@ -1,6 +1,4 @@
-/**
- * Proxy `/api/tools`. Tên file bắt đầu bằng `_` để Astro không biến nó thành một route.
- */
+/** Tên file bắt đầu bằng `_` để Astro không biến nó thành một route. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
@@ -93,7 +91,6 @@ const alert: AlertView = {
         alertLevel: 30,
     },
 };
-/** Câu trả lời đúng hợp đồng của mỗi đường. */
 function answer(url: string, method?: string): unknown {
     if (method === 'DELETE') return null;
     if (url.includes('/scans')) return status;
@@ -136,9 +133,7 @@ interface Call {
     origin?: string | null;
     type?: string;
     token?: string | null;
-    /** Tài khoản trang nói nó thuộc về; null là không gửi. */
     account?: string | null;
-    /** Middleware không hỏi được backend về phiên này. */
     unknown?: boolean;
     signal?: AbortSignal;
 }
@@ -218,7 +213,6 @@ describe('/api/tools', () => {
         },
     );
 
-    // Trang ghi tên một người mà phiên đã hết: quét theo hạn mức của khách thì phải nói ra.
     it('a page whose session has ended cannot start a scan but can follow and stop one', async () => {
         for (const token of [null, 'garbage']) {
             const res = await call('POST', 'scans', { token });
@@ -349,7 +343,6 @@ describe('/api/tools', () => {
 
     it('a body over the limit is refused', async () => {
         for (const path of ['scans', 'tests/1', 'draft-tests', 'alerts']) {
-            // 'đ' dài 2 byte: ngưỡng đếm byte UTF-8, không đếm ký tự.
             const res = await call('POST', path, { body: 'đ'.repeat(70_001) });
             expect(res.status).toBe(413);
             expect(res.headers.get('connection')).toBe('close');

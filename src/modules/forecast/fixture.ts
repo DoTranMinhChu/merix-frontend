@@ -1,9 +1,8 @@
-/** Dùng trong test: dự báo phát lúc 08:41 ngày 30/12/2026, trước phiên 30/12, theo hợp đồng. */
+/** Dự báo phát lúc 08:41 ngày 30/12/2026, trước phiên 30/12. */
 import type { M0Forecast, M0Forecasts } from '@core/api/m0';
 
 const END = { 1: '2026-12-30', 5: '2027-01-06', 21: '2027-01-28' };
 
-/** Một ô: mặc định là mức nền chưa kiểm chứng. */
 export const cell = (
     target: M0Forecast['target'],
     horizonSessions: 1 | 5 | 21,
@@ -53,7 +52,7 @@ export const ABSTAIN = {
     abstainReason: 'INSUFFICIENT_HISTORY',
 } as const;
 
-/** Đủ sáu ô như máy chủ trả; `over` là phần khác mặc định của mọi ô, hay của riêng từng ô. */
+/** `over` là phần khác mặc định của mọi ô, hay của riêng từng ô. */
 export function forecasts(
     over: Partial<M0Forecast> | ((item: M0Forecast) => Partial<M0Forecast>) = {},
     rest: Partial<M0Forecasts> = {},

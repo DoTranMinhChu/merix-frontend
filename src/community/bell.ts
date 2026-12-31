@@ -1,8 +1,4 @@
-/**
- * Số thông báo chưa đọc trên chuông của thanh trên. Nạp bằng `import()` ở mọi trang của người đã đăng
- * nhập, nên file này không import catalog nào: câu cho trình đọc màn hình do máy chủ đặt sẵn trong
- * `data-bell`, với `{n}` là chỗ của số.
- */
+/** Nạp ở mọi trang của người đã đăng nhập nên không import catalog nào: câu do máy chủ đặt trong `data-bell`, `{n}` là chỗ của số. */
 import { callCommunity } from './client';
 
 const KEY = 'merix.unread';
@@ -45,7 +41,6 @@ function save(state: Unread | null): void {
 }
 
 let refresh = () => {};
-/** Vừa đánh dấu đã đọc: bỏ số cũ và hỏi lại ngay. */
 export function refreshBell(): void {
     save(null);
     refresh();
@@ -81,7 +76,6 @@ export function startBell(link: HTMLAnchorElement): void {
         if (asking !== turn) return;
         asking = null;
         if (!res.ok && res.status === 401) {
-            // Phiên đã hết hay đã sang người khác: trang này không còn gì để hỏi.
             stop();
             state = { account, count: 0, at: 0 };
             save(null);
@@ -101,7 +95,6 @@ export function startBell(link: HTMLAnchorElement): void {
         save(state);
         show();
     };
-    /** Quay lại thẻ hay tới hẹn: hỏi luôn, trừ khi đang phải chờ sau một lỗi. */
     const wake = () => {
         if (Date.now() >= state.at) void ask();
     };

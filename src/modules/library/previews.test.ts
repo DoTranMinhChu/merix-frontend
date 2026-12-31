@@ -63,7 +63,6 @@ describe('indicator pictures', () => {
         expect(of('bbands')).toEqual(['band', 'price', 'one', 'two', 'one']);
         expect(of('rsi')).toEqual(['level', 'level', 'price', 'one']);
         expect(of('ema')).toEqual(['price', 'one', 'two']);
-        // Cột khối lượng và đường trung bình 20 phiên, đúng thứ biểu đồ mở ra.
         expect(of('volume')).toEqual(['bars', 'price', 'one']);
     });
 
@@ -88,11 +87,9 @@ describe('indicator pictures', () => {
         expect(await previews('SHB', '203.0.113.8')).toBe(first);
         expect(asked).toHaveBeenCalledOnce();
         expect(await previews('VIC', ip)).not.toBe(first);
-        // Backend hỏng sau khi hết hạn nhớ: giữ hình cũ.
         vi.advanceTimersByTime(3_600_001);
         answer(503);
         expect(await previews('SHB', ip)).toBe(first);
-        // Không có mã, hay mã mới một phiên.
         answer(404);
         expect(await previews('ZZZ', ip)).toBeNull();
         answer(200, { bars: bars(1) });

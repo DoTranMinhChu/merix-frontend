@@ -74,7 +74,6 @@ describe('community on the server', () => {
         'https:///..',
         '../queue',
         'a b.vn',
-        // Backend chỉ nhận chữ Latinh không dấu.
         'tên-miền.vn',
         'x.vn@..',
         `${'a'.repeat(250)}.com`,

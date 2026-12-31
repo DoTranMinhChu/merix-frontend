@@ -1,6 +1,4 @@
-/**
- * Proxy `/api/account`. Tên file bắt đầu bằng `_` để Astro không biến nó thành một route.
- */
+/** Tên file bắt đầu bằng `_` để Astro không biến nó thành một route. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
@@ -30,9 +28,7 @@ interface Call {
     origin?: string;
     type?: string;
     token?: string | null;
-    /** Tài khoản trang nói nó thuộc về; null là không gửi. */
     account?: string | null;
-    /** Middleware không hỏi được backend về phiên này. */
     unknown?: boolean;
 }
 

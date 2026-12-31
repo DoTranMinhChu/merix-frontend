@@ -1,7 +1,4 @@
-/**
- * Trang Thị trường ở trình duyệt: bảy thẻ, xếp theo cột, lọc ngành, sao, và nhớ chỗ đang xem. Các dòng
- * máy chủ đã dựng được dùng lại; chỉ mã đang theo dõi nằm ngoài 250 mã mới phải tải thêm.
- */
+/** Dùng lại các dòng máy chủ đã dựng; chỉ mã đang theo dõi nằm ngoài 250 mã mới phải tải thêm. */
 import { clientTranslations } from '@core/i18n';
 import { ageOf, ASK_MS, awaited } from '@core/api/m0';
 import type { MarketBoard } from '@core/api/marketBoard';
@@ -45,7 +42,7 @@ function readRow(el: HTMLTableRowElement): Row {
     };
 }
 
-/** Tải lại trang, tối đa một lần trong thời gian máy chủ còn giữ bảng cũ để không lặp mãi. */
+/** Tối đa một lần trong thời gian máy chủ còn giữ bảng cũ, để không lặp mãi. */
 function reloadPage(): boolean {
     try {
         if (Date.now() - Number(sessionStorage.getItem(RELOAD_KEY)) < SERVER_CACHE_MS) return false;
@@ -94,7 +91,6 @@ function start(pane: HTMLElement) {
     const select = $<HTMLSelectElement>('#sector-select');
     const tabs = [...document.querySelectorAll<HTMLButtonElement>('[data-tab]')];
     const searching = count.dataset.search !== undefined;
-    /** Câu của máy chủ khi bảng không có dòng nào (chưa có phiên, tìm không ra), và tiêu đề kết quả tìm. */
     const said = { empty: empty.textContent!.trim(), count: count.textContent };
 
     const rows = [...body.rows].map(readRow);
@@ -133,7 +129,6 @@ function start(pane: HTMLElement) {
         body.replaceChildren(...shown.map((r) => r.el));
         table.hidden = !shown.length;
 
-        // Có từ hai danh mục trở lên thì phải nói đang xem danh mục nào.
         const name =
             watching && lists.lists.length > 1
                 ? lists.lists[lists.active]!.name || t('board.defaultList')
@@ -165,7 +160,7 @@ function start(pane: HTMLElement) {
             searching && !watching
                 ? said.count
                 : !shown.length
-                  ? '' // Câu trong khung bảng đã nói.
+                  ? ''
                   : watching
                     ? name
                         ? t('board.countList', shown.length, name)
@@ -322,7 +317,7 @@ function start(pane: HTMLElement) {
     retry.addEventListener('click', () => {
         void loadExtra();
         draw();
-        pane.focus({ preventScroll: true }); // Nút vừa ẩn.
+        pane.focus({ preventScroll: true });
     });
     window.addEventListener('storage', (event) => {
         if (event.key === WATCHLISTS_KEY || event.key === null) reloadLists();

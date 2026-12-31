@@ -1,5 +1,4 @@
 ---
-/** Đặt mật khẩu mới từ liên kết trong thư; xong thì đăng nhập luôn. */
 import { errorMessage, localePath } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
 import { resetPassword } from '@core/api/account';
@@ -42,10 +41,8 @@ if (Astro.request.method === 'POST') {
 }
 
 const usable = isToken(token) && code !== 'TOKEN_INVALID';
-// Không có token là tải lại trang: liên kết trong thư vẫn còn dùng được.
 if (!usable) error = token === '' ? t('account.openLinkAgain') : t('error.TOKEN_INVALID');
 const invalid = errorFields(code);
-// Lỗi của đúng một ô thì nằm ngay dưới ô đó.
 const beside = invalid.length === 1 ? error : null;
 const focus = focusField(['password', 'confirm'], invalid, {});
 ---

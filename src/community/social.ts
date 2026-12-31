@@ -1,21 +1,14 @@
 /**
- * Mọi thao tác ghi của phần cộng đồng: thích, theo dõi, bình luận, ghim, báo cáo. `shell.ts` nạp file
- * này khi trang có `[data-social]`. Máy chủ dựng form và nút; ở đây chỉ gửi, rồi nạp lại trang.
- *
+ * Mọi thao tác ghi của phần cộng đồng. Máy chủ dựng form và nút; ở đây chỉ gửi, rồi nạp lại trang.
  * - `<form data-social>`: các trường của form là thân JSON.
  * - `<button type="button" data-social>`: gửi khi bấm.
- * - `<div data-social="auto">`: gửi một lần khi trang thật sự được nhìn thấy, im lặng, rồi chuông hỏi
- *   lại số. Dùng để đánh dấu đã đọc.
- *
- * Thuộc tính:
+ * - `<div data-social="auto">`: gửi một lần, im lặng, khi trang thật sự được nhìn thấy, rồi chuông hỏi lại số.
  * - `data-method`, `data-path`: request tới `/api/community/<path>`.
  * - `data-body`: phần thân cố định, dạng JSON.
  * - `data-goto`: đường dẫn mở sau khi xong, `{id}` là mã bình luận vừa tạo. Thiếu thì ở lại trang, tới
- *   `#comment-<mã>` nếu có.
+ * `#comment-<mã>` nếu có.
  * - `data-done`: câu thay cho form khi xong, không nạp lại trang.
- *
- * Nút phải được dựng với `disabled`: bấm trước khi file này tới thì trình duyệt tự gửi form, và chữ đã
- * gõ nằm trên thanh địa chỉ rồi mất.
+ * Nút phải được dựng với `disabled`: bấm trước khi file này tới thì trình duyệt tự gửi form, và chữ đã gõ mất.
  */
 import { clientTranslations, localePath } from '@core/i18n';
 import { communityError, communityErrors } from '@core/i18n/community-errors';
@@ -68,7 +61,7 @@ function saveDrafts(drafts: Record<string, string>): void {
     try {
         sessionStorage.setItem(DRAFTS, JSON.stringify({ account, drafts }));
     } catch {
-        /* Không cất được thì chỉ mất nháp; việc vừa làm đã xong. */
+        /* Không cất được thì chỉ mất nháp. */
     }
 }
 
@@ -84,7 +77,7 @@ function restoreDrafts(): void {
     saveDrafts(drafts);
 }
 
-/** Nơi nhận tiêu điểm sau khi nạp lại, xếp theo thứ tự nên chọn: trang mới có cái nào trước thì lấy. */
+/** Nơi nhận tiêu điểm sau khi nạp lại, xếp theo thứ tự ưu tiên. */
 function focusTargets(sent: HTMLElement): string[] {
     const items = [...document.querySelectorAll('article[id]')];
     const at = items.indexOf(sent.closest('article[id]')!);
@@ -132,8 +125,7 @@ function arrive(): void {
         el.focus({ preventScroll: true });
         break;
     }
-    // Trả lại sau khi trang nạp xong, để nút Quay lại về đúng chỗ đang đọc; trả sớm hơn thì trình duyệt
-    // còn cuộn về chỗ trước khi gửi.
+    // Trả lại sau khi trang nạp xong, để nút Quay lại về đúng chỗ đang đọc; sớm hơn thì trình duyệt còn cuộn về chỗ cũ.
     const restore = () => setTimeout(() => (history.scrollRestoration = 'auto'));
     if (document.readyState === 'complete') restore();
     else window.addEventListener('load', restore, { once: true });
@@ -147,7 +139,6 @@ function finish(el: HTMLElement, commentId: string | undefined): void {
         status.tabIndex = -1;
         status.textContent = done;
         el.replaceWith(status);
-        // Nút đang có tiêu điểm vừa mất.
         status.focus();
     } else if (goto) go(goto.replaceAll('{id}', commentId ?? ''), el);
     else go(location.pathname + location.search + (commentId ? `#comment-${commentId}` : ''), el);

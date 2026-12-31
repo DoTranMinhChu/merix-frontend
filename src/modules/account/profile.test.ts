@@ -1,4 +1,3 @@
-/** Lưu hồ sơ ở `/account`, trang render thật với backend giả. */
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -120,7 +119,6 @@ describe('the bio on /account', () => {
         stub(refuse, () => Response.json(elsewhere));
         const refused = await open({ ...was, ...oldTab });
         expect(patches).toEqual([{ displayName: 'New name' }]);
-        // Gửi lại từ trang báo lỗi cũng vậy: mốc so sánh vẫn là lúc mở tab.
         expect(refused.hidden).toEqual(was);
 
         stub(refuse, () => Response.json(elsewhere));
@@ -172,7 +170,6 @@ describe('the bio on /account', () => {
             expect(hidden).toEqual(was);
             expect(html).toMatch(/id="form-error"/);
             expect(html.split(text)).toHaveLength(2);
-            // Không đọc được tài khoản thì không đoán địa chỉ thư hay trang công khai.
             expect(html).not.toMatch(/name="email"|href="\/u\//);
         },
     );
@@ -294,7 +291,6 @@ describe('the bio on /account', () => {
         expect(html).toContain('value="minh"');
         expect(html).toContain('id="form-error"');
         expect(box).not.toContain('aria-invalid');
-        // Liên kết vẫn là tên đang có, không phải tên vừa bị từ chối.
         expect(html).toContain('href="/u/lan"');
     });
 

@@ -1,9 +1,8 @@
 ---
 /**
- * Trang mã, cũng là trang biểu đồ. Máy chủ dựng tiêu đề, dãy số, dự báo, các phiên và tin để đọc được
- * khi không có JavaScript; terminal (`terminal/main.ts`) gắn vào giữa, giữ dãy số khớp với ô đang chọn
- * và thay ngăn dựng sẵn bằng ngăn thật. Mã sai dạng trả 404 mà không gọi backend. Backend hỏng thì vẫn
- * dựng terminal: từng phần tự báo lỗi và có nút thử lại.
+ * Máy chủ dựng sẵn mọi thứ đọc được khi không có JavaScript; terminal (`terminal/main.ts`) gắn vào giữa và thay ngăn
+ * dựng sẵn bằng ngăn thật. Mã sai dạng trả 404 mà không gọi backend. Backend hỏng thì vẫn dựng terminal: từng phần
+ * tự báo lỗi và có nút thử lại.
  */
 import ChartLayout from '@layouts/ChartLayout.astro';
 import { localePath } from '@core/i18n';
@@ -34,7 +33,6 @@ const raw = Astro.params.symbol ?? '';
 const symbol = raw.trim().toUpperCase();
 // Mẫu mã đòi ký tự đầu là chữ hay số, nên `.` hay `..` (đường dẫn) không lọt.
 const wellFormed = SYMBOL_PATTERN.test(symbol);
-// Một mã một địa chỉ.
 if (wellFormed && raw !== symbol)
     return Astro.redirect(localePath(locale, `/asset/${symbol}`) + Astro.url.search, 301);
 

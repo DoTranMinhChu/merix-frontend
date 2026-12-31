@@ -1,21 +1,13 @@
-/**
- * Chữ của phần cộng đồng (kế hoạch 5a, quyết định 22): bình luận, theo dõi, báo cáo, thông báo, trang
- * tác giả, kiểm duyệt; và nhãn của chỉ báo trong thư viện (kế hoạch 6a).
- *
- * **Mã chạy trong trình duyệt không được import file này** (`page.test.ts` kiểm): câu lỗi mà trình
- * duyệt cần nằm ở `community-errors.ts`. Số và ngày do nơi gọi định dạng (`format.ts`) rồi truyền vào.
- */
+/** Mã chạy trong trình duyệt không được import file này (`page.test.ts` kiểm): câu lỗi mà trình duyệt cần ở `community-errors.ts`. */
 import { communityErrors, fill } from './community-errors';
 import type { Locale } from './index';
 
 export { communityError } from './community-errors';
 
 const vi = {
-    // ── Chuông ─────────────────────────────────────────────────────────────────────────────
     'bell.label': 'Thông báo',
     'bell.unread': 'Thông báo: {n} chưa đọc',
 
-    // ── Dùng chung ─────────────────────────────────────────────────────────────────────────
     needsScript: 'Bật JavaScript để thích, theo dõi, bình luận và báo cáo.',
     loadFailed: 'Trang tải chưa đủ nên một số nút chưa dùng được.',
     reload: 'Tải lại trang',
@@ -26,7 +18,6 @@ const vi = {
     'rule.MISLEADING': 'Gây hiểu lầm',
     'rule.OTHER': 'Lý do khác',
 
-    // ── Thích, theo dõi ────────────────────────────────────────────────────────────────────
     'like.button': 'Thích',
     'like.signIn': 'Đăng nhập để thích',
     'like.count': '{n} lượt thích',
@@ -35,7 +26,6 @@ const vi = {
     'follow.signIn': 'Đăng nhập để theo dõi',
     'follow.count': '{n} người theo dõi',
 
-    // ── Báo cáo ────────────────────────────────────────────────────────────────────────────
     'report.INDICATOR': 'Báo cáo chỉ báo',
     'report.COMMENT': 'Báo cáo bình luận',
     'report.USER': 'Báo cáo tài khoản',
@@ -46,7 +36,6 @@ const vi = {
     'report.send': 'Gửi báo cáo',
     'report.sent': 'Đã gửi báo cáo. Người kiểm duyệt sẽ xem.',
 
-    // ── Bình luận ──────────────────────────────────────────────────────────────────────────
     'comment.title': 'Bình luận',
     'comment.empty': 'Chưa có bình luận nào.',
     'comment.unavailable': 'Chưa tải được bình luận. Tải lại trang để thử lại.',
@@ -80,7 +69,6 @@ const vi = {
     'comment.all': 'Xem mọi bình luận',
     'indicator.notShown': 'Chỉ báo không còn hiển thị.',
 
-    // ── Trang tác giả, thư viện, tiểu sử ───────────────────────────────────────────────────
     'author.title': '{name} (@{handle})',
     'author.description': 'Chỉ báo của {name} trên MERIX.',
     'author.pageTitle': 'Tác giả',
@@ -99,7 +87,6 @@ const vi = {
     'bio.hint': 'Tối đa 300 ký tự, không có liên kết. Ai cũng đọc được trên trang tác giả của bạn.',
     'bio.view': 'Xem trang tác giả của bạn',
 
-    // ── Trang thông báo ────────────────────────────────────────────────────────────────────
     'notice.title': 'Thông báo',
     'notice.unread': 'Chưa đọc',
     'notice.earlier': 'Trước đó',
@@ -151,7 +138,6 @@ const vi = {
     'notice.reason': 'Lý do: {reason}',
     'notice.note': 'Ghi chú: {note}',
 
-    // ── Trang kiểm duyệt ───────────────────────────────────────────────────────────────────
     'moderation.title': 'Kiểm duyệt',
     'moderation.open': 'Đang chờ',
     'moderation.closed': 'Đã đóng',
@@ -242,7 +228,6 @@ const vi = {
         'Tên miền không hợp lệ. Hãy nhập đủ tên bằng chữ Latinh không dấu, như bit.ly, ' +
         'không chỉ phần đuôi chung như com.vn.',
 
-    // ── Sổ ghi của `/admin/protected` ──────────────────────────────────────────────────────
     'ledger.MODERATION': 'Quyết định kiểm duyệt',
     'ledger.ACCOUNT_LOCK_CHANGED': 'Khoá hoặc mở khoá tài khoản',
     'ledger.ACCOUNT_ROLE_CHANGED': 'Đổi vai trò tài khoản',
@@ -518,14 +503,12 @@ const en: Record<keyof typeof vi, string> = {
     'ledger.state.UNBLOCKED': 'Unblocked',
 };
 
-/** Cả hai thứ tiếng, gồm cả câu lỗi. */
 export const communityCatalog = {
     vi: { ...communityErrors.vi, ...vi },
     en: { ...communityErrors.en, ...en },
 };
 export type CommunityKey = keyof typeof communityCatalog.vi;
 
-/** Biến thiếu thì `{tên}` còn nguyên trong câu. */
 export function communityT(locale: Locale) {
     const texts: Record<CommunityKey, string> = communityCatalog[locale];
     return (key: CommunityKey, vars?: Record<string, string | number>): string =>

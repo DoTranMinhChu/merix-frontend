@@ -1,4 +1,3 @@
-/** Render thật trang chỉ báo với phần thích, theo dõi và bình luận; backend giả theo hợp đồng của kế hoạch 5a. */
 import { readFileSync } from 'node:fs';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -27,7 +26,6 @@ const thread = (commentId: string, over: Partial<ThreadView> = {}): ThreadView =
     replyCount: over.replies?.length ?? 0,
     ...over,
 });
-/** Như backend trả khi không phải `VISIBLE`. */
 const gone = (state: 'DELETED' | 'HIDDEN') => ({ state, author: null, body: null });
 const reader = { liked: false, followsAuthor: false, isAuthor: false };
 const social = (over: Partial<SocialPage> = {}): SocialPage => ({
@@ -117,7 +115,6 @@ async function open(data: SocialPage | null, { path = '/indicator/rsi', signedIn
     const comments = /<section[^>]* id="comments"[\s\S]*?<\/section>/.exec(main)?.[0] ?? '';
     return { status: res.status, html, main, comments, bar: part(main, 'social-bar') };
 }
-/** Từ class đó tới hết khung chứa nó: đủ để tìm nút của thanh trên. */
 const part = (html: string, name: string) =>
     new RegExp(`<div class="[^"]*${name}[\\s\\S]*?</section>`).exec(html)?.[0] ?? '';
 const item = (html: string, id: string) =>
@@ -127,7 +124,6 @@ const shown = (html: string) =>
         .replace(/<[^>]*>/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
-/** Nút hay form `data-social` gửi tới `path`. */
 const action = (html: string, method: string, path: string) =>
     (html.match(/<(?:form|button)[^>]* data-social[^>]*>/g) ?? []).find(
         (tag) => tag.includes(`data-method="${method}"`) && tag.includes(`data-path="${path}"`),
@@ -155,7 +151,6 @@ describe('the bar under the name', () => {
         });
         expect(bar).not.toContain('likes/');
         expect(shown(bar)).toContain('1,200 lượt thích');
-        // Cũng không theo dõi hay báo cáo được chính mình.
         expect(bar).not.toContain('follows/');
         expect(bar).not.toContain('Báo cáo');
     });
@@ -172,7 +167,6 @@ describe('comments', () => {
             { signedIn: true },
         );
         expect(main).not.toContain('<img src=x');
-        // Tên, chữ của bình luận, và ô sửa của người viết.
         expect(item(main, '5').split('&lt;img src=x').length).toBeGreaterThanOrEqual(5);
     });
 
@@ -194,7 +188,6 @@ describe('comments', () => {
         const views = [
             await open(social({ comments: hidden() })),
             await open(social({ comments: hidden(), viewer: reader }), signedIn),
-            // Backend lỡ gửi thừa cho chính người viết thì trang cũng không hiện.
             await open(
                 social({
                     comments: hidden({
@@ -226,7 +219,6 @@ describe('comments', () => {
         expect(action(mine, 'PATCH', 'comments/5')).toBeDefined();
         expect(mine).toMatch(/<textarea[^>]*>My\ntext<\/textarea>/);
         expect(shown(mine)).toContain('đã sửa');
-        // Hỏi lại một lần: nút xoá nằm trong khung đang đóng.
         expect(mine).toMatch(
             /<details(?![^>]* open)[^>]*>(?:(?!<\/details>)[\s\S])*Không khôi phục được\.(?:(?!<\/details>)[\s\S])*data-method="DELETE"/,
         );
@@ -279,7 +271,6 @@ describe('comments', () => {
             social({
                 comments: [
                     thread('5', { replies: [comment('6')] }),
-                    // Backend gửi thừa tác giả của một bình luận đã xoá hay đang ẩn.
                     thread('7', { ...gone('DELETED'), author: lan }),
                     thread('8', { ...gone('HIDDEN'), author: lan }),
                     thread('9', { author: { ...lan, handle: '' } }),
@@ -314,7 +305,6 @@ describe('comments', () => {
         );
         expect(shown(bar)).toContain('Sign in to like');
         expect(shown(bar)).toContain('Likes: 1,200');
-        // Không có gì cần JavaScript.
         expect(main).not.toMatch(/<form|<button|data-social/);
         expect(DIACRITIC.test(shown(comments + bar))).toBe(false);
         // Cookie còn lại của phiên đã hết không được gửi: trang này dựng cho khách.
@@ -332,7 +322,6 @@ describe('comments', () => {
         ]);
         const form = action(comments, 'POST', 'comments')!;
         expect(fixed(form)).toEqual({ indicatorId: '12', replyToId: null });
-        // Bình luận mới nằm ở trang đầu, không phải trang cũ đang xem.
         expect(form).toContain('data-goto="/indicator/rsi?version=1.1.0#comment-{id}"');
         expect(shown(comments)).toContain('Về bình luận mới nhất');
         expect(shown(comments)).not.toContain('Chưa có bình luận nào');

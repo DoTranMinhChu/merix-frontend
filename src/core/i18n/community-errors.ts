@@ -1,7 +1,4 @@
-/**
- * Phần chữ cộng đồng mà trình duyệt cũng cần: câu lỗi của `src/community/social.ts`. Mọi chữ còn lại ở
- * `community.ts`, chỉ máy chủ dùng (`page.test.ts` kiểm).
- */
+/** Phần chữ cộng đồng mà trình duyệt cũng cần; mọi chữ còn lại ở `community.ts`, chỉ máy chủ dùng. */
 import { errorMessage, useTranslations, type Locale } from './index';
 
 const vi = {
@@ -96,7 +93,7 @@ const en: Record<CommunityErrorKey, string> = {
 
 export const communityErrors: Record<Locale, Record<CommunityErrorKey, string>> = { vi, en };
 
-/** Thay `{tên}` bằng giá trị, một lượt: chữ của người dùng không bị đọc như mẫu. Thiếu thì giữ nguyên. */
+/** Thay một lượt: chữ của người dùng không bị đọc như mẫu. Thiếu biến thì giữ nguyên `{tên}`. */
 export function fill(text: string, vars: Record<string, string | number> = {}): string {
     return text.replace(/\{(\w+)\}/g, (hole, name: string) => String(vars[name] ?? hole));
 }

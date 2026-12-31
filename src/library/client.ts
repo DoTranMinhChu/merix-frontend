@@ -1,4 +1,3 @@
-/** Client của thư viện chỉ báo ở trình duyệt, gọi qua proxy `/api/library/*`. */
 import type { ErrorPosition } from '@core/api/client';
 import type { Signal } from '@merix/formula';
 import { retryExpired } from '../account/retry';
@@ -49,7 +48,6 @@ async function accountCall<T>(
         : { ok: false, status: 401, code: 'UNAUTHORIZED' };
 }
 
-/** Có tài khoản thì 401 vì phiên hết được thử lại một lần. */
 function call<T>(
     path: string,
     method?: string,
@@ -96,7 +94,7 @@ async function send<T>(
     }
 }
 
-/** Kết nối bị treo thì không tự báo lỗi: chỉ báo sẽ "đang tải" mãi, và form đăng khoá mãi. */
+/** Kết nối bị treo thì không tự báo lỗi. */
 const BUNDLE_TIMEOUT_MS = 10_000;
 /** Lần đăng bị cắt thì chưa biết đã xong hay chưa; form đăng tự kiểm lại được. */
 const PUBLISH_TIMEOUT_MS = 20_000;
@@ -108,7 +106,6 @@ async function bundle(query: string) {
     const { versions } = res.data;
     if (!Array.isArray(versions) || !versions.every((v) => typeof v === 'object' && v !== null))
         return NETWORK;
-    // Backend chưa gửi `signals` thì coi như không có.
     for (const v of versions) v.signals ??= [];
     return res;
 }
@@ -152,17 +149,16 @@ export function updateIndicator(indicatorId: number, patch: IndicatorPatchInput)
     return accountCall<OwnIndicator>(`mine/${indicatorId}`, 'PATCH', patch);
 }
 
-/** Nhờ máy chủ tính một phiên bản đã đăng; chưa đăng nhập vẫn chạy được. */
 export function runVersion(versionId: number, input: RunInput, signal?: AbortSignal) {
     return call<RunResult>(`run/${versionId}`, 'POST', input, signal, pageAccount());
 }
 
-/** Nhờ máy chủ tính một bản nháp có gọi chỉ báo ẩn; cần đăng nhập. */
+/** Bản nháp có gọi chỉ báo ẩn. */
 export function runDraft(input: RunInput & { source: string }, signal?: AbortSignal) {
     return accountCall<RunResult>('draft-run', 'POST', input, signal);
 }
 
-/** Các phiên bản của một chỉ báo, mới trước. shortcut: máy chủ chỉ kể 100 bản mới nhất, cần thêm thì phân trang. */
+/** Mới trước. shortcut: máy chủ chỉ kể 100 bản mới nhất, cần thêm thì phân trang. */
 export async function versionsOf(
     slug: string,
 ): Promise<LibResult<Pick<VersionSummary, 'versionId' | 'version' | 'visibility'>[]>> {
@@ -172,12 +168,10 @@ export async function versionsOf(
     return Array.isArray(versions) ? { ok: true, data: versions } : NETWORK;
 }
 
-/** Mã nguồn bản ẩn của chính mình. */
 export function ownSource(versionId: number) {
     return accountCall<{ source: string }>(`mine/versions/${versionId}/source`);
 }
 
-/** Đếm người dùng: không chờ, không báo lỗi. Khách không được đếm. */
 export function recordUse(versionId: number): void {
     const account = pageAccount();
     if (!account) return;

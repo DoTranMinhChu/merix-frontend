@@ -1,8 +1,4 @@
 ---
-/**
- * Đăng nhập. Form POST thật, không JavaScript: mật khẩu đi qua một request SSR, token vào thẳng
- * cookie `HttpOnly`.
- */
 import { errorMessage, localePath } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
 import { resendVerification, signIn } from '@core/api/account';

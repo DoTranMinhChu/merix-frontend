@@ -1,11 +1,7 @@
-/**
- * Chữ của dự báo phát trước giờ mở cửa: ngăn dự báo của trang mã và câu dưới bảng giá. Để riêng khỏi
- * catalog chung vì chỉ ngăn nạp chậm và máy chủ dùng. `m0View.test.ts` kiểm hai thứ tiếng đủ khoá.
- */
+/** Để riêng khỏi catalog chung vì chỉ ngăn nạp chậm và máy chủ dùng. */
 import { translator, type Locale } from './index';
 
 const vi = {
-    // ── Bảng ───────────────────────────────────────────────────────────────────────────────
     'head.within': 'Trong',
     'head.upHtml': 'Khả năng<br>tăng',
     'head.flat': 'Đi ngang',
@@ -20,14 +16,12 @@ const vi = {
     'from.close': (date: string) => `So với giá đóng cửa phiên ${date}`,
     'from.gap': 'Gồm cả khoảng trống qua đêm, không mua kịp sau khi phiên mở.',
 
-    // ── Lúc phát ───────────────────────────────────────────────────────────────────────────
     issued: (time: string, session: string) => `Phát lúc ${time}, trước phiên ${session}.`,
     missed: 'Hôm nay không phát dự báo.',
     old: 'Chưa có dự báo mới hơn.',
     'issued.old': (time: string, session: string) =>
         `Số dưới đây phát lúc ${time}, trước phiên ${session}.`,
 
-    // ── Con số đáng tin tới đâu ────────────────────────────────────────────────────────────
     trial: 'Thử nghiệm.',
     base: 'Mức nền, chưa kiểm chứng: tỉ lệ tăng trung bình trong quá khứ, không phải tín hiệu riêng của mã này.',
     low: 'Số thấp thường chỉ vì giá mã này hay đứng yên.',
@@ -40,7 +34,6 @@ const vi = {
     noSignal: 'Số không tô màu thì không khác mức nền rõ rệt.',
     range: 'Số nhỏ là khoảng chứa khả năng tăng, với độ tin 90%.',
 
-    // ── Chưa có dự báo ─────────────────────────────────────────────────────────────────────
     none: (reason: string) => `Không có dự báo cho mã này: ${reason}.`,
     'none.old': (date: string, reason: string) =>
         `Chưa có dự báo mới hơn. Phiên ${date}: không có dự báo cho mã này vì ${reason}.`,
@@ -58,7 +51,6 @@ const vi = {
     'abstain.RESUMED_AFTER_SUSPENSION': 'mã mới lên sàn hoặc vừa giao dịch lại sau thời gian dài',
     'abstain.MISSING_INPUT': 'thiếu số liệu đầu vào',
 
-    // ── Bảng giá ───────────────────────────────────────────────────────────────────────────
     'board.headOld': (date: string) => `Khả năng tăng\n1 tuần từ ${date}`,
     'board.issued': (date: string) => `Dự báo phát trước phiên ${date}.`,
     'board.old': (date: string) => `Khả năng tăng đang hiện tính từ giá mở cửa phiên ${date}.`,
@@ -71,7 +63,6 @@ const vi = {
     'board.expired': 'Đây là số thử nghiệm: dự báo đã cũ nên không còn được coi là tín hiệu.',
 };
 
-/** Kiểu của `vi` là nguồn: `en` thiếu khoá hay lệch tham số là lỗi biên dịch. */
 const en: typeof vi = {
     'head.within': 'Within',
     'head.upHtml': 'Chance<br>of a rise',

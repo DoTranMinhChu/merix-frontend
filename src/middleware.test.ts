@@ -1,8 +1,3 @@
-/**
- * Middleware: CSRF double-submit cho POST dưới `/admin`.
- *
- * Gọi thẳng `onRequest` với một context giả, nên test này đi qua đúng đường mà request thật đi.
- */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { localeRewriteTarget, onRequest } from './middleware';
 import { CSRF_COOKIE, CSRF_FIELD, csrfMatches, newCsrfToken } from '@core/api/csrf';
@@ -45,7 +40,6 @@ function ctx(
         body?: string;
         cookie?: string;
         headers?: Record<string, string>;
-        /** Cookie phiên; mặc định là một admin đang đăng nhập. */
         jar?: Record<string, string>;
     } = {},
 ): Ctx {
@@ -88,7 +82,6 @@ function ctx(
     };
 }
 
-/** Tên các cookie mà response gửi về trình duyệt. */
 const written = (c: Ctx) => [...c.cookies.headers()].map((h) => h.split('=')[0]);
 
 async function run(c: Ctx) {
@@ -391,7 +384,6 @@ describe('phiên đăng nhập', () => {
         const { res } = await run(c);
         expect(c.deleted).toEqual([]);
         expect(c.locals.sessionUnknown).toBe(true);
-        // Trang dựng cho một người chưa rõ là ai: không cache nào được giữ.
         expect(res.headers.get('cache-control')).toBe('private, no-store');
     });
 
@@ -640,7 +632,6 @@ describe('phiên đăng nhập', () => {
         });
         await onRequest(c as never, async () => {
             interrupt(rt1);
-            // Route tự ghi cookie phiên (ví dụ tên hiển thị) cũng không được gửi đi.
             c.cookies.set('merix_me', 'z', {});
             c.cookies.set(CSRF_COOKIE, 'z', {});
             return new Response('{}');
@@ -763,7 +754,6 @@ describe('phiên đăng nhập', () => {
             dropRefresh(rt1);
             release();
             await pending;
-            // Không `Set-Cookie` nào cho phiên: cookie mới của trình duyệt còn nguyên.
             expect(c.sent.map((s) => s.name)).not.toContain('merix_rt');
             expect(c.deleted).toEqual([]);
         },

@@ -147,7 +147,6 @@ describe('validators', () => {
         'Homer IX',
         'Numerix',
         'Hà Quản Trị',
-        // Backend đọc × là x.
         '\u00D7merix',
         'Qua\u0302n Tri\u0301 Lê',
     ])('tên %j hợp lệ', (name) => {

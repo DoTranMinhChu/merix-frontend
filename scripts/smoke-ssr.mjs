@@ -1,5 +1,4 @@
-// Smoke test SSR: chạy server đã build với backend giả, kiểm hạn từng lời gọi, một lần render
-// cho `/en/` và header X-Forwarded-For. Chạy sau `npm run build` (hai lệnh rời nhau).
+// Chạy server đã build với backend giả. Chạy sau `npm run build` (hai lệnh rời nhau).
 import { spawn } from 'node:child_process';
 import http from 'node:http';
 import assert from 'node:assert/strict';
@@ -7,7 +6,7 @@ import { library } from './smoke-library.mjs';
 
 const STUB_PORT = 18080;
 const APP_PORT = 4329;
-const calls = []; // { url, xff }
+const calls = [];
 let me = { handle: 'anh', displayName: 'Ánh' };
 /** Câu trả lời hỏng của `/auth/refresh`: `[mã, thân]`. */
 let refreshFails = null;
@@ -24,12 +23,11 @@ const stub = http.createServer((req, res) => {
     if (url === '/api/v1/auth/refresh' && refreshFails) return send(...refreshFails);
     if (url === '/api/v1/auth/refresh')
         return send(200, { ...tokens(), refreshToken: 'd'.repeat(64) });
-    // data-status chậm 10 s: trang phải bỏ nó sau 1,5 s thay vì chờ.
+    // Lâu hơn hạn 1,5 s của trang.
     if (url.startsWith('/api/v1/data-status')) return void setTimeout(() => send(200, {}), 10000);
     // Lỗi không được cache: lần render thứ hai của `/en/` sẽ hiện ra như một lời gọi thứ hai.
     if (url.includes('search=a2')) return send(503, { code: 'STUB_UNAVAILABLE', message: 'stub' });
     if (url.startsWith('/api/v1/market-snapshot')) return send(200, { items: [] });
-    // Chưa có phiên nào: trang chủ phải hiện dòng trống, không vỡ.
     if (url.startsWith('/api/v1/market-board'))
         return send(200, {
             tradingDate: null,
@@ -50,7 +48,6 @@ const stub = http.createServer((req, res) => {
             items: [],
             disclaimer: 'stub',
         });
-    // Trang mã: FPT và VCB có giá, NOPE123 không có trên API.
     if (url === '/api/v1/symbol-overview/FPT?' || url === '/api/v1/symbol-overview/FPT')
         return send(200, overview('FPT', 'Công ty Cổ phần FPT'));
     if (url.startsWith('/api/v1/symbol-overview/VCB'))
@@ -110,7 +107,6 @@ const stub = http.createServer((req, res) => {
         });
     }
     if (url === '/api/v1/auth/logout') return send(204, null);
-    // `/admin/users`: một người khác, và lệnh khoá bị từ chối vì là admin cuối.
     if (url.startsWith('/api/v1/admin/users?'))
         return send(200, {
             edges: [
@@ -132,7 +128,6 @@ const stub = http.createServer((req, res) => {
         });
     if (url === '/api/v1/admin/user-locks/9')
         return send(400, { code: 'LAST_ACTIVE_ADMIN', message: 'stub' });
-    // `/admin/protected`: mã nguồn có thẻ HTML, và một sổ ghi đã bị sửa.
     if (url === '/api/v1/admin/source-reads')
         return send(200, {
             slug: 'song_lon',
@@ -160,7 +155,6 @@ const stub = http.createServer((req, res) => {
     if (library(url, send)) return;
     send(503, { code: 'STUB_UNAVAILABLE', message: 'stub' });
 });
-/** Tổng quan của một cổ phiếu HOSE: tham chiếu 47.250đ nên giá trần 50.500đ. */
 function overview(symbol, name) {
     const session = (date, close, changePct, tone) => ({
         date,
@@ -273,7 +267,6 @@ try {
         assert.ok(r.ms < 2500, `${path} took ${r.ms} ms`);
         en[path] = r;
     }
-    // Trang mã đọc được khi không có script: tiêu đề, dãy số, dự báo, các phiên, tin; không NaN.
     for (const path of ['/asset/VCB', '/en/asset/VCB']) {
         const html = en[path].html;
         for (const mark of [
@@ -288,7 +281,6 @@ try {
             assert.ok(html.includes(mark), `${path} lacks ${mark}`);
         assert.ok(!html.includes('NaN'), `${path} prints NaN`);
     }
-    // Địa chỉ cũ của trang biểu đồ.
     for (const [path, to] of [
         ['/chart/fpt?x=1', '/asset/FPT?x=1'],
         ['/en/chart/FPT', '/en/asset/FPT'],
@@ -298,7 +290,7 @@ try {
         assert.equal(res.status, 301, `${path} status`);
         assert.equal(res.headers.get('location'), to, `${path} location`);
     }
-    // Mã sai dạng ở địa chỉ cũ: trang 404 có lối ra, không chuyển hướng.
+    // Mã sai dạng: trang 404 có lối ra, không chuyển hướng.
     for (const [path, marks] of [
         ['/chart/FPT%20VCB', ['<html lang="vi"', 'href="/asset/VNINDEX"']],
         ['/en/chart/FPT%20VCB', ['<html lang="en"', 'href="/en/asset/VNINDEX"']],
@@ -308,7 +300,6 @@ try {
         const html = await res.text();
         for (const mark of marks) assert.ok(html.includes(mark), `${path} lacks ${mark}`);
     }
-    // Trang chủ chưa có phiên nào thì có đủ khung và một dòng nói vậy; tìm lỗi thì nói là lỗi.
     for (const [path, marks] of [
         ['/?search=a1', ['id="board"', 'role="tablist"', 'Chưa có số liệu phiên nào.']],
         ['/en/?search=a2', ['class="strip"', 'role="alert"', 'Reload']],
@@ -322,13 +313,11 @@ try {
     );
     assert.equal(renders.length, 1, `/en/ rendered ${renders.length} times`);
     assert.match(en['/en/?search=a2'].html, /<html lang="en"/);
-    // Khi PUBLIC_SITE_URL được cấu hình lúc build, link ngôn ngữ vi phải trỏ về `/`.
+    // Có PUBLIC_SITE_URL lúc build thì link ngôn ngữ vi phải trỏ về `/`.
     const vi = en['/en/?search=a2'].html.match(
         /<link rel="alternate" hreflang="vi" href="([^"]+)"/,
     );
     if (vi) assert.equal(new URL(vi[1]).pathname, '/', 'vi language link');
-    // Terminal gắn bằng `<script src>` (CSP không cho script nội tuyến). Trang được lập chỉ mục, có
-    // thanh đầu trang chung; mã lạ trả 404, mã sai dạng không tới backend.
     for (const path of ['/asset/FPT', '/en/asset/FPT']) {
         const { status, html } = await get(path);
         console.log(`${path} -> ${status}`);
@@ -341,7 +330,7 @@ try {
     const chartEn = (await get('/en/asset/FPT')).html;
     assert.match(chartEn, /<html lang="en"/);
     assert.ok(chartEn.includes('data-locale="en"'), '/en/asset/FPT lacks data-locale="en"');
-    // Chunk của terminal: script của trang biểu đồ không thuộc layout (thanh trên, bản dịch dùng chung).
+    // Bỏ script của layout và bản dịch dùng chung.
     const scripts = (html) => [...html.matchAll(/<script\b[^>]*\bsrc="([^"]+)"/g)].map((m) => m[1]);
     const terminalChunks = {};
     for (const path of ['/asset/FPT', '/en/asset/FPT']) {
@@ -350,7 +339,6 @@ try {
         );
         assert.ok(terminalChunks[path].length > 0, `${path} lacks the terminal script`);
     }
-    // Thư viện chỉ báo: có dữ liệu, không thấy gì, đã bị gỡ, không có, backend lỗi.
     for (const [path, status, mark] of [
         ['/library', 200, 'href="/indicator/rsi_plus"'],
         ['/en/library', 200, 'href="/en/indicator/rsi_plus"'],
@@ -367,7 +355,6 @@ try {
         ['/indicator/da_go', 410, 'Chỉ báo này đã bị gỡ khỏi MERIX.'],
         ['/indicator/khong_co_that', 404, 'Không tìm thấy chỉ báo này.'],
         ['/indicator/loi_may_chu', 503, 'role="alert"'],
-        // Bình luận và tiểu sử là chữ thuần; chỉ địa chỉ https thành liên kết.
         ['/indicator/rsi_plus', 200, '&lt;b&gt;smoke&lt;/b&gt;'],
         ['/indicator/rsi_plus', 200, 'rel="nofollow ugc noopener noreferrer"'],
         ['/indicator/dong_tien_lon_theo_phien_va_khoi_luong_a', 200, 'Chưa tải được bình luận.'],
@@ -385,7 +372,6 @@ try {
         assert.equal(r.html.match(/<script(?![^>]*\bsrc=)[^>]*>/g), null, `${path} inline script`);
     }
     assert.ok(en['/asset/VCB'].html.includes('href="/library"'), 'top bar lacks /library');
-    // Lọc mã: chưa có phiên nào thì nói vậy, vẫn còn danh sách điều kiện; biểu đồ không tải ngay.
     for (const [path, mark] of [
         ['/scan', 'Chưa có số liệu phiên nào.'],
         ['/en/scan?c=mine', 'href="?c=rsi30"'],
@@ -398,7 +384,6 @@ try {
         assert.equal(html.match(/<script(?![^>]*\bsrc=)[^>]*>/g), null, `${path} inline script`);
     }
 
-    // Thông báo và kiểm duyệt cần đăng nhập.
     for (const path of ['/notifications', '/admin/moderation']) {
         const res = await fetch(base + path, { redirect: 'manual' });
         assert.equal(res.status, 303, `${path} status`);
@@ -411,8 +396,6 @@ try {
     // CSP riêng của file script: worker chạy công thức chỉ theo header này.
     const chunk = await fetch(base + terminalChunks['/asset/FPT'][0]);
     assert.equal(chunk.headers.get('content-security-policy'), "default-src 'none'", 'script CSP');
-    // Liên kết phải nằm trong khung báo mã lạ.
-    // Trang 404 không tải gói terminal.
     for (const [path, href, page] of [
         ['/asset/NOPE123', '/asset/VNINDEX', '/asset/FPT'],
         ['/en/asset/NOPE123', '/en/asset/VNINDEX', '/en/asset/FPT'],
@@ -421,7 +404,6 @@ try {
         assert.equal(nope.status, 404, `${path} status`);
         const missing = nope.html.match(/<div class="chart-missing"[\s\S]*?<\/div>/);
         assert.ok(missing?.[0].includes(`href="${href}"`), `${path} lacks a ${href} link`);
-        // Chữ tiếng Anh nằm ở mọi trang tiếng Anh, kể cả trang báo lỗi.
         const loaded = scripts(nope.html).filter(
             (src) => terminalChunks[page].includes(src) && !src.includes('/EnglishTexts.'),
         );
@@ -431,7 +413,6 @@ try {
     assert.equal(bad.status, 404, '/asset/%3Cx%3E status');
     assert.ok(!calls.some((c) => /%3c|</i.test(c.url)), '/asset/%3Cx%3E reached the backend');
 
-    // Trang tài khoản: form POST thật, không script nội tuyến.
     for (const path of [
         '/account/sign-in',
         '/en/account/sign-in',
@@ -449,7 +430,6 @@ try {
     assert.equal(badToken.status, 200);
     assert.ok(badToken.html.includes('Liên kết đã hết hạn hoặc đã được dùng'), 'no TOKEN_INVALID');
 
-    // Một lượt đăng nhập thật qua form: CSRF, cookie phiên, rồi đăng xuất.
     // Qua `localhost`, như trình duyệt: `Origin` có cổng phải khớp URL mà Astro dựng.
     const site = `http://localhost:${APP_PORT}`;
     const jar = new Map();
@@ -502,7 +482,6 @@ try {
         '/account/sign-in?next=%2Fadmin',
     );
 
-    // Các nhánh POST còn lại của trang tài khoản.
     const shows = (res, text, what) => {
         assert.equal(res.status, 200, `${what} status`);
         assert.ok(res.html.includes(text), `${what} lacks "${text}"`);
@@ -577,8 +556,6 @@ try {
         await send('/account/sign-out', {});
     }
 
-    // Request chậm của phiên cũ xong sau khi người khác đăng nhập hay sau khi đăng xuất: không
-    // được gửi cookie phiên nào, cả giá trị cũ lẫn lệnh xoá.
     for (const [index, path, form] of [
         ['7', '/account/reset', { token, password: 'mat khau dai', confirm: 'mat khau dai' }],
         ['8', '/account/sign-out', {}],
@@ -596,8 +573,6 @@ try {
         assert.deepEqual(late.headers.getSetCookie(), [], `slow request across ${path}`);
     }
 
-    // Không hỏi được backend về phiên: trang nói là chưa rõ (không phải đã đăng xuất), proxy trả 503,
-    // cookie còn nguyên, và khi backend sống lại thì đăng nhập lại như cũ.
     for (const [digit, ...fails] of [
         ['5', 503, { code: 'STUB_UNAVAILABLE' }],
         ['6', 200, null],
@@ -631,7 +606,6 @@ try {
     });
     assert.equal(loopback.status, 200, '[::1] form POST');
 
-    // Ô tài khoản trên thanh trên, `/account` và `/admin/users`.
     for (const [path, href] of [
         ['/asset/VCB', '/account/sign-in?next=%2Fasset%2FVCB'],
         ['/en/asset/VCB', '/en/account/sign-in?next=%2Fen%2Fasset%2FVCB'],
@@ -674,7 +648,6 @@ try {
     assert.ok(jar.get('merix_me'), '/account does not repair merix_me');
     assert.equal(savedName().handle, 'anh');
 
-    // Lưu hồ sơ: `merix_me` và thanh trên đổi theo.
     const renamed = await text('/account', {
         action: 'profile',
         handle: 'anh_moi',
@@ -684,7 +657,6 @@ try {
     assert.ok(renamed.includes('>@anh_moi<'), 'top bar keeps the old handle');
     assert.equal(savedName().handle, 'anh_moi', 'merix_me keeps the old handle');
 
-    // Đổi mật khẩu: lỗi thì giữ nguyên cookie, được thì thay cả cặp token.
     const change = (currentPassword) =>
         text('/account', {
             action: 'password',
@@ -727,7 +699,6 @@ try {
     });
     assert.ok(locked.includes('quản trị viên đang hoạt động cuối cùng'), 'no LAST_ACTIVE_ADMIN');
 
-    // Mã nguồn ẩn chỉ có trong câu trả lời của lần POST, dạng chữ, không vào bộ đệm nào.
     const read = await send('/admin/protected', {
         versionId: '12',
         reason: 'Kiểm tra báo cáo sao chép số 12',
@@ -751,8 +722,7 @@ try {
     );
     jar.clear();
 
-    // Cách viết đường dẫn lạ: hoặc không phục vụ, hoặc đi đủ các cổng. `http.request` gửi nguyên
-    // văn, còn `fetch` tự chuẩn hoá `\` và `.`.
+    // `http.request` gửi nguyên văn, còn `fetch` tự chuẩn hoá `\` và `.`.
     const raw = (method, path, { headers, body = [], agent } = {}) =>
         new Promise((ok, fail) => {
             const req = http.request(
@@ -784,7 +754,7 @@ try {
         ['/./account', 303, 403],
         ['/account/', 303, 403],
         ['/en/%61dmin/users', 303, 403],
-        // Mã hoá hai lần: `next()` giải mã thêm một lần sau khi middleware đã so đường dẫn.
+        // `next()` giải mã thêm một lần sau khi middleware đã so đường dẫn.
         ['/en/%2561ccount/sign-in', 404, 404],
         ['/en/%25%36%31ccount/sign-in', 404, 404],
         ['/en/%2561dmin/users', 404, 404],
@@ -797,7 +767,6 @@ try {
     }
     assert.equal(calls.length, beforePaths, 'a path spelling reached the backend');
 
-    // Proxy của lọc mã, kiểm thử, cảnh báo: chỉ các đường của nó, và cảnh báo thì phải có phiên.
     for (const [path, status] of [
         ['/api/tools/alerts', 401],
         ['/api/tools/alert-fires', 401],
@@ -835,7 +804,6 @@ try {
         assert.match(missing.html, /class="essay"/, path);
     }
 
-    // Client giả mạo X-Forwarded-For: backend phải thấy địa chỉ TCP thật, không bao giờ 6.6.6.6.
     const before = calls.length;
     const spoofed = await get('/?search=a3', { 'x-forwarded-for': '6.6.6.6' });
     assert.equal(spoofed.status, 200);

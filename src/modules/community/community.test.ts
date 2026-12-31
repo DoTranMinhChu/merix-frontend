@@ -1,4 +1,3 @@
-/** Render thật ba thành phần chung và chuông của thanh trên. */
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -130,7 +129,6 @@ describe('the three parts together', () => {
         expect(report.match(/<form/g)).toHaveLength(1);
         expect(report).not.toContain('follows/');
         expect(follow + text).not.toContain('<form');
-        // Nằm nhờ trong form khác thì vẫn không gửi form đó.
         expect(follow).toMatch(/<button[^>]* type="button"/);
         expect(text).not.toContain('<button');
     });

@@ -10,8 +10,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
-# contracts/openapi.json is compared with the backend source in the CI of merix-backend: that
-# repository is private and cannot be checked out from here.
+# contracts/openapi.json is checked in the CI of merix-backend: that repository is private.
 jobs:
   frontend:
     name: Frontend
@@ -27,7 +26,7 @@ jobs:
       - run: npm run format:check
       - run: npm run lint
       - run: npm run check:packages
-      # Includes the type check. Before the tests: a type error must show even when a test fails.
+      # Includes the type check, so it runs before the tests.
       - run: npm run build
       - run: npm run build:runner
       - run: npm test

@@ -95,12 +95,10 @@ describe('tools client', () => {
     it('deleting answers with nothing', async () => {
         const { fetch, tools } = setup(() => new Response(null, { status: 204 }));
         expect(await tools.deleteAlert('5')).toEqual({ ok: true, data: null });
-        // `keepalive`: lệnh xoá còn chờ hoàn tác được gửi cả khi trang đang đóng.
         expect(fetch.mock.calls[0]).toMatchObject([
             '/api/tools/alerts/5',
             { method: 'DELETE', keepalive: true },
         ]);
-        // Chỉ 204 mới là đã xoá.
         for (const wrong of ['<html>', '{}']) {
             const { tools: other } = setup(() => new Response(wrong));
             expect(await other.deleteAlert('5')).toEqual({ ok: false, status: 0, code: 'NETWORK' });
@@ -205,7 +203,6 @@ describe('tools client', () => {
         const offline = { ok: false, status: 0, code: 'NETWORK' };
         const down = setup(() => Promise.reject(new TypeError('Failed to fetch')));
         expect(await down.tools.scan('x')).toEqual(offline);
-        // Thân đứt giữa chừng cũng là lỗi mạng, không phải kết quả rỗng.
         expect(await setup(() => new Response('{"rows":')).tools.scan('x')).toEqual(offline);
     });
 
@@ -229,7 +226,7 @@ describe('tools client', () => {
             throw new TypeError('no fetch');
         });
         expect(broken.cancelScan('abc')).toBeUndefined();
-        // Một promise bị từ chối mà không ai bắt sẽ làm hỏng lượt test này.
+        // Promise bị từ chối mà không ai bắt sẽ làm hỏng test này.
         await new Promise((ok) => setTimeout(ok));
     });
 });
