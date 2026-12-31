@@ -4,7 +4,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
-import { clearApiCache } from '@core/api/cache';
+import { cachedApiGet, clearApiCache } from '@core/api/cache';
 import { GET } from './market';
 
 let calls: string[];
@@ -43,6 +43,15 @@ describe('GET /api/market', () => {
         await get('kind=snapshot');
         await get('kind=snapshot');
         expect(calls).toHaveLength(1);
+    });
+
+    it('tìm bao nhiêu chuỗi khác nhau cũng không đẩy mục của các trang ra khỏi cache', async () => {
+        const page = () => cachedApiGet('/api/v1/market-snapshot', { timeoutMs: 100 });
+        await page();
+        for (let n = 0; n <= 500; n += 1) await get(`kind=snapshot&search=${n}`);
+        const sent = calls.length;
+        await page();
+        expect(calls).toHaveLength(sent);
     });
 
     it('overview qua cache phản hồi, mã sai dạng không tới backend', async () => {

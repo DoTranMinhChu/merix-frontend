@@ -469,7 +469,10 @@ describe('phiên đăng nhập', () => {
             release();
             await vi.advanceTimersByTimeAsync(0);
             const next = ctx('/', { jar: { merix_rt: rt1 } });
-            await run(next);
+            const second = run(next);
+            await vi.advanceTimersByTimeAsync(0);
+            release();
+            await second;
             expect(next.cookies.get('merix_rt')?.value).toBe(rt2);
         } finally {
             vi.useRealTimers();
@@ -732,22 +735,13 @@ describe('phiên đăng nhập', () => {
         expect(c.deleted).toEqual([]);
     });
 
-    it('cặp mới chỉ tính là đã lưu khi trình duyệt trình token mới', async () => {
-        vi.useFakeTimers();
-        try {
-            const after = async (rt: string) => {
-                await run(ctx('/', { jar: { merix_rt: rt1 } }));
-                await vi.advanceTimersByTimeAsync(5 * 60_000);
-                await run(ctx('/', { jar: { merix_rt: rt1 } }));
-                expect(calls).toHaveLength(1);
-                await run(ctx('/', { jar: { merix_at: jwt(['user']), merix_rt: rt } }));
-                await vi.advanceTimersByTimeAsync(31_000);
-                await run(ctx('/', { jar: { merix_rt: rt1 } }));
-            };
-            await after(rt2);
-            expect(calls).toHaveLength(2);
-        } finally {
-            vi.useRealTimers();
+    it('response mang cặp mới bị mất thì lượt sau xin lại bằng token cũ', async () => {
+        for (let turn = 1; turn <= 2; turn += 1) {
+            const c = ctx('/', { jar: { merix_rt: rt1 } });
+            await run(c);
+            expect(calls).toHaveLength(turn);
+            expect(calls.at(-1)?.body).toEqual({ refreshToken: rt1 });
+            expect(c.cookies.get('merix_rt')?.value).toBe(rt2);
         }
     });
 

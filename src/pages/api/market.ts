@@ -67,7 +67,11 @@ export const GET: APIRoute = async ({ url, clientAddress: clientIp }) => {
     const target = `${path}?${params}`;
     const result = route.uncached
         ? await apiGet<unknown>(target, SSR_BUDGET_MS.core, clientIp)
-        : await cachedApiGet<unknown>(target, { timeoutMs: SSR_BUDGET_MS.core, clientIp });
+        : await cachedApiGet<unknown>(target, {
+              timeoutMs: SSR_BUDGET_MS.core,
+              clientIp,
+              fromVisitor: true,
+          });
     const pick = route.pick;
     // Backend trả thứ không phải đối tượng thì các trường là null, không ném thành lỗi 500.
     const source =

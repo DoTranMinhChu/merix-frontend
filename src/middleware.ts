@@ -26,7 +26,6 @@ import {
     isSecureRequest,
     isSignedOut,
     loginUrl,
-    markSaved,
     readSession,
     refreshOnce,
     saveSession,
@@ -57,8 +56,8 @@ const PUBLIC_ACCOUNT = /^\/account\/(sign-in|sign-up|forgot|verify|reset)\/?$/;
 const MAX_FORM_BYTES = 64 * 1024;
 
 /**
- * Chờ tối đa `ms`, hết hạn thì `null`. Chỉ thôi chờ, không huỷ lời gọi: backend có thể đã xoay
- * token, và `refreshOnce` giữ cặp mới cho request sau.
+ * Chờ tối đa `ms`, hết hạn thì `null`. Chỉ thôi chờ, không huỷ lời gọi. Cặp token tới sau đó bị bỏ, và
+ * request kế tiếp làm mới lại bằng token cũ.
  */
 function within<T>(promise: Promise<T>, ms: number): Promise<T | null> {
     let timer: ReturnType<typeof setTimeout>;
@@ -74,10 +73,10 @@ async function sessionUser(context: APIContext, path: string): Promise<SessionUs
     const { token, refresh, profile } = readSession(context.cookies);
     let claims = token ? tokenClaims(token) : null;
     if (!claims || claims.exp * 1000 - Date.now() <= 60_000) {
-        // Đã bỏ: gửi token cũ lên nữa thì backend coi là bị đánh cắp và đăng xuất mọi máy.
         if (!refresh) return null;
         // Bị thay (không phải đăng xuất) thì trình duyệt đã có phiên mới mà request này không mang.
         context.locals.sessionUnknown = !isSignedOut(refresh);
+        // Phiên của token này đã chết: hỏi backend thì được 401, và 401 sẽ xoá cookie của phiên mới.
         if (isDropped(refresh)) return null;
         const pending = refreshOnce(refresh, () => refreshTokens(refresh, context.clientAddress));
         // Trang cần đăng nhập thì chờ hết; trang công khai dựng như chưa đăng nhập.
@@ -259,12 +258,13 @@ export const onRequest: MiddlewareHandler = async (context, next) => {
     let muteIfDropped = () => {};
     if (!NO_SESSION.has(effectivePath.replace(/\/$/, ''))) {
         const used = readSession(context.cookies).refresh;
-        if (used) markSaved(used);
         context.locals.user = await sessionUser(context, effectivePath);
         if (context.locals.user) context.locals.profile = readSession(context.cookies).profile;
         const saved = context.cookies.get(REFRESH_COOKIE)?.value;
         muteIfDropped = () => {
-            if (used && isDropped(used) && context.cookies.get(REFRESH_COOKIE)?.value === saved)
+            // Trình duyệt có thể đã bỏ phiên bằng token cũ, hay bằng token mới mà request này vừa nhận.
+            const over = [used, saved].some((token) => token && isDropped(token));
+            if (over && context.cookies.get(REFRESH_COOKIE)?.value === saved)
                 muteSession(context.cookies);
         };
         const redirect = gate(context, effectivePath);

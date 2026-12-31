@@ -5,7 +5,6 @@ import {
     isDropped,
     isSignedOut,
     loginUrl,
-    markSaved,
     refreshOnce,
     resetRefreshCache,
     safeRedirectPath,
@@ -114,52 +113,20 @@ describe('refreshOnce', () => {
         expect(all).toEqual([ok, ok, ok]);
     });
 
-    it('a late request with the old refresh token gets the same new cookies', async () => {
-        const call = vi.fn(async () => ok);
-        let time = 1000;
-        const now = () => time;
-        await refreshOnce('rt', call, now);
-        // Trình duyệt đã trình token mới (`tokens.refreshToken`): bằng chứng là nó đã lưu.
-        markSaved('r', now);
-        time += 5000;
-        expect(await refreshOnce('rt', call, now)).toBe(ok);
-        expect(call).toHaveBeenCalledTimes(1);
-        time += 26000;
-        await refreshOnce('rt', call, now);
-        expect(call).toHaveBeenCalledTimes(2);
-    });
+    // Kết quả nằm lại ở đây thì tiến trình SSR khác không thấy, và cặp token đã thu hồi vẫn được phát.
+    it.each([ok, { kind: 'error' as const, status: 401, code: 'UNAUTHORIZED', message: '' }])(
+        'a settled call is not remembered (%o)',
+        async (answer) => {
+            const call = vi.fn(async () => answer);
+            expect(await refreshOnce('rt', call)).toBe(answer);
+            expect(await refreshOnce('rt', call)).toBe(answer);
+            expect(call).toHaveBeenCalledTimes(2);
+        },
+    );
 
-    it('cặp chưa response nào lưu được giữ 10 phút', async () => {
-        const call = vi.fn(async () => ok);
-        let time = 1000;
-        const now = () => time;
-        await refreshOnce('rt', call, now);
-        time += 9 * 60_000;
-        await refreshOnce('rt', call, now);
-        expect(call).toHaveBeenCalledTimes(1);
-        time += 61_000;
-        await refreshOnce('rt', call, now);
-        expect(call).toHaveBeenCalledTimes(2);
-    });
-
-    it.each([0, 429, 503])('lỗi %i không được giữ lại', async (status) => {
-        const error = { kind: 'error' as const, status, code: 'X', message: '' };
-        const call = vi.fn(async () => error);
-        await refreshOnce('rt', call);
-        await refreshOnce('rt', call);
-        expect(call).toHaveBeenCalledTimes(2);
-    });
-
-    it('lỗi 401 được giữ lại', async () => {
-        const call = vi.fn(async () => ({
-            kind: 'error' as const,
-            status: 401,
-            code: 'UNAUTHORIZED',
-            message: '',
-        }));
-        await refreshOnce('rt', call);
-        await refreshOnce('rt', call);
-        expect(call).toHaveBeenCalledTimes(1);
+    it('a call that throws does not block the next one', async () => {
+        await expect(refreshOnce('rt', () => Promise.reject(new Error('x')))).rejects.toThrow('x');
+        expect(await refreshOnce('rt', async () => ok)).toBe(ok);
     });
 });
 

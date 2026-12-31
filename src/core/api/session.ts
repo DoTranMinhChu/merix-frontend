@@ -98,7 +98,7 @@ export function readToken(cookies: AstroCookies): string | null {
 
 /**
  * Refresh token của backend luôn là 64 ký tự hex. Giá trị khác bị xoá và coi như không có, để
- * cookie bịa không gọi được backend và không chiếm chỗ trong Map của `refreshOnce`.
+ * cookie bịa không gọi được backend và không chiếm chỗ trong các Map dưới đây.
  */
 function readRefresh(cookies: AstroCookies): string | null {
     const value = cookies.get(REFRESH_COOKIE)?.value;
@@ -116,102 +116,61 @@ export function readSession(cookies: AstroCookies) {
     };
 }
 
-const KEEP_MS = 30_000;
-/** Cặp token chưa response nào lưu: trình duyệt chỉ có token cũ, nên giữ lâu hơn. */
-const UNSAVED_MS = 10 * 60_000;
-/** Đủ dài hơn một request đang dở (chờ refresh rồi dựng trang). */
-const SIGNED_OUT_MS = 60_000;
-/** Refresh token vừa đăng xuất → lúc quên. */
-const signedOut = new Map<string, number>();
-/** Refresh token vừa bị bỏ (đăng xuất hay đổi mật khẩu) → lúc quên. */
-const dropped = new Map<string, number>();
-
-interface Refresh {
-    result: Promise<FetchState<TokenPair>>;
-    until: number;
-    /** Refresh token mới mà lượt này nhận được. */
-    issued?: string;
-}
-const refreshes = new Map<string, Refresh>();
+/** Các lượt làm mới chưa có trả lời, theo refresh token. */
+const refreshing = new Map<string, Promise<FetchState<TokenPair>>>();
 
 /**
- * Một lượt làm mới cho mọi request cùng refresh token. Token xoay vòng mỗi lần, nên request song
- * song hay đến muộn phải nhận đúng cặp mới đó thay vì tự gọi backend.
- *
- * shortcut: Map trong bộ nhớ của một tiến trình SSR. Với nhiều tiến trình, tiến trình thứ hai gửi
- * token đã xoay, backend trả 401 (kể cả trong khoảng ân hạn) và phiên bị xoá; trước khi chạy
- * nhiều tiến trình phải có kho chung hoặc ghim người dùng vào một tiến trình.
+ * Một lời gọi backend cho các request song song cùng refresh token. Không nhớ kết quả: trình lại token
+ * cũ sau đó, kể cả ở tiến trình khác, thì backend cấp cặp mới chừng nào cặp trước chưa được dùng.
  */
 export function refreshOnce(
     refresh: string,
     call: () => Promise<FetchState<TokenPair>>,
-    now: () => number = Date.now,
 ): Promise<FetchState<TokenPair>> {
-    for (const [key, entry] of refreshes) if (entry.until <= now()) refreshes.delete(key);
-    const hit = refreshes.get(refresh);
-    if (hit) return hit.result;
-    const entry: Refresh = { result: call(), until: Infinity };
-    refreshes.set(refresh, entry);
-    void entry.result.then((res) => {
-        if (res.kind === 'ok') {
-            entry.issued = res.data.refreshToken;
-            entry.until = now() + UNSAVED_MS;
-        }
-        // Lỗi mạng, 429 hay 5xx không được giữ lại: request sau phải thử lại ngay.
-        else if (res.status < 400 || res.status >= 500 || res.status === 429) {
-            refreshes.delete(refresh);
-        } else entry.until = now() + KEEP_MS;
-    });
-    return entry.result;
+    const pending = refreshing.get(refresh);
+    if (pending) return pending;
+    const result = call().finally(() => refreshing.delete(refresh));
+    refreshing.set(refresh, result);
+    return result;
 }
 
+/** Đủ dài hơn một request đang dở (chờ refresh rồi dựng trang). */
+const DROPPED_MS = 60_000;
 /**
- * Trình duyệt vừa trình `issued`, tức là đã lưu cặp mới: từ đây chỉ còn phục vụ request đến muộn.
- * Gửi `Set-Cookie` chưa phải bằng chứng (điều hướng bị huỷ, trang lỗi).
+ * Refresh token vừa bị bỏ → lúc quên, và nó bị bỏ vì đăng xuất hay vì có phiên mới.
+ *
+ * shortcut: chỉ tiến trình này biết. Request đang dở ở tiến trình khác vẫn có thể ghi đè cookie bằng
+ * cặp đã thu hồi, sống tới khi access token hết hạn; muốn kín thì access token phải tra được phiên.
  */
-export function markSaved(issued: string, now: () => number = Date.now): void {
-    for (const entry of refreshes.values())
-        if (entry.issued === issued) entry.until = Math.min(entry.until, now() + KEEP_MS);
-}
+const dropped = new Map<string, { until: number; signedOut: boolean }>();
 
-function mark(marks: Map<string, number>, tokens: string[]): void {
+function drop(refresh: string, signedOut: boolean): void {
     const now = Date.now();
-    for (const [token, until] of marks) if (until <= now) marks.delete(token);
-    for (const token of tokens) marks.set(token, now + SIGNED_OUT_MS);
+    for (const [token, { until }] of dropped) if (until <= now) dropped.delete(token);
+    dropped.set(refresh, { until: now + DROPPED_MS, signedOut });
 }
 
-/**
- * Phiên được thay bằng phiên mới (đổi mật khẩu): bỏ cặp token đang nhớ, kể cả lượt đã sinh ra
- * `refresh`. Request đang dở với token cũ không được lưu hay xoá cookie nào. Trả các token đã bỏ.
- */
-export function dropRefresh(refresh: string): string[] {
-    const tokens = [refresh];
-    for (const [key, entry] of refreshes)
-        if (key === refresh || entry.issued === refresh) {
-            tokens.push(key);
-            refreshes.delete(key);
-        }
-    mark(dropped, tokens);
-    return tokens;
+/** Phiên được thay bằng phiên mới: request đang dở với token cũ không được lưu hay xoá cookie nào. */
+export function dropRefresh(refresh: string): void {
+    drop(refresh, false);
 }
 
-/** Đăng xuất: như `dropRefresh`, và request đang dở còn phải xoá cookie nó vừa lưu. */
+/** Đăng xuất: như `dropRefresh`, và trình duyệt không còn phiên nào. */
 export function forgetRefresh(refresh: string): void {
-    mark(signedOut, dropRefresh(refresh));
+    drop(refresh, true);
 }
 
 export function isDropped(refresh: string): boolean {
-    return (dropped.get(refresh) ?? 0) > Date.now();
+    return (dropped.get(refresh)?.until ?? 0) > Date.now();
 }
 
 export function isSignedOut(refresh: string): boolean {
-    return (signedOut.get(refresh) ?? 0) > Date.now();
+    return isDropped(refresh) && dropped.get(refresh)!.signedOut;
 }
 
 /** Chỉ cho test. */
 export function resetRefreshCache(): void {
-    refreshes.clear();
-    signedOut.clear();
+    refreshing.clear();
     dropped.clear();
 }
 
