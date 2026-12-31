@@ -252,6 +252,22 @@ describe('Terminal', () => {
         expect(location.href).toBe(before);
     });
 
+    it('a workspace of a newer version stays as it is, and one notice says why', async () => {
+        const saved = JSON.stringify({ ...DEFAULT_WORKSPACE, version: 99 });
+        data.set(WORKSPACE_KEY, saved);
+        render(() => <Terminal symbol="HPG" locale="vi" />);
+        const shown = () =>
+            document.body.textContent!.split(terminalT('vi')('notice.newerData')).length - 1;
+        const press = (n: number) =>
+            fireEvent.keyDown(document.body, { key: `${n}`, code: `Digit${n}`, altKey: true });
+        press(2);
+        await vi.waitFor(() => expect(shown()).toBe(1));
+        press(1);
+        await new Promise((r) => setTimeout(r, 50));
+        expect(shown()).toBe(1);
+        expect(data.get(WORKSPACE_KEY)).toBe(saved);
+    });
+
     it('puts the URL symbol in the active slot, upper-cased', () => {
         render(() => <Terminal symbol="hpg" locale="vi" />);
         expect(document.querySelector('[data-slot="0"]')?.getAttribute('data-symbol')).toBe('HPG');

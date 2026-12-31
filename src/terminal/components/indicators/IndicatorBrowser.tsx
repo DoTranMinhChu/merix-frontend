@@ -44,6 +44,7 @@ import {
 } from '../../indicators/sets';
 import type { DefId } from '../../indicators/user';
 import type { NoticeStore } from '../../state/notices';
+import { noticeNewer } from '../../state/workspace';
 import { trapTab } from '../dialogFocus';
 import type { EditorTarget } from '../editor/EditorPanel';
 import { Icon } from '../icons';
@@ -287,6 +288,7 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
         prefsChanged();
         if (result === 'taken') props.notices.push('indicators.templateTaken', { name: set.name });
         else if (result === 'full') props.notices.push('indicators.setsFull', { max: MAX_SETS });
+        else if (result === 'newer') noticeNewer(props.notices);
         else if (result === 'failed') props.notices.push('indicators.notSaved');
     };
     const removeSet = (set: IndicatorSet) => {
@@ -326,6 +328,7 @@ export function IndicatorBrowser(props: IndicatorBrowserProps): JSX.Element {
                 result === 'saved' ? 'indicators.templateSaved' : 'indicators.templateReplaced';
             props.notices.push(key, { name });
         } else if (result === 'full') props.notices.push('indicators.setsFull', { max: MAX_SETS });
+        else if (result === 'newer') noticeNewer(props.notices);
         else if (result === 'failed') props.notices.push('indicators.notSaved');
     };
 

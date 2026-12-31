@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { LOCAL_BACKUP_KEY } from '../../account/announce';
 import { DEFAULT_WORKSPACE, type ChartSlot } from './storage';
 import {
     applyChartTemplate,
@@ -85,6 +86,36 @@ describe('chart templates', () => {
         );
         expect(loaded).toHaveLength(50);
         expect(loaded[0]).toMatchObject({ name: 'n0', timeframe: '1D', indicators: [] });
+    });
+
+    it('never overwrites templates of a newer version', () => {
+        const newer = '{"version":2,"templates":[{"id":"tpl-1"}]}';
+        const storage = memory(newer);
+        expect(saveChartTemplate('t', slot, storage)).toBe('newer');
+        expect(storage.getItem(CHART_TEMPLATES_KEY)).toBe(newer);
+    });
+
+    it('keeps a copy of a store it reads only in part before the first overwrite', () => {
+        const broken = JSON.stringify({ version: 1, templates: [{ id: 'tpl-x', next: 1 }] });
+        const storage = memory(broken);
+        expect(saveChartTemplate('t', slot, storage)).toBe('saved');
+        expect(saveChartTemplate('u', slot, storage)).toBe('saved');
+        const { entries } = JSON.parse(storage.getItem(LOCAL_BACKUP_KEY)!);
+        expect(entries).toMatchObject([{ key: CHART_TEMPLATES_KEY, value: broken }]);
+    });
+
+    it('indicators this version does not know survive saving another template', () => {
+        const indicators = [
+            { id: 'next:a', defId: 'next' },
+            { id: 'rsi:a', defId: 'rsi' },
+        ];
+        const storage = memory(
+            JSON.stringify({ version: 1, templates: [{ id: 'tpl-1', name: 'a', indicators }] }),
+        );
+        saveChartTemplate('b', slot, storage);
+        const { templates } = JSON.parse(storage.getItem(CHART_TEMPLATES_KEY)!);
+        expect(templates[0].indicators).toEqual(indicators);
+        expect(storage.getItem(LOCAL_BACKUP_KEY)).toBeNull();
     });
 
     it('keeps user indicators, even ones this device cannot load', () => {

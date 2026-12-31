@@ -6,15 +6,22 @@
 // (phần trường lấy từ `ChartSlot`/`ChartTypeParams`/`addComparison` của BI, viết lại theo kho này).
 // Bản 4 cùng hình dạng với bản 3: nó đánh dấu lần chuyển thanh bên từ "Theo dõi" (mặc định cũ) sang
 // dự báo, để trang người dùng chọn sau đó được giữ.
-// Đọc chịu mọi dữ liệu hỏng, từng trường hỏng về mặc định của chính nó. Hàm ở đây không bao giờ
-// ghi; chỉ người gọi ghi, và chỉ khi người dùng đổi gì đó.
+// Đọc chịu mọi dữ liệu hỏng, từng trường hỏng về mặc định của chính nó. Hàm đọc không bao giờ ghi;
+// chỉ người gọi ghi, và chỉ khi người dùng đổi gì đó.
 // Tab khác ghi `merix.workspace` thì store (`state/workspace.ts`) đọc theo, trừ mã đang xem.
 import { PRICE_SCALE_MODES, type PriceScaleMode } from '@merix/chart';
 import { parseChartTimeframe, type ChartTimeframe } from '@merix/market';
-import { announceWrite } from '../../account/announce';
 import { DEFAULT_ASSET_CHART_STATE, RANGES, SERIES_TYPES } from '../assetChart';
-import { HEX_COLOUR, readIndicators, type IndicatorInstance } from '../indicators/instance';
+import {
+    HEX_COLOUR,
+    readIndicators,
+    readUnknown,
+    withUnknown,
+    type IndicatorInstance,
+    type UnknownIndicator,
+} from '../indicators/instance';
 import { QUICK_INDICATORS, quickInstance, type QuickId } from '../indicators/quick';
+import { saveDoc, type SaveOutcome } from './saveDoc';
 import { SYMBOL_PATTERN } from './watchlists';
 import type { LayoutMode } from './layout-mode';
 
@@ -131,6 +138,8 @@ export interface ChartSlot {
     readonly seriesType: SeriesType;
     readonly range: RangeId;
     readonly indicators: readonly IndicatorInstance[];
+    /** Chỉ để ghi lại: không hiện, không vào liên kết chia sẻ hay mẫu lưu từ ô. */
+    readonly unknownIndicators?: readonly UnknownIndicator[];
     readonly chartType: ChartDataType;
     readonly chartTypeParams: ChartTypeParams;
     readonly realPrices: boolean;
@@ -426,7 +435,14 @@ export function readWorkspace(raw: string | null): TerminalWorkspace {
         layout,
         activeSlot: inRange(saved.activeSlot, shown) ? saved.activeSlot : 0,
         maximizedSlot: inRange(saved.maximizedSlot, shown) ? saved.maximizedSlot : null,
-        slots: d.slots.map((slot, i) => readSlot(rawSlots[i], slot, version)),
+        slots: d.slots.map((slot, i) => {
+            const raw = rawSlots[i];
+            // Ngoài `readSlot`: hàm đó cũng đọc liên kết của người lạ, thứ không được để lại mục rác.
+            return {
+                ...readSlot(raw, slot, version),
+                ...(isObject(raw) && readUnknown(raw.indicators)),
+            };
+        }),
         sync: Object.fromEntries(SYNC_AXES.map((a) => [a, sync[a] === true])) as SyncState,
         sidebar: {
             collapsed: sidebar.collapsed === true,
@@ -491,20 +507,15 @@ export function keepChosenPage(incoming: string, device: string | null): string 
     const older = typeof theirs?.version === 'number' && theirs.version < WORKSPACE_VERSION;
     const next = readWorkspace(incoming);
     if (!older || next === DEFAULT_WORKSPACE || mine.sidebar.page !== 'watchlist') return incoming;
-    return JSON.stringify({ ...next, sidebar: { ...next.sidebar, page: 'watchlist' } });
+    return JSON.stringify(stored({ ...next, sidebar: { ...next.sidebar, page: 'watchlist' } }));
 }
 
-/** Ghi; `false` khi không có kho hoặc kho ném lỗi (đầy, bị chặn). */
-export function writeWorkspace(ws: TerminalWorkspace, storage: Storage | null): boolean {
-    if (storage === null) return false;
-    try {
-        storage.setItem(WORKSPACE_KEY, JSON.stringify(ws));
-        announceWrite(WORKSPACE_KEY);
-        return true;
-    } catch {
-        return false;
-    }
-}
+const stored = (ws: TerminalWorkspace) => ({ ...ws, slots: ws.slots.map(withUnknown) });
+
+export const writeWorkspace = (ws: TerminalWorkspace, storage: Storage | null): SaveOutcome =>
+    saveDoc(storage, WORKSPACE_KEY, stored(ws), (old) =>
+        READABLE_VERSIONS.includes(old.version as ReadableVersion),
+    );
 
 /**
  * Đổi mã/khung của một ô; bật đồng bộ trục nào thì mọi ô đổi theo trục đó. Khung không ở dạng chuẩn

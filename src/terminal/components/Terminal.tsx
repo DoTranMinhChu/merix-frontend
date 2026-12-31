@@ -61,7 +61,7 @@ import { applySetWithUndo, createSettingsChannel, fromLink } from '../state/indi
 import { createNotices, type NoticeAction, type NoticeStore } from '../state/notices';
 import { createUserIndicators } from '../state/userIndicators';
 import { createWatchlistStore, type WatchlistStore } from '../state/watchlists';
-import { createWorkspaceStore } from '../state/workspace';
+import { createWorkspaceStore, noticeNewer } from '../state/workspace';
 import {
     currentLayoutMode,
     isDrawerMode,
@@ -224,6 +224,10 @@ export function Terminal(props: TerminalProps): JSX.Element {
         locale: props.locale,
         address: persist,
         replaying: (index) => cells.get(index)?.isReplaying() === true,
+        ...(persist && {
+            onSaveError: (reason) =>
+                reason === 'newer' ? noticeNewer(notices) : notices.push('notice.layoutNotSaved'),
+        }),
         ...(!persist && {
             onUnsaved: () =>
                 notices.push('notice.unsaved', undefined, {

@@ -7,9 +7,17 @@
  * A set carries no symbol and no timeframe: it is a study, not a chart, so it can be applied to any
  * instrument.
  */
-import { announceWrite } from '../../account/announce';
 import { uuid } from '../ids';
-import { fitList, newInstance, readIndicators, type IndicatorInstance } from './instance';
+import { saveDoc, type SaveOutcome } from '../workspace/saveDoc';
+import {
+    fitList,
+    newInstance,
+    readIndicators,
+    readUnknown,
+    withUnknown,
+    type IndicatorInstance,
+    type UnknownIndicator,
+} from './instance';
 
 export const SETS_KEY = 'merix.indicatorSets';
 export const MAX_SETS = 50;
@@ -19,9 +27,11 @@ export interface IndicatorSet {
     readonly id: string;
     readonly name: string;
     readonly indicators: readonly IndicatorInstance[];
+    /** Chỉ để ghi lại, như của ô biểu đồ. */
+    readonly unknownIndicators?: readonly UnknownIndicator[];
 }
 
-export type SaveResult = 'saved' | 'replaced' | 'empty' | 'full' | 'failed';
+export type SaveResult = SaveOutcome | 'replaced' | 'empty' | 'full';
 
 const SET_ID = /^set-[A-Za-z0-9-]{1,40}$/;
 
@@ -40,12 +50,14 @@ function readSet(raw: unknown): IndicatorSet | undefined {
     const clean = cleanName(name);
     const list = readIndicators(indicators);
     // Bộ không tên hay không còn chỉ báo nào (mọi mục hỏng) thì áp cũng như xoá biểu đồ: bỏ.
-    return clean === '' || list.length === 0 ? undefined : { id, name: clean, indicators: list };
+    return clean === '' || list.length === 0
+        ? undefined
+        : { id, name: clean, indicators: list, ...readUnknown(indicators) };
 }
 
 /**
  * Các bộ trong kho, xếp theo tên. Kho thiếu, hỏng, phiên bản lạ hay ném lỗi thì `[]`; đọc không bao
- * giờ ghi (kho hỏng giữ nguyên tới lần lưu kế tiếp). Bộ hỏng, id hay tên trùng bị bỏ từng bộ.
+ * giờ ghi. Bộ hỏng, id hay tên trùng bị bỏ từng bộ.
  */
 export function loadIndicatorSets(storage: Storage | null): IndicatorSet[] {
     let doc: unknown;
@@ -54,6 +66,10 @@ export function loadIndicatorSets(storage: Storage | null): IndicatorSet[] {
     } catch {
         return [];
     }
+    return readSets(doc);
+}
+
+function readSets(doc: unknown): IndicatorSet[] {
     const { version, sets } = (doc ?? {}) as { version?: unknown; sets?: unknown };
     if (version !== 1 || !Array.isArray(sets)) return [];
     const ids = new Set<string>();
@@ -70,17 +86,13 @@ export function loadIndicatorSets(storage: Storage | null): IndicatorSet[] {
     return out.sort(byName);
 }
 
-/** Ghi được thì `true`; không có kho hay kho ném lỗi (đầy, bị chặn) thì `false`. */
-function write(sets: readonly IndicatorSet[], storage: Storage | null): boolean {
-    try {
-        if (storage === null) return false;
-        storage.setItem(SETS_KEY, JSON.stringify({ version: 1, sets }));
-        announceWrite(SETS_KEY);
-        return true;
-    } catch {
-        return false;
-    }
-}
+const write = (sets: readonly IndicatorSet[], storage: Storage | null): SaveOutcome =>
+    saveDoc(
+        storage,
+        SETS_KEY,
+        { version: 1, sets: sets.map(withUnknown) },
+        (old) => Array.isArray(old.sets) && readSets(old).length === old.sets.length,
+    );
 
 /** Lưu `indicators` dưới tên `name`; trùng tên (không phân biệt hoa thường) thì thay bộ cũ. */
 export function saveIndicatorSet(
@@ -99,7 +111,8 @@ export function saveIndicatorSet(
         indicators: fitList(indicators),
     };
     const next = [...current.filter((each) => each !== same), set].sort(byName);
-    if (!write(next, storage)) return { sets: current, result: 'failed' };
+    const outcome = write(next, storage);
+    if (outcome !== 'saved') return { sets: current, result: outcome };
     // Đọc lại bản vừa ghi: `indicators` có thể là proxy của store workspace, đổi theo biểu đồ sau này.
     return { sets: loadIndicatorSets(storage), result: same === undefined ? 'saved' : 'replaced' };
 }
@@ -111,12 +124,13 @@ export function saveIndicatorSet(
 export function restoreIndicatorSet(
     set: IndicatorSet,
     storage: Storage | null,
-): { sets: IndicatorSet[]; result: 'restored' | 'taken' | 'full' | 'failed' } {
+): { sets: IndicatorSet[]; result: 'restored' | 'taken' | 'full' | 'newer' | 'failed' } {
     const current = loadIndicatorSets(storage);
     if (current.some((each) => each.id === set.id || nameKey(each.name) === nameKey(set.name)))
         return { sets: current, result: 'taken' };
     if (current.length >= MAX_SETS) return { sets: current, result: 'full' };
-    if (!write([...current, set].sort(byName), storage)) return { sets: current, result: 'failed' };
+    const outcome = write([...current, set].sort(byName), storage);
+    if (outcome !== 'saved') return { sets: current, result: outcome };
     return { sets: loadIndicatorSets(storage), result: 'restored' };
 }
 
@@ -124,7 +138,7 @@ export function restoreIndicatorSet(
 export function deleteIndicatorSet(id: string, storage: Storage | null): IndicatorSet[] {
     const current = loadIndicatorSets(storage);
     const next = current.filter((set) => set.id !== id);
-    if (next.length === current.length || !write(next, storage)) return current;
+    if (next.length === current.length || write(next, storage) !== 'saved') return current;
     return next;
 }
 

@@ -291,3 +291,28 @@ describe('indicator sets', () => {
         expect(fitted).toHaveLength(12);
     });
 });
+
+describe('indicator sets this version cannot fully read', () => {
+    const memory = (initial: string) => {
+        const storage = memoryStorage();
+        storage.data.set(SETS_KEY, initial);
+        return storage;
+    };
+    const rsi: IndicatorInstance = { id: 'rsi:a', defId: 'rsi' };
+
+    it('a newer version is never overwritten', () => {
+        const newer = '{"version":2,"sets":[]}';
+        const storage = memory(newer);
+        expect(saveIndicatorSet('a', [rsi], storage).result).toBe('newer');
+        expect(storage.getItem(SETS_KEY)).toBe(newer);
+    });
+
+    it('indicators this version does not know survive saving another set', () => {
+        const indicators = [{ id: 'next:a', defId: 'next' }, rsi];
+        const storage = memory(
+            JSON.stringify({ version: 1, sets: [{ id: 'set-1', name: 'a', indicators }] }),
+        );
+        saveIndicatorSet('b', [rsi], storage);
+        expect(JSON.parse(storage.getItem(SETS_KEY)!).sets[0].indicators).toEqual(indicators);
+    });
+});
