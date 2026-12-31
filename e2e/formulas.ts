@@ -5,22 +5,18 @@ import { editorT } from '../src/terminal/i18n/editor';
 import { call, me, newAccount, tt, type TestAccount } from './account';
 import { cell, visibleCsv } from './chart';
 
-// Helper chung của các spec có công thức của người dùng: trình soạn, bản nháp, thư viện.
-
-/** Chữ của trình soạn (nạp chậm trên trang). */
 export const et = editorT('vi');
 
 let made = 0;
-/** Mã định danh chưa ai dùng; tên hiện ra cũng lấy từ nó để tìm được trong thư viện. */
 export const uniqueSlug = () => `e2e_${(Date.now() + made++).toString(36)}`;
 
-/** Đường bằng giá đóng cửa cộng một số: đọc số là biết phiên bản và tham số nào đang chạy. */
+/** Đường bằng giá đóng cửa cộng `extra`: đọc số là biết phiên bản và tham số nào đang chạy. */
 export const offsetFormula = (extra: number, title = 'Line') =>
     `indicator("Offset", overlay = true)\n` +
     `input shift = float(2, title = "Shift")\n` +
     `plot(close + shift + ${extra}, title = "${title}")\n`;
 
-/** Ghi nháp vào kho trước lượt tải đầu, cùng dạng với `src/terminal/indicators/drafts.ts`. */
+/** Cùng dạng với `src/terminal/indicators/drafts.ts`; gọi trước lượt tải đầu. */
 export function draftItem(id: string, name: string, source: string): Record<string, string> {
     const now = new Date().toISOString();
     const links = { derivedFrom: null, published: null };
@@ -34,17 +30,16 @@ export function draftItem(id: string, name: string, source: string): Record<stri
     };
 }
 
-/** Dòng chú giải theo tên hiện ra, kể cả tên có ký tự lạ. */
 export const legendRow = (page: Page, name: string) =>
     cell(page)
         .locator('.legend-row')
         .filter({ has: page.locator('.legend-name').getByText(name, { exact: true }) });
 
-/** Dòng đó đã có số (không phải "–" hay câu đang tải). */
+/** Không phải "–" hay câu đang tải. */
 export const hasNumber = (page: Page, name: string, timeout = 15_000) =>
     expect(legendRow(page, name).locator('.legend-value').first()).toHaveText(/\d/, { timeout });
 
-/** Giá trị cuối của chỉ báo trừ giá đóng cửa cùng nến, đọc từ CSV của ô. */
+/** Giá trị cuối của chỉ báo trừ giá đóng cửa cùng nến. */
 export async function lastOffset(page: Page): Promise<number> {
     const lines = await visibleCsv(page);
     const [head, last] = [lines[0]!.split(','), lines.at(-1)!.split(',')];
@@ -58,20 +53,17 @@ export const problems = (page: Page) => editor(page).locator('.editor-problems l
 const press = (page: Page, name: string) =>
     editor(page).getByRole('button', { name, exact: true }).click();
 
-/** Mở trình soạn từ menu "Thêm" của thanh trên. */
 export async function openEditor(page: Page): Promise<void> {
     await page.locator('.top-bar').getByRole('button', { name: 'Thao tác khác' }).click();
     await page.getByRole('menuitem', { name: et('editor.title') }).click();
     await expect(codeBox(page)).toBeVisible();
 }
 
-/** Thay cả công thức và chờ kiểm xong, không lỗi. */
 export async function write(page: Page, source: string): Promise<void> {
     await codeBox(page).fill(source);
     await expect(editor(page).getByText(et('editor.noErrors'))).toBeVisible({ timeout: 15_000 });
 }
 
-/** Lưu nháp mới dưới `name`. */
 export async function saveAs(page: Page, name: string): Promise<void> {
     await press(page, et('editor.save'));
     const field = editor(page).getByRole('textbox', { name: et('editor.name') });
@@ -84,17 +76,13 @@ export const addToChart = (page: Page) => press(page, et('editor.addToChart'));
 
 export const publishPanel = (page: Page) => page.locator('.editor-publish');
 
-/** Nút chọn ai đọc được công thức, trong form đăng. */
 export const levelChoice = (page: Page, level: Visibility) =>
     publishPanel(page).getByRole('radio', {
         name: level === 'OPEN' ? et('library.open') : tt('indicator.user.hidden'),
         exact: true,
     });
 
-/**
- * Mở form đăng và bấm "Đăng"; `slug` chỉ có ở lần đăng đầu. Không có `level`: lần đầu để mở, phiên
- * bản sau giữ mức form đã chọn. Không chờ kết quả.
- */
+/** `slug` chỉ có ở lần đăng đầu. Không có `level`: giữ mức form đang chọn. Không chờ kết quả. */
 export async function sendPublish(
     page: Page,
     to: { version: string; slug?: string; name?: string; level?: Visibility },
@@ -113,7 +101,6 @@ export async function sendPublish(
     await send.click();
 }
 
-/** Đăng bằng form rồi đóng form. */
 export async function publish(
     page: Page,
     slug: string,
@@ -130,7 +117,7 @@ export async function publish(
     await expect(panel).toHaveCount(0);
 }
 
-/** Đăng thẳng qua backend, cho các ca không nói về form đăng. `to`: phiên bản mới của bài đó. */
+/** `to`: phiên bản mới của bài đó. */
 export const publishByApi = (
     acc: TestAccount,
     source: string,
@@ -155,7 +142,7 @@ export const publishByApi = (
           });
 };
 
-/** Đăng một bản ẩn qua backend rồi đưa khỏi thư viện: trang và biểu đồ của nó vẫn dùng được. */
+/** Đưa khỏi thư viện, nhưng trang và biểu đồ của nó vẫn dùng được. */
 export async function publishHidden(
     acc: TestAccount,
     source: string,
@@ -166,10 +153,9 @@ export async function publishHidden(
     return made;
 }
 
-/** Gỡ hẳn một chỉ báo bằng quyết định `HIDE` của tài khoản quản trị. */
 export async function hideByModerator(slug: string, name: string): Promise<void> {
     const { E2E_ADMIN_EMAIL: email, E2E_ADMIN_PASSWORD: password } = process.env;
-    // Không bỏ qua: thiếu tài khoản quản trị thì việc gỡ chưa hề được thử.
+    // Không bỏ qua: thiếu tài khoản quản trị thì việc gỡ chưa được thử.
     if (!email || !password) throw new Error('set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD');
     // Có báo cáo mới có vụ để quyết định.
     const report = { kind: 'INDICATOR', target: slug, rule: 'OTHER', note: 'e2e' };
@@ -197,7 +183,7 @@ export async function hideByModerator(slug: string, name: string): Promise<void>
     await call('POST', 'moderation/decisions', decision, accessToken);
 }
 
-/** Lỗi của trang, lỗi CSP và mọi yêu cầu ra ngoài nơi phục vụ trang (trừ phông chữ của mọi trang). */
+/** Lỗi của trang, lỗi CSP và mọi yêu cầu ra ngoài nơi phục vụ trang (trừ phông chữ). */
 export function watch(page: Page) {
     const errors: string[] = [];
     const outside: string[] = [];

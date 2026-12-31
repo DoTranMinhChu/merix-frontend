@@ -1,10 +1,9 @@
 import { execFileSync } from 'node:child_process';
 
-// Ghi phiên giao dịch giả cho các ca cảnh báo. Chỉ vào DB riêng của test (tên phải có chữ "test"), khai
-// bằng `E2E_TEST_DB=postgresql://…`; `BACKEND_URL` khi đó là backend chạy trên chính DB ấy. Cần `psql`
-// (đặt `PSQL` khi nó không nằm trong PATH). `scripts/measure-scan.mjs` cũng dùng file này.
+// Ghi phiên giao dịch giả, chỉ vào DB có chữ "test" trong tên: `E2E_TEST_DB=postgresql://…`, còn
+// `BACKEND_URL` là backend chạy trên chính DB ấy. Cần `psql` (đặt `PSQL` khi nó không nằm trong PATH).
 
-/** Vì sao không ghi được phiên thử; `null` là ghi được. */
+/** `null` là ghi được. */
 export const testDbMissing = process.env.E2E_TEST_DB
     ? null
     : 'set E2E_TEST_DB to the database of a throwaway backend: these cases write prices';
@@ -32,16 +31,13 @@ function sql(text: string): string {
 }
 const quoted = (text: string) => `'${text.replaceAll("'", "''")}'`;
 
-/** Backend của các ca có đúng là chạy trên DB này không: tài khoản vừa tạo qua nó phải nằm ở đây. */
+/** Backend có chạy trên DB này không: tài khoản vừa tạo qua nó phải nằm ở đây. */
 export function checkTestDb(email: string): void {
     if (sql(`SELECT count(*) FROM app_user WHERE email = ${quoted(email)}`) !== '1')
         throw new Error('BACKEND_URL does not run on E2E_TEST_DB');
 }
 
-/**
- * Thêm cho mỗi mã một phiên sau phiên cuối của nó, giá đóng cửa bằng giá cuối nhân `factor`. Trả ngày của
- * phiên đó (`yyyy-MM-dd`). `cleanTestDb` bỏ đi.
- */
+/** Một phiên sau phiên cuối của mỗi mã, giá đóng cửa bằng giá cuối nhân `factor`. Trả ngày của phiên đó. */
 export function addSession(symbols: readonly string[], factor: number): string {
     return sql(`
         INSERT INTO silver_price_daily (asset_id, trading_date, open_adj, high_adj, low_adj, close_adj,
@@ -61,7 +57,7 @@ export function addSession(symbols: readonly string[], factor: number): string {
         .at(-1)!;
 }
 
-/** Bỏ mọi phiên mà `addSession` đã thêm và mọi cảnh báo của tài khoản test, kể cả của lần chạy bị ngắt. */
+/** Kể cả phần còn lại của lần chạy bị ngắt. */
 export function cleanTestDb(): void {
     sql(`
         DELETE FROM chart_alert c USING app_user u
@@ -73,7 +69,7 @@ export function cleanTestDb(): void {
          WHERE s.asset_id = x.asset_id AND s.source_id = x.source_id AND x.last_date > s.last`);
 }
 
-/** Những lần báo của tài khoản: phiên, và lúc ghi (mili giây). */
+/** `at`: mili giây. */
 export const firesOf = (email: string): { session: string; at: number }[] =>
     sql(`SELECT f.session || ' ' || round(extract(epoch FROM f.created_at) * 1000)
            FROM chart_alert_fire f JOIN chart_alert c USING (chart_alert_id)
@@ -85,10 +81,7 @@ export const firesOf = (email: string): { session: string; at: number }[] =>
             return { session: session!, at: Number(at) };
         });
 
-/**
- * Số cảnh báo của các tài khoản này còn phải xét, và lúc cảnh báo cuối của họ được ghi (mili giây). Cảnh
- * báo đã nổ một lần rồi thôi thì không còn được xét, nhưng lúc ghi của nó vẫn tính.
- */
+/** `left`: số cảnh báo còn phải xét. Lúc ghi cuối (mili giây) tính cả cảnh báo đã nổ một lần rồi thôi. */
 export function pendingAlerts(
     session: string,
     emails: readonly string[],
@@ -103,7 +96,7 @@ export function pendingAlerts(
     return { left: Number(left), last: Number(last) };
 }
 
-/** Để vòng xét sau xét lại phiên vừa xét của mọi cảnh báo còn theo dõi; trả số cảnh báo đó. */
+/** Để vòng xét sau xét lại phiên vừa xét; trả số cảnh báo đó. */
 export const recheckAlerts = (emails: readonly string[]): number =>
     sql(`
         UPDATE chart_alert c SET checked_session = c.checked_session - 1
@@ -114,7 +107,7 @@ export const recheckAlerts = (emails: readonly string[]): number =>
         .split('\n')
         .filter(Boolean).length;
 
-/** Mã cổ phiếu có đủ lịch sử và cùng phiên cuối, khối lượng lớn trước. */
+/** Đủ lịch sử và cùng phiên cuối, khối lượng lớn trước. */
 export const liquidSymbols = (count: number): string[] =>
     sql(`
         SELECT a.symbol FROM asset a JOIN silver_price_daily s USING (asset_id)

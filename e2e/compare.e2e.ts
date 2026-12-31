@@ -15,10 +15,6 @@ import {
     workspace,
 } from './chart';
 
-// So sánh mã (project `desktop`). Dựa trên broker_intelligence `e2e/compare.e2e.ts` (`750b1eb`);
-// viết lại cho MERIX: đường so sánh đếm bằng điểm ảnh màu của nó trên lớp `series`, thang đọc từ
-// nhãn trục engine vẽ, không có hook debug.
-
 test.beforeEach(async ({ page }) => {
     await page.addInitScript(textProbe);
 });
@@ -26,7 +22,6 @@ test.beforeEach(async ({ page }) => {
 const row = (page: Page, symbol: string) =>
     cell(page).locator(`.compare-row[data-symbol="${symbol}"]`);
 
-/** Màu đường so sánh của `symbol`, đọc ở chấm màu của dòng chú giải. */
 const colourOf = async (page: Page, symbol: string) =>
     rgbOf(
         await row(page, symbol)
@@ -70,7 +65,7 @@ test('the value at a fixed bar holds while older pages load', async ({ page }) =
     await expect(page.locator('.data-window')).toBeVisible();
     const read = async () => ({
         date: await dataRow(page, 'Thời gian').textContent(),
-        // Giá của chính VNINDEX ở nến ấy; phần trăm tính từ đầu khung nhìn nên đổi khi kéo.
+        // Phần trăm tính từ đầu khung nhìn nên đổi khi kéo; giá thì không.
         close: (await dataRow(page, 'VNINDEX').textContent())!.split(' (')[0],
     });
     await hover(page, 0.2);
@@ -78,7 +73,6 @@ test('the value at a fixed bar holds while older pages load', async ({ page }) =
     const before = await read();
     expect(before.close).toMatch(/\d/);
 
-    // Kéo về quá khứ tới khi có trang cũ của cả hai mã, rồi kéo về đúng chừng ấy.
     const width = (await plot(page)).width;
     const step = Math.round(width * 0.6);
     let moved = 0;

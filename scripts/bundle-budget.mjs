@@ -1,4 +1,4 @@
-// Ngân sách tải (gzip, chỉ import tĩnh). Chạy sau `npm run build`; phục vụ `dist/` ở cổng 4411 rồi dừng server của chính mình.
+// Ngân sách tải (gzip, chỉ import tĩnh). Chạy sau `npm run build`; phục vụ `dist/` ở cổng 4411.
 import { spawn } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { gzipSync } from 'node:zlib';
@@ -37,7 +37,6 @@ try {
     server.kill();
 }
 
-/** Mọi file JS trang tải ngay: `<script src>`, `modulepreload`, rồi `import` tĩnh đệ quy. */
 function staticFiles(html) {
     const seen = new Set();
     const visit = (path) => {

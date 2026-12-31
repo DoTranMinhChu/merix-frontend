@@ -1,10 +1,8 @@
 import type { Page } from '@playwright/test';
 
 /**
- * Phần tử thấy được trong `root` tràn ra ngoài khung nhìn theo chiều ngang, hay khung cuộn trong
- * `root` phải cuộn ngang. `document.documentElement.scrollWidth` không đủ: `.chart-main` cắt phần
- * tràn (`overflow: clip`), nên trang không bao giờ rộng hơn màn hình dù nút bị cắt mất. Trả về mô tả
- * ngắn của từng phần tử lỗi (rỗng là ổn).
+ * Phần tử thấy được trong `root` tràn ngang khung nhìn, hay khung cuộn phải cuộn ngang; trả mô tả ngắn
+ * của từng cái. `scrollWidth` của trang không đủ: `.chart-main` cắt phần tràn (`overflow: clip`).
  */
 export function horizontalOverflow(page: Page, root: string): Promise<string[]> {
     return page.evaluate((sel) => {
@@ -16,9 +14,8 @@ export function horizontalOverflow(page: Page, root: string): Promise<string[]> 
             if (r.width === 0 || r.height === 0) continue;
             const scrolls = ['auto', 'scroll'].includes(getComputedStyle(el).overflowX);
             if (scrolls && el.scrollWidth > el.clientWidth + 1) bad.push(`scrolls ${name(el)}`);
-            // Nằm trong một khung cuộn hay khung cắt của chính `root` (kể cả `root`): phần ngoài khung
-            // là phần cuộn tới hay chữ bị cắt có chủ ý, không phải tràn. Khung cắt bên ngoài `root`
-            // (như `.chart-main`) không tính: nó chính là thứ giấu lỗi.
+            // Trong một khung cuộn hay khung cắt của chính `root` thì không phải tràn. Khung cắt bên ngoài `root`
+            // không tính: nó chính là thứ giấu lỗi.
             let inside = false;
             for (let p = el.parentElement; p && !inside; p = p.parentElement) {
                 inside = ['auto', 'scroll', 'hidden', 'clip'].includes(
@@ -33,11 +30,10 @@ export function horizontalOverflow(page: Page, root: string): Promise<string[]> 
     }, root);
 }
 
-/** Chữ của khung giao diện, để trang tiếng Anh không lẫn tiếng Việt. */
 export const frameText = (page: Page, root = 'body') =>
     page.evaluate((sel) => {
         const copy = document.querySelector(sel)!.cloneNode(true) as HTMLElement;
-        // Tên và mô tả là chữ của tác giả; tên ngôn ngữ kia luôn viết bằng tiếng của nó.
+        // Chữ của tác giả, và tên ngôn ngữ kia (luôn viết bằng tiếng của nó).
         for (const el of copy.querySelectorAll('script, bdi, .lib-text, [lang="vi"]')) el.remove();
         return copy.textContent;
     }, root);

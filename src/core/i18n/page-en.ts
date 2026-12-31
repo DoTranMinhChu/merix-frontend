@@ -1,4 +1,3 @@
-/** Bản tiếng Anh của `page-vi.ts`. */
 import type { PageCatalog } from './page-vi';
 
 export const pageEn: PageCatalog = {
@@ -122,7 +121,6 @@ export const pageEn: PageCatalog = {
     'admin.sources.routeState.ok': 'Healthy',
     'admin.sources.routeState.untried': 'Not tried yet',
 
-    // ── Admin · monitor ────────────────────────────────────────────────────────────────────
     'admin.monitor': 'Monitor',
     'admin.monitor.title': 'Data monitor',
     'admin.monitor.intro':

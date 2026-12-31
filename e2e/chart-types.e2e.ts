@@ -12,15 +12,11 @@ import {
     workspace,
 } from './chart';
 
-// Kiểu biến đổi (project `desktop`). Dựa trên broker_intelligence `e2e/chart-types.e2e.ts`
-// (`750b1eb`); viết lại cho MERIX: số viên đếm bằng CSV nến đang thấy, ô giá cuối đọc từ chữ engine
-// vẽ lên lớp `series`, không có hook debug.
-
 test.beforeEach(async ({ page }) => {
     await page.addInitScript(textProbe);
 });
 
-/** Chọn kiểu biến đổi trong menu "Kiểu biểu đồ"; kiểu có tham số giữ menu mở thì Esc đóng. */
+/** Kiểu có tham số giữ menu mở, nên Esc đóng. */
 async function chooseType(page: Page, name: string) {
     await page.locator('.top-bar').getByRole('button', { name: 'Kiểu biểu đồ' }).click();
     await page.getByRole('menuitemradio', { name, exact: true }).click();
@@ -28,7 +24,6 @@ async function chooseType(page: Page, name: string) {
     await expect(page.getByRole('menu')).toHaveCount(0);
 }
 
-/** Ô giá cuối trên trục (lớp `series`; không chỉ báo nên chỉ có ô này). */
 async function lastPriceLabel(page: Page): Promise<string | undefined> {
     await frames(page);
     return (await axisTexts(page, 'series'))[0]?.text;
@@ -46,7 +41,6 @@ test('Heikin Ashi is named in the legend and the axis shows the real last close'
     await expect(meta(page).filter({ hasText: /^Heikin Ashi$/ })).toHaveCount(1);
     await expect.poll(() => lastPriceLabel(page)).toBeTruthy();
     const ha = (await lastPriceLabel(page))!;
-    // Chú giải đọc nến đã vẽ: giá đóng Heikin Ashi là trung bình, khác giá đóng thật.
     await expect(legendField(page, 'Đ')).not.toHaveText(ha);
     await chooseType(page, 'Thường');
     await expect(meta(page).filter({ hasText: /^Heikin Ashi$/ })).toHaveCount(0);

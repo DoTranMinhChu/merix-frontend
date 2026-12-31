@@ -1,10 +1,7 @@
 ---
 /**
- * `/admin/protected`: đọc mã nguồn ẩn với lý do, và xem sổ ghi.
- *
- * Mã nguồn chỉ có trong câu trả lời của chính lần POST: không chuyển hướng, không vào URL, không
- * lưu ở đâu. Mở lại trang bằng GET thì không còn. Form gửi về đường dẫn không tham số để sổ bên
- * dưới hiện trang đầu, nơi có dòng vừa ghi.
+ * Mã nguồn chỉ có trong câu trả lời của chính lần POST: không chuyển hướng, không vào URL. Form gửi về
+ * đường dẫn không tham số để sổ bên dưới hiện trang đầu, nơi có dòng vừa ghi.
  */
 import { errorMessage, localePath } from '@core/i18n';
 import { communityT } from '@core/i18n/community';
@@ -87,7 +84,6 @@ if (Astro.request.method === 'POST') {
         }
     }
 } else {
-    // Liên kết trong sổ chỉ điền sẵn mã số; đọc vẫn phải có lý do và một lần bấm.
     const linked = Astro.url.searchParams.get('versionId') ?? '';
     if (VERSION_ID.test(linked)) typed.versionId = linked;
 }

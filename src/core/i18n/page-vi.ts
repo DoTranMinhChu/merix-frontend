@@ -1,21 +1,17 @@
-/** Chữ chỉ trang dựng ở máy chủ dùng (xem `page.ts`). Nguồn sự thật như `vi.ts`. */
+/** Chữ chỉ trang dựng ở máy chủ dùng (xem `page.ts`). */
 import type { Widen } from './vi';
 
 export const pageVi = {
-    // ── Điều hướng và khung trang ──────────────────────────────────────────────────────────
     'nav.skipToContent': 'Bỏ qua, tới nội dung chính',
     'nav.mainNavigation': 'Điều hướng chính',
     'nav.brandHome': (app: string) => `${app} — Tổng quan`,
 
-    // ── Tìm kiếm ───────────────────────────────────────────────────────────────────────────
     'search.placeholder': 'Tìm mã hoặc tên công ty',
     'search.results': 'Kết quả tìm mã',
 
-    // ── Trang chi tiết mã ──────────────────────────────────────────────────────────────────
     'asset.metaNoForecast': (symbol: string) =>
         `Giá điều chỉnh và lịch sử giá của ${symbol}; hiện không có dự báo.`,
 
-    // ── Trang chủ ──────────────────────────────────────────────────────────────────────────
     'home.indexSession': (date: string) => `Phiên ${date}`,
     'home.heading': 'Thị trường hôm nay',
     'home.strip': 'Toàn thị trường',
@@ -55,7 +51,6 @@ export const pageVi = {
     'board.head.foreignOn': (date: string) => `Khối ngoại\nròng ${date} (tỷ)`,
     'board.head.quarter': '3 tháng',
 
-    // ── Khu vực quản trị ───────────────────────────────────────────────────────────────────
     'admin.jobsAndAlerts': 'Việc chạy & cảnh báo',
     'admin.dataSources': 'Nguồn dữ liệu',
     'admin.internal': 'Nội bộ',
@@ -63,7 +58,6 @@ export const pageVi = {
     'admin.areaNav': 'Khu vực quản trị',
     'admin.footerNote': 'Trang quản trị. Số liệu ở đây là trạng thái vận hành, không phải dự báo.',
 
-    // ── Admin · nguồn dữ liệu ──────────────────────────────────────────────────────────────
     'admin.sources.title': 'Nguồn dữ liệu',
     'admin.sources.intro':
         'Thứ tự ưu tiên quyết định nguồn nào được hỏi trước cho cùng một loại dữ liệu. Giới hạn tốc độ áp cho <strong>mỗi máy chủ của nguồn</strong>, không phải cho mỗi việc: từng có nguồn chặn hẳn địa chỉ mạng của hệ thống sau khoảng 180 mã vì giới hạn đặt quá cao. Các giá trị này chỉ đổi được khi cập nhật hệ thống, không sửa từ trang này.',
@@ -131,7 +125,6 @@ export const pageVi = {
     'admin.sources.routeState.ok': 'Ổn',
     'admin.sources.routeState.untried': 'Chưa thử',
 
-    // ── Admin · giám sát ───────────────────────────────────────────────────────────────────
     'admin.monitor': 'Giám sát',
     'admin.monitor.title': 'Giám sát dữ liệu',
     'admin.monitor.intro':
@@ -191,7 +184,6 @@ export const pageVi = {
     'admin.monitor.news.sightings': 'Các lần thấy',
     'admin.monitor.news.tickers': 'Mã cổ phiếu',
 
-    // ── Admin · job và cảnh báo ────────────────────────────────────────────────────────────
     'admin.jobs.jobType': 'Loại việc',
     'admin.jobs.enqueue': 'Xếp vào hàng đợi',
     'admin.jobs.enqueueNote':
@@ -233,7 +225,6 @@ export const pageVi = {
     'admin.alerts.showList': (n: number) => `Xem ${n.toLocaleString('en-US')} cảnh báo`,
     'admin.jobRun': (id: number) => `việc #${id}`,
 
-    // ── Admin · mô tả loại job ─────────────────────────────────────────────────────────────
     'jobType.INGEST_UNIVERSE': 'Đồng bộ danh sách mã niêm yết',
     'jobType.INGEST_PRICE': 'Nạp giá hằng ngày',
     'jobType.INGEST_CORPORATE_ACTIONS': 'Nạp sự kiện quyền',
@@ -259,7 +250,6 @@ export const pageVi = {
     'jobType.ARCHIVE_RAW_PAYLOADS':
         'Lưu trữ ra tệp các tháng phản hồi thô cũ hơn 90 ngày rồi gỡ khỏi cơ sở dữ liệu',
 
-    // ── Admin · trạng thái job ─────────────────────────────────────────────────────────────
     'admin.alerts.acknowledgeAll': 'Đã xem cả nhóm',
     'admin.alerts.severity': 'Mức',
     'admin.alerts.kind': 'Loại cảnh báo',
@@ -423,12 +413,10 @@ export const pageVi = {
     'jobStatus.FAILED': 'Thất bại',
     'jobStatus.CANCELLED': 'Đã huỷ',
 
-    // ── Admin · job thành công nhưng có vấn đề (ADR-026) ───────────────────────────────────
     'jobWarning.failed': (n: number) => `${n.toLocaleString('en-US')} mã lỗi`,
     'jobWarning.empty': (n: number) => `${n.toLocaleString('en-US')} mã nguồn trả rỗng`,
     'jobWarning.skipped': (n: number) => `${n.toLocaleString('en-US')} mã bị bỏ qua`,
 
-    // ── Admin · bảng lần chạy job ──────────────────────────────────────────────────────────
     'jobTable.empty': 'Chưa có lần chạy nào.',
     'jobTable.caption':
         'Các lần chạy gần nhất: loại việc, trạng thái, thời điểm yêu cầu, thời gian chạy và kết quả',
@@ -439,18 +427,14 @@ export const pageVi = {
     'jobTable.result': 'Kết quả',
     'jobTable.attempts': (n: number) => `·${n} lần`,
 
-    // ── Admin · thẩm định mô hình ──────────────────────────────────────────────────────────
-
     'asset.metaDescription': (symbol: string) =>
         `Giá điều chỉnh và khả năng tăng, đi ngang, giảm của ${symbol} trong 1 phiên, 1 tuần và 1 tháng tới, kèm biểu đồ và tin mới.`,
 
-    // ── Đăng nhập ──────────────────────────────────────────────────────────────────────────
     'auth.signIn': 'Đăng nhập',
     'auth.email': 'Email',
     'auth.password': 'Mật khẩu',
     'auth.bothRequired': 'Nhập cả email và mật khẩu.',
 
-    // ── Tài khoản ──────────────────────────────────────────────────────────────────────────
     'account.signInTitle': 'Đăng nhập MERIX',
     'account.signInIntro':
         'Đăng nhập để danh mục theo dõi, bố cục biểu đồ và hình vẽ đi theo bạn sang mọi máy. Không đăng nhập vẫn dùng được mọi biểu đồ.',
@@ -481,7 +465,6 @@ export const pageVi = {
     'account.forgotSent': 'Nếu email này có tài khoản, thư đặt lại mật khẩu đã được gửi.',
     'account.resetTitle': 'Đặt mật khẩu mới',
     'account.resetButton': 'Đặt mật khẩu',
-    // ── Trang tài khoản, thanh trên và `/admin/users` ──────────────────────────────────────
     'account.title': 'Tài khoản',
     'account.menu': (handle: string) => `Tài khoản: @${handle}`,
     'account.profile': 'Hồ sơ',
@@ -504,7 +487,7 @@ export const pageVi = {
     'account.signOut': 'Đăng xuất',
     'account.signOutNote': 'Đăng xuất sẽ xoá dữ liệu tài khoản khỏi trình duyệt này.',
     'account.signingOut': 'Đang đăng xuất…',
-    // Chỉ `/account`; chữ của đồng bộ mà biểu đồ cũng nạp thì ở `src/account/i18n.ts`.
+    // Chỉ `/account`; chữ mà biểu đồ cũng nạp thì ở `src/account/i18n.ts`.
     'account.syncAndSignOut': 'Đồng bộ và đăng xuất',
     'account.syncIntro':
         'Danh mục theo dõi, bố cục biểu đồ, hình vẽ, mẫu, bộ chỉ báo, phím tắt và cài đặt được lưu vào tài khoản. Mã và lệnh dùng gần đây chỉ ở máy này.',
@@ -604,9 +587,6 @@ export const pageVi = {
     'admin.protected.value.REMOVED': 'Đã gỡ',
     'admin.protected.value.RESTORED': 'Đã khôi phục',
 
-    // ── Trang mã: biểu đồ nến, thanh giá, lịch sử, thống kê, bảng theo dõi ─────────────────
-
-    // ── Thẻ meta ───────────────────────────────────────────────────────────────────────────
     'meta.defaultDescription':
         'Nghiên cứu xác suất tăng và không tăng của thị trường, ngành và cổ phiếu Việt Nam.',
     'meta.ogImageAlt': 'MERIX — Một góc nhìn. Nhiều xác suất.',
@@ -627,7 +607,6 @@ export const pageVi = {
     'library.apply': 'Tìm',
     'library.tooShort': 'Nhập ít nhất 2 ký tự để tìm.',
     'library.empty': 'Không tìm thấy chỉ báo nào.',
-    // Phần có sẵn ở trên có kết quả, phần cộng đồng thì không.
     'library.communityNoMatch': 'Chưa có chỉ báo nào của cộng đồng khớp với tìm kiếm này.',
     'library.drawnOn': 'Hình vẽ trên mã',
     'library.note': '4 tháng gần nhất. Bấm một chỉ báo để mở nó trên biểu đồ.',
@@ -708,7 +687,6 @@ export const pageVi = {
     'indicatorPage.forks': (shown: string) => `Các bản sửa (${shown})`,
     'indicatorPage.removedRef': 'Chỉ báo đã bị gỡ',
 
-    // ── Trang Lọc mã ───────────────────────────────────────────────────────────────────────
     'screen.title': 'Lọc mã',
     'screen.metaDescription':
         'Các mã vừa tăng nhanh, giảm nhanh, đột biến khối lượng hay được khối ngoại mua bán nhiều ở phiên gần nhất, kèm biểu đồ của từng mã.',

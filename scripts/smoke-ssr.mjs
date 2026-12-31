@@ -224,7 +224,7 @@ function forecast(horizonSessions, over) {
 function tokens() {
     const claims = { sub: '7', email: 'a@b.test', roles: ['user'], exp: Date.now() };
     const accessToken = `x.${Buffer.from(JSON.stringify(claims)).toString('base64url')}.y`;
-    // Mỗi lượt một refresh token như backend thật: token đã đăng xuất không được cấp lại.
+    // Mỗi lượt một refresh token: token đã đăng xuất không được cấp lại.
     return { accessToken, refreshToken: String(calls.length).padStart(64, '0'), expiresIn: 900 };
 }
 await new Promise((ok) => stub.listen(STUB_PORT, '127.0.0.1', ok));
@@ -290,7 +290,6 @@ try {
         assert.equal(res.status, 301, `${path} status`);
         assert.equal(res.headers.get('location'), to, `${path} location`);
     }
-    // Mã sai dạng: trang 404 có lối ra, không chuyển hướng.
     for (const [path, marks] of [
         ['/chart/FPT%20VCB', ['<html lang="vi"', 'href="/asset/VNINDEX"']],
         ['/en/chart/FPT%20VCB', ['<html lang="en"', 'href="/en/asset/VNINDEX"']],
@@ -313,7 +312,6 @@ try {
     );
     assert.equal(renders.length, 1, `/en/ rendered ${renders.length} times`);
     assert.match(en['/en/?search=a2'].html, /<html lang="en"/);
-    // Có PUBLIC_SITE_URL lúc build thì link ngôn ngữ vi phải trỏ về `/`.
     const vi = en['/en/?search=a2'].html.match(
         /<link rel="alternate" hreflang="vi" href="([^"]+)"/,
     );
@@ -393,7 +391,6 @@ try {
         );
     }
 
-    // CSP riêng của file script: worker chạy công thức chỉ theo header này.
     const chunk = await fetch(base + terminalChunks['/asset/FPT'][0]);
     assert.equal(chunk.headers.get('content-security-policy'), "default-src 'none'", 'script CSP');
     for (const [path, href, page] of [
@@ -597,7 +594,6 @@ try {
     jar.clear();
     await send('/account/sign-in');
 
-    // Vào bằng `[::1]`, như e2e: form cùng nguồn vẫn qua.
     const csrf = 'c'.repeat(64);
     const loopback = await fetch(`${base}/account/forgot`, {
         method: 'POST',
@@ -613,7 +609,6 @@ try {
         assert.ok(en[path].html.includes(`href="${href}"`), `${path} lacks ${href}`);
         assert.ok(!en[path].html.includes('data-account'), `${path} has data-account`);
     }
-    // Token trong địa chỉ trang đặt lại không được chép sang liên kết đăng nhập.
     const reset = (await get(`/account/reset?token=${'a'.repeat(64)}`)).html;
     assert.ok(reset.includes('href="/account/sign-in"'), 'reset page leaks its token into next');
     const keepsNext = (await get('/account/sign-up?next=%2Fmethodology')).html;
@@ -631,7 +626,6 @@ try {
         return res.html;
     };
 
-    // Thiếu `merix_me`: mở `/account` là ghi lại.
     await send('/account/sign-in', { email: 'a@b.test', password: 'mat khau dai' });
     jar.delete('merix_me');
     const account7 = await text('/account');

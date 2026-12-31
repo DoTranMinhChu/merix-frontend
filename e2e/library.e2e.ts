@@ -32,16 +32,11 @@ import {
     write,
 } from './formulas';
 
-// Thư viện chỉ báo từ đầu tới cuối (project `desktop`): đăng, dùng, ghim phiên bản, tạo bản sửa, gọi,
-// gỡ. "Máy khác" là `device()`. Mã định danh `e2e_…`, tác giả `e2e-…@merix.local`; `forgetAccounts`
-// đưa mọi bài ra khỏi thư viện, còn bản thân bài đăng thì không có API nào xoá.
-
 test.afterAll(forgetAccounts);
 test.beforeEach(() => test.setTimeout(120_000));
 
 const cards = (page: Page) => page.locator('.lib-item');
 
-/** Mở trang của chỉ báo rồi bấm "Thêm vào biểu đồ". */
 async function addFromPage(page: Page, slug: string, name: string): Promise<void> {
     await page.goto(`/indicator/${slug}`);
     await page.getByRole('link', { name: t('indicatorPage.add') }).click();
@@ -155,7 +150,6 @@ test('a fork needs a change of its own, and both pages name each other', async (
     await write(page, long(1));
     await publish(page, forked, '1.0.0', { name: `Sửa ${forked}` });
 
-    // Một công thức khác của người này gọi bản gốc, với tham số riêng.
     await editor(page)
         .getByRole('button', { name: et('editor.open') })
         .click();
@@ -171,7 +165,6 @@ test('a fork needs a change of its own, and both pages name each other', async (
     expect(await lastOffset(page)).toBe(40);
     await publish(page, caller);
 
-    // Dùng bản gốc khi đã đăng nhập thì được đếm.
     await addFromPage(page, slug, name);
 
     const visitor = await device();

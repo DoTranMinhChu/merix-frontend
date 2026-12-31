@@ -36,13 +36,9 @@ import {
 } from './community';
 import { hasNumber, offsetFormula, publishByApi, uniqueSlug, watch } from './formulas';
 
-// Cộng đồng từ đầu tới cuối (project `desktop`): thích, bình luận, theo dõi, chuông, trang tác giả,
-// kiểm duyệt. Mỗi người là một trình duyệt riêng (`device()`); mỗi bước nhìn từ người kia.
-
 test.afterAll(forgetAccounts);
 test.beforeEach(() => test.setTimeout(120_000));
 
-/** Trình duyệt mới, đã đăng nhập bằng một tài khoản mới. */
 async function signedIn(page: Page): Promise<TestAccount> {
     const acc = await newAccount();
     await signIn(page, acc);
@@ -96,7 +92,6 @@ test('comment, reply, edit, pin and delete, each seen by the other person', asyn
     await expect(page.locator('#comments')).toContainText(ct('comment.empty'));
     await say(page, 'Đường này trễ mấy phiên?');
 
-    // Tác giả tới đúng chuỗi từ thông báo của mình.
     await bellShows(author, 1);
     await bell(author).click();
     await author
@@ -207,7 +202,6 @@ test('a follower hears about a new version, and the next person does not', async
     await expect(page.locator('.notices-unread')).toHaveCount(0);
     await expect(page.locator('.notices-earlier')).toContainText(text);
 
-    // Còn một thông báo chưa đọc lúc đăng xuất.
     await release(2, '1.2.0');
     await bellShows(page, 1);
     await signOut(page);
@@ -219,7 +213,6 @@ test('a follower hears about a new version, and the next person does not', async
     await page.goto('/notifications');
     await expect(page.locator('main')).toContainText(ct('notice.empty'));
 
-    // Tác giả được báo có người theo dõi.
     const own = await device();
     await signIn(own, author);
     await bellShows(own, 1);
@@ -253,7 +246,6 @@ test('a visitor reads everything and comes back to the same page after signing i
     await expect(likeButton(page)).toHaveAttribute('aria-pressed', 'true');
     await expect(page).toHaveURL(new RegExp(`${indicator.path}\\?version=1\\.0\\.0$`));
 
-    // Không JavaScript: khách và người đã đăng nhập đều đọc đủ, và được báo vì sao không gửi được.
     const guest = await device({ javaScriptEnabled: false });
     await guest.goto(indicator.path);
     await expect(comment(guest, 'Ai cũng đọc được')).toBeVisible();
@@ -273,7 +265,7 @@ test('a visitor reads everything and comes back to the same page after signing i
 
 test('the English pages have no Vietnamese in them', async ({ page }) => {
     const author = await newAccount();
-    // Tên hiển thị không dấu, để mọi chữ có dấu còn lại trên trang là của giao diện.
+    // Tên không dấu, để mọi chữ có dấu còn lại trên trang là của giao diện.
     await me(author, 'PATCH', '', { displayName: 'Author' });
     const indicator = await newIndicator(author, 'Line');
     const reader = await newAccount();
@@ -298,7 +290,6 @@ test('the English pages have no Vietnamese in them', async ({ page }) => {
 });
 
 test.describe('moderation', () => {
-    /** Người kiểm duyệt mới, đã đăng nhập. */
     async function moderator(page: Page, adminPage: Page): Promise<TestAccount> {
         const acc = await newAccount();
         await signInAdmin(adminPage);
@@ -411,8 +402,6 @@ test.describe('moderation', () => {
         expect(more).toEqual([]);
         expect(mail!.bodyText).toContain('Rao bán tín hiệu.');
 
-        // Quản trị viên nhận lấy khoá này ở vụ còn chờ: không có thư thứ hai, và người kiểm duyệt không
-        // mở được nữa.
         const waiting = await openCase(adminPage, `@${locked.handle}`);
         await expect(waiting).toContainText(ct('moderation.takeOverConfirm'));
         await decide(waiting, 'LOCK');

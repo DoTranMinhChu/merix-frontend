@@ -22,7 +22,6 @@ it('a second submit is ignored while the first is running', () => {
     expect(button.getAttribute('aria-busy')).toBe('true');
     vi.advanceTimersByTime(29_000);
     expect(press('once')).toBe(false);
-    // Lần gửi bị huỷ giữa chừng: sau hạn chờ thì gửi lại được.
     vi.advanceTimersByTime(1_000);
     expect(button.textContent).toBe('Read');
     expect(press('once')).toBe(true);

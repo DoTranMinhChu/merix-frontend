@@ -6,9 +6,6 @@ import { hasNumber, publishByApi, publishHidden, uniqueSlug } from './formulas';
 import { contains, listen, secretFormula } from './leaks';
 import { crossFormula, fieldPaths, openTester, te, testerPanel } from './tools';
 
-// Kiểm thử và dò tham số từ đầu tới cuối (project `desktop`): bản mở chạy trong trình duyệt, bản ẩn ở
-// máy chủ, và hai bên phải ra cùng những con số.
-
 test.afterAll(forgetAccounts);
 test.beforeEach(() => test.setTimeout(180_000));
 
@@ -18,7 +15,6 @@ const button = (page: Page, name: string) =>
 const pickFormula = (page: Page, name: string) =>
     testerPanel(page).getByLabel(te('tester.formula')).selectOption({ label: name });
 
-/** Bấm chạy và chờ xong; trả nút chạy của chế độ đang chọn. */
 async function run(page: Page, mode: 'test' | 'sweep'): Promise<void> {
     await button(page, te(mode === 'test' ? 'tester.run' : 'sweep.run')).click();
     await expect(testerPanel(page).getByText(te('tester.finished'))).toBeVisible({
@@ -76,7 +72,6 @@ test('the open and the hidden version of a strategy give the same report and tra
     expect(sent).toEqual([`/api/tools/tests/${hidden.versionId}`]);
     expect(theirs).toEqual(mine);
 
-    // Dò: cùng những bộ, cùng thứ tự, cùng con số. Rồi đổi phí: cả hai bảng đổi theo.
     await button(page, te('tester.mode.sweep')).click();
     const sweep = async (slug: string) => {
         await pickFormula(page, slug);
@@ -105,7 +100,6 @@ test('the open and the hidden version of a strategy give the same report and tra
     for (const [set, profit] of Object.entries(profits(before)))
         expect(profits(after)[set], set).not.toBe(profit);
 
-    // Lần kiểm thử cũng dùng phí mới.
     await button(page, te('tester.mode.test')).click();
     expect((await read(openSlug)).figures).not.toEqual(mine.figures);
 });
@@ -162,7 +156,6 @@ test('testing a hidden strategy tells its trades and nothing of the formula', as
     expect(ear.unread).toEqual([]);
     expect(ear.found(secret)).toEqual([]);
 
-    // Backend trả gì, trước khi trang kịp bỏ đi: chỉ lệnh đã khớp; dò thì không có lệnh nào.
     const send = (body: TestRequest) =>
         call<TestReply>('POST', `indicator-versions/${versionId}/test`, body, caller.token);
     const one = await send({ ...asked!, grid: null });

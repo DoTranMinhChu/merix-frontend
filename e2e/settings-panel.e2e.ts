@@ -14,10 +14,6 @@ import {
     workspace,
 } from './chart';
 
-// Cài đặt biểu đồ, bảng dưới (cửa sổ dữ liệu), chép ảnh và CSV (project `desktop`). Dựa trên
-// broker_intelligence `e2e/conveniences.e2e.ts` và `e2e/chart-types.e2e.ts` (`750b1eb`); viết lại
-// cho MERIX: màu nến đọc bằng điểm ảnh của lớp `series`.
-
 const UP = rgbOf('#16c784');
 const MAGENTA = rgbOf('#FF00FF');
 
@@ -68,7 +64,7 @@ test('Alt+D opens the data window with OHLC and the raw prices where they differ
     const panel = page.locator('.bottom-panel');
     await expect(panel).toBeVisible();
     await expect(panel).toContainText('Trỏ vào một nến để xem số liệu.');
-    // Nến cũ: giá đã điều chỉnh (cổ tức, chia tách về sau) khác giá gốc.
+    // Nến cũ: giá đã điều chỉnh khác giá gốc.
     await hover(page, 0.5);
     for (const label of ['M', 'C', 'T', 'Đ']) await expect(dataRow(page, label)).toHaveText(/\d/);
     for (const label of ['M', 'C', 'T', 'Đ']) {

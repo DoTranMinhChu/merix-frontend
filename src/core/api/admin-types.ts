@@ -1,15 +1,4 @@
-/**
- * Kieu va logic thuan cua lop admin.
- *
- * # Vi sao tach khoi `admin.ts`
- *
- * `admin.ts` import `astro:env/server`, nen no chi ton tai trong runtime cua Astro — test
- * khong load duoc no. Nhung `jobNeedsAttention` la cho logic nghiep vu dang nam, va do la cho CAN
- * test nhat.
- *
- * Tach ra con dung huong tach lop: danh sach loai job va cach doc `stats` khong phu thuoc vao
- * chuyen ai goi HTTP nhu the nao.
- */
+/** Tách khỏi `admin.ts` vì file đó import `astro:env/server`, test không nạp được. */
 
 import type { PageTranslate } from '@core/i18n/page';
 import { NO_VALUE } from '@core/i18n/format';
@@ -17,7 +6,6 @@ import type { AccountRole } from './account-types';
 
 export { ACCOUNT_ROLES, type AccountRole } from './account-types';
 
-/** Trang phan trang cua CRUD generic. */
 export interface Page<T> {
     edges: { node: T; cursor: string }[];
     pageInfo: {
@@ -64,24 +52,13 @@ export interface OpenGroup {
     alerts: Pick<Alert, 'alertId' | 'severity' | 'message' | 'jobRunId' | 'createdAt'>[];
 }
 
-/**
- * `GET /api/v1/admin/alerts/open-counts`: cảnh báo chưa xác nhận theo mức, luôn đủ bốn khoá.
- * Số chính xác — backend giữ nó lúc ghi, không đếm lại mỗi lần tải trang.
- */
 export type OpenAlertCounts = Record<'INFO' | 'WARNING' | 'ERROR' | 'CRITICAL', number>;
 
-/** Mô tả một loại job, cho ô chọn ở trang admin. */
 export function jobTypeDescription(t: PageTranslate, jobType: JobType): string {
     return t(`jobType.${jobType}`);
 }
 
-/**
- * Mot job `SUCCEEDED` co the van co van de — `stats` cua no mang so ma loi.
- *
- * Day la phat hien ADR-026: mot job di het 1.754 ma voi 95% ma loi van ket thuc `SUCCEEDED`, va
- * so ma loi nam trong `stats` ma khong ai doc `stats` cua job thanh cong. Nen trang admin phai
- * **tu doc** `stats` va noi ra.
- */
+/** Job `SUCCEEDED` vẫn có thể có mã lỗi trong `stats`. `null`: không có gì để báo. */
 export function jobNeedsAttention(t: PageTranslate, j: JobRun): string | null {
     if (j.status === 'FAILED' || j.status === 'CANCELLED') return null;
     const s = j.stats;
@@ -103,13 +80,7 @@ export function jobNeedsAttention(t: PageTranslate, j: JobRun): string | null {
     return parts.length > 0 ? parts.join(' · ') : null;
 }
 
-/**
- * Loai job co the xep tay tu trang admin.
- *
- * Danh sach nay **duoc test doi chieu voi `contracts/openapi.json`** (hop dong sinh tu backend, schema `JobType`).
- * Backend co test tuong ung doi chieu `JobType` voi danh sach handler. Chep tay giua nhieu noi thi hai ben lech nhau ma test van xanh, va trang
- * admin se gui mot loai job ma backend tu choi.
- */
+/** Khớp schema `JobType` của `contracts/openapi.json` (có test đối chiếu). */
 export const JOB_TYPES = [
     'INGEST_UNIVERSE',
     'INGEST_PRICE',
@@ -136,7 +107,6 @@ export const JOB_TYPES = [
 
 export type JobType = (typeof JOB_TYPES)[number];
 
-/** Mo ta ngan tung loai job, de nguoi van hanh khong phai doan tu ten. */
 export interface DataSource {
     sourceId: number;
     code: string;
@@ -146,12 +116,11 @@ export interface DataSource {
     priority: number;
     rateLimitPerMin: number;
     enabled: boolean;
-    /** Nguồn này phục vụ chuỗi giá điều chỉnh cho biểu đồ và mô hình (VCI); nguồn thô thì không. */
+    /** Nguồn này phục vụ chuỗi giá điều chỉnh. */
     servesAdjustedReads: boolean;
     updatedAt: string;
 }
 
-/** Một tài khoản — `GET /api/v1/admin/users`. Không bao giờ có băm mật khẩu. */
 export interface AppUser {
     appUserId: number;
     email: string;
@@ -165,7 +134,6 @@ export interface AppUser {
     updatedAt: string;
 }
 
-/** Một route `(nguồn, năng lực)` kèm trạng thái cầu dao — `GET /api/v1/admin/source-health`. */
 export interface SourceRouteHealth {
     sourceCode: string;
     capability: string;
@@ -173,10 +141,7 @@ export interface SourceRouteHealth {
     priority: number;
     /** Công tắc của route (`data_source_capability.enabled`). */
     enabled: boolean;
-    /**
-     * Công tắc tổng của nguồn (`data_source.enabled`). Tắt thì route không bao giờ được thử, dù
-     * `enabled` nói gì.
-     */
+    /** Công tắc của cả nguồn; tắt thì route không được thử dù `enabled` nói gì. */
     sourceEnabled: boolean;
     /** `0` cho route chưa từng được thử. */
     consecutiveFailures: number;
@@ -185,7 +150,7 @@ export interface SourceRouteHealth {
     lastError: string | null;
 }
 
-/** Các năng lực chỉ còn đúng một route đang chạy được (route bật và nguồn bật): không có dự phòng. */
+/** Năng lực chỉ còn đúng một route bật ở nguồn bật. */
 export function singleSourceCapabilities(routes: SourceRouteHealth[]): Set<string> {
     const live = new Map<string, number>();
     for (const r of routes) {
@@ -196,15 +161,7 @@ export function singleSourceCapabilities(routes: SourceRouteHealth[]): Set<strin
 
 export type RouteState = 'sourceDisabled' | 'disabled' | 'open' | 'failing' | 'ok' | 'untried';
 
-/**
- * Trạng thái hiển thị của một route.
- *
- * Thứ tự kiểm là thứ tự quan trọng: nguồn bị tắt ở công tắc tổng thì route của nó không bao giờ
- * được thử, nên không được hiện là "ổn" dù sức khoẻ cũ còn tốt; route bị tắt thì mọi thứ khác
- * không còn ý nghĩa; cầu dao đang mở (`openUntil` còn ở tương lai) nghĩa là route đang bị bỏ
- * qua dù đã đến lượt; thất bại liên tiếp mà cầu dao chưa mở là "đang xấu đi"; chưa có lần thành
- * công nào và chưa thất bại là "chưa thử" — khác với "ổn", vì chưa ai chứng minh nó chạy được.
- */
+/** Thứ tự kiểm là thứ tự ưu tiên; `untried` khác `ok` vì chưa có lần nào thành công. */
 export function routeState(r: SourceRouteHealth, now: Date = new Date()): RouteState {
     if (!r.sourceEnabled) return 'sourceDisabled';
     if (!r.enabled) return 'disabled';
@@ -214,7 +171,6 @@ export function routeState(r: SourceRouteHealth, now: Date = new Date()): RouteS
     return 'ok';
 }
 
-/** Một dòng độ phủ của một cặp (nguồn, năng lực) trong một ngày. */
 export interface CoverageRow {
     sourceCode: string;
     sourceName: string;
@@ -287,32 +243,27 @@ export interface NewsResponse {
     items: NewsItem[];
 }
 
-/** Mức nghiêm trọng của một trạng thái giám sát, để chọn màu huy hiệu. */
 export type BadgeTone = 'good' | 'warn' | 'bad' | 'muted';
 
-/** Màu huy hiệu của trạng thái độ phủ: thiếu là xấu nhất, thấp là cảnh báo. */
 export function coverageTone(status: CoverageRow['status']): BadgeTone {
     if (status === 'MISSING') return 'bad';
     if (status === 'LOW') return 'warn';
     return 'good';
 }
 
-/** Màu huy hiệu của trạng thái đối chiếu; thiếu một phía chỉ ghi nhận, không báo động. */
 export function reconciliationTone(status: ReconciliationStatus): BadgeTone {
     if (status === 'DISAGREE') return 'bad';
     if (status === 'AGREE') return 'good';
     return 'muted';
 }
 
-/** Giờ UTC đến phút, dạng `2026-11-07 09:30`. */
 export function formatUtcMinute(iso: string): string {
     return iso.slice(0, 16).replace('T', ' ');
 }
 
 /**
- * Giờ đăng của một bài. Khi `timeKnown` là false thì `publishedAt` chỉ là 00:00 giờ Việt Nam
- * của ngày đó (17:00 UTC hôm trước), nên chỉ hiện ngày, tính theo giờ Việt Nam, kèm cờ
- * `dateOnly` để giao diện đánh dấu.
+ * Khi `timeKnown` là false, `publishedAt` là 00:00 giờ Việt Nam (17:00 UTC hôm trước): chỉ hiện ngày
+ * theo giờ Việt Nam.
  */
 export function formatPublished(
     publishedAt: string | null,
@@ -324,7 +275,6 @@ export function formatPublished(
     return { text: vn.toISOString().slice(0, 10), dateOnly: true };
 }
 
-/** Giá trị đối chiếu để hiển thị; thiếu một phía thì là dấu gạch. */
 export function formatNumber(v: number | null): string {
     if (v === null || !Number.isFinite(v)) return NO_VALUE;
     return Math.abs(v) >= 1000

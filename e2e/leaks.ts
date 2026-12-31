@@ -1,7 +1,6 @@
 import type { Page } from '@playwright/test';
 
-// Tìm dấu vết của một công thức ẩn ở mọi thứ một trình duyệt nhận được và giữ lại. Kết quả chỉ nêu
-// chỗ thấy, không nêu chuỗi: log của test không được thành chỗ rò tiếp.
+// Kết quả chỉ nêu chỗ thấy, không nêu chuỗi: log của test không được thành chỗ rò tiếp.
 
 export interface Secret {
     readonly source: string;
@@ -28,7 +27,7 @@ export function secretFormula(title: string): Secret {
     };
 }
 
-/** Các cách một chuỗi có thể được viết khi nằm trong một thứ khác, bỏ phân biệt hoa thường. */
+/** Các cách viết của một chuỗi khi nằm trong thứ khác, không phân biệt hoa thường. */
 function spellings(word: string): string[] {
     const json = JSON.stringify(word).slice(1, -1);
     const ascii = json.replace(
@@ -67,8 +66,8 @@ export function contains(text: string, { words }: Secret): boolean {
 }
 
 /**
- * Ghi mọi phản hồi (header và thân), khung websocket, dòng console và lỗi của trang, kể cả của các
- * worker. Gọi trước lượt tải đầu. `check` gom thêm kho của trình duyệt và HTML đang hiện.
+ * Ghi mọi phản hồi, khung websocket, dòng console và lỗi, kể cả của các worker. Gọi trước lượt tải đầu.
+ * `check` gom thêm kho của trình duyệt và HTML đang hiện.
  */
 export function listen(page: Page) {
     const seen: { where: string; text: string }[] = [];
@@ -97,13 +96,13 @@ export function listen(page: Page) {
     page.on('pageerror', (error) => seen.push({ where: 'page error', text: String(error.stack) }));
 
     return {
-        /** Chờ đọc xong mọi thân. Gọi trước khi rời trang: rời rồi thì trình duyệt bỏ các thân ấy. */
+        /** Gọi trước khi rời trang: rời rồi thì trình duyệt bỏ các thân chưa đọc. */
         async settle(): Promise<void> {
             await page.waitForLoadState('networkidle');
             while (reading.size > 0) await Promise.all(reading);
             for (const [where, text] of await kept(page)) seen.push({ where, text });
         },
-        /** Những phản hồi không đọc được thân: phải rỗng thì phép dò mới đủ. */
+        /** Phải rỗng thì phép dò mới đủ. */
         unread,
         count: () => seen.length,
         found: (secret: Secret) => [
@@ -112,7 +111,6 @@ export function listen(page: Page) {
     };
 }
 
-/** Mọi kho của trang, và cây DOM cùng giá trị các ô nhập. */
 const kept = (page: Page) =>
     page.evaluate(async () => {
         const databases: unknown[] = [];

@@ -11,15 +11,8 @@ import {
     uniqueSlug,
 } from './formulas';
 
-// Chồng 8 chỉ báo cùng 2 mã so sánh (VNINDEX, HPG) trên `/asset/FPT` mốc "Tất cả" (spec §7.6, kế
-// hoạch 1e task 14): trung vị thời gian xử lý mỗi khung hình khi kéo và phóng to phải dưới 16 ms.
-// `requestAnimationFrame` chạy đều 60 Hz nên khoảng cách giữa hai khung không nói gì: đo thời gian
-// các callback của một khung (engine vẽ trong đó), cộng thời gian các trình nghe `pointermove`,
-// `mousemove`, `wheel` (con trỏ → chú giải, PF18) vào khung kế tiếp.
-//
-// Cùng phép đo cho 8 chỉ báo do người dùng viết, và khung biểu đồ đầu tiên khi có một chỉ báo của thư
-// viện (kế hoạch 3a task 12). Chỉ báo ẩn thì tính ở máy chủ: từ khung đầu tiên tới khi có số, chưa đệm
-// và đã đệm, rồi 8 ô mỗi ô một cái (kế hoạch 4a task 11).
+// `requestAnimationFrame` chạy đều 60 Hz nên khoảng cách giữa hai khung không nói gì: đo thời gian các
+// callback của một khung, cộng thời gian các trình nghe con trỏ vào khung kế tiếp.
 
 const EIGHT = [
     { id: 'sma:p1', defId: 'sma' },
@@ -32,7 +25,7 @@ const EIGHT = [
     { id: 'stochastic:p8', defId: 'stochastic' },
 ];
 
-/** Chạy trước script của trang: bọc rAF và các trình nghe con trỏ, ghi thời gian theo khung. */
+/** Chạy trước script của trang. */
 function probe() {
     const w = window as unknown as {
         __frames: Map<number, number>;
@@ -99,7 +92,6 @@ function probe() {
 
 const COMPARE = [{ symbol: 'VNINDEX' }, { symbol: 'HPG' }];
 
-/** Tám công thức khác nhau, mỗi cái vài đường: chạy trong worker, vẽ như chỉ báo có sẵn. */
 const DRAFTS = Array.from({ length: 8 }, (_, i) => ({
     id: `${i + 1}`.repeat(8) + '-0000-4000-8000-000000000000',
     name: `Nháp ${i + 1}`,
@@ -170,7 +162,6 @@ function numberProbe() {
     requestAnimationFrame(look);
 }
 
-/** Mở `/asset/<mã>` với các ô ấy; trả lúc có khung biểu đồ đầu tiên và lúc mỗi ô có số. */
 async function openHidden(page: Page, layout: string, slots: { symbol: string; defId: string }[]) {
     const refused: number[] = [];
     page.on('response', (res) => {
@@ -224,7 +215,6 @@ test('a hidden indicator shows soon after the first frame, sooner once its resul
         expect(found.refused).toEqual([]);
         return { frame: found.firstFrame, wait: Math.max(0, found.shown - found.firstFrame) };
     };
-    // Làm nóng server và Edge, không tính.
     await measure('VNM');
     // Máy chủ giữ kết quả theo mã: lần đầu của mỗi mã phải tính, lần sau thì không.
     const [fresh, kept] = [[], []] as { frame: number; wait: number }[][];
@@ -258,13 +248,11 @@ test('eight cells with a hidden indicator each are complete within 4 s', async (
     const page = await device();
     const { shown, refused } = await openHidden(page, 'eight', slots);
     report('eight-hidden-cells', `${shown.toFixed(0)} ms`);
-    // Không lần nào chạm hạn mức hay bị từ chối.
     expect(refused).toEqual([]);
     await expect(page.locator('.legend-error')).toHaveCount(0);
     expect(shown).toBeLessThan(4000);
 });
 
-/** Đo trung vị thời gian mỗi khung khi kéo và phóng to cả lịch sử của FPT. */
 async function measure(
     page: Page,
     label: string,
@@ -280,7 +268,7 @@ async function measure(
         // Chỉ đếm nến của FPT; trang của mã so sánh chờ bằng `networkidle` ở dưới.
         if (!res.url().includes('kind=bars') || !res.url().includes('symbol=FPT') || !res.ok())
             return;
-        // Thân không đọc được (trang đóng giữa chừng): bỏ qua; thiếu nến thì khẳng định ≥ 4.500 hỏng.
+        // Trang đóng giữa chừng thì thân không đọc được: bỏ qua, phép đếm nến ở dưới bắt được phần thiếu.
         const body = (await res.json().catch(() => null)) as {
             bars: unknown[];
             nextBefore: string | null;
@@ -296,12 +284,11 @@ async function measure(
     expect(bars).toBeGreaterThanOrEqual(4500);
     await expect(cell.locator('.legend-row:not(.compare-row)')).toHaveCount(slot.indicators.length);
     await settled();
-    // Đường so sánh đã có số (đã nạp lịch sử tới nến đầu của FPT).
     for (const { symbol } of slot.compare)
         await expect(
             cell.locator(`.compare-row[data-symbol="${symbol}"] .legend-value`).first(),
         ).not.toHaveText('–');
-    // Lớp chỉ báo tính lại khi trang nến cũ về, mã so sánh nạp thêm trang: chờ trang yên.
+    // Lớp chỉ báo tính lại khi trang nến cũ về: chờ trang yên.
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(1500);
 
@@ -341,7 +328,6 @@ async function measure(
         { type: 'machine', description: machine },
     );
     console.log(`${label} ${summary} — ${machine}`);
-    // Để người làm xem bằng mắt: chú giải khung con ở đỉnh khung, không đè trục giá. Không commit.
     await cell.screenshot({ path: test.info().outputPath(`${label}.png`) });
     expect(kept.length).toBeGreaterThan(20);
     expect(median).toBeLessThan(16);

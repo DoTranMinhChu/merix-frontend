@@ -1,9 +1,5 @@
 ---
-/**
- * Một vụ kiểm duyệt: đối tượng, chủ, chữ hiện tại và lúc báo cáo, báo cáo, quyết định trước, người
- * thích gần đây, và nút của những việc đang làm được. Chữ của người dùng luôn là chữ thuần, không
- * thành liên kết.
- */
+/** Chữ của người dùng luôn là chữ thuần, không thành liên kết. */
 import CsrfField from '@modules/admin/CsrfField.astro';
 import { plain } from '@modules/community/notices';
 import { localePath } from '@core/i18n';
@@ -39,7 +35,6 @@ const actions = possibleActions(view, viewer);
 const takeOver = actions.includes('LOCK') && takesLockOver(view, viewer);
 const snapshots = oldSnapshots(view);
 const id = `case-${view.caseId}`;
-// Nhãn của một bình luận là tên chỉ báo có nó.
 const title =
     targetKind === 'COMMENT'
         ? t('moderation.commentOn', { name: plain(target.label) })

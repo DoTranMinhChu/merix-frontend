@@ -27,15 +27,14 @@ import {
 } from './testDb';
 import { al, alertsPanel, fieldPaths, viNumber } from './tools';
 
-// Cảnh báo từ đầu tới cuối (project `desktop`). Cần một backend riêng chạy trên DB riêng: các ca này ghi
-// thêm phiên giao dịch (`e2e/testDb.ts` nói cách khai). Vòng xét của máy chủ chạy mỗi 60 giây.
+// Các ca này ghi thêm phiên giao dịch: cần backend riêng trên DB riêng (`e2e/testDb.ts`).
 
 test.skip(testDbMissing !== null, testDbMissing ?? '');
 test.afterAll(() => testDbMissing ?? cleanTestDb());
 test.afterAll(forgetAccounts);
 test.beforeEach(() => test.setTimeout(420_000));
 
-/** Một vòng xét, cộng lúc nó chạy. */
+/** Vòng xét chạy mỗi 60 giây, cộng lúc nó chạy. */
 const ROUND = { timeout: 150_000, intervals: [2_000] };
 const SYMBOL = 'FPT';
 
@@ -44,7 +43,6 @@ const form = (page: Page) => alertsPanel(page).locator('.alert-form');
 const day = (session: string) => writeDate(session, 'vi');
 const number = (value: number) => levelText(value, 'vi');
 
-/** Điền form đang mở, lưu, và chờ nó thành một dòng của danh sách. */
 async function save(
     page: Page,
     fill: { condition?: AlertView['condition']; level?: string; each?: boolean; message?: string },
@@ -63,7 +61,6 @@ async function save(
     await expect(alertsPanel(page).locator('.alert-row')).toHaveCount(before + 1);
 }
 
-/** Mở menu của một chỉ báo trong chú giải và chọn đặt cảnh báo. */
 async function alertFromLegend(page: Page, name: string, item: string | RegExp): Promise<void> {
     await legendRow(page, name).hover();
     await legendRow(page, name)
@@ -75,7 +72,7 @@ async function alertFromLegend(page: Page, name: string, item: string | RegExp):
 
 const notices = (page: Page) => page.locator('.notices-unread .notice');
 
-/** Mở trang chủ như vừa vào lại (không dùng số đã cất trong 60 giây) và đọc số trên chuông. */
+/** Bỏ số đã cất trong 60 giây. */
 async function bellCount(page: Page): Promise<string> {
     await page.evaluate(() => sessionStorage.removeItem('merix.unread'));
     const asked = page.waitForResponse((res) => res.url().endsWith('/api/community/unread'));
@@ -103,7 +100,6 @@ test('alerts set in four places ring once, with the exact sentence', async ({ pa
     ).json()) as { bars: { close: number }[] };
     const last = bars.at(-1)!.close / 1000;
 
-    // 1. Bấm phải lên biểu đồ: mức điền sẵn là đúng giá đã hiện trong menu.
     const box = await plot(page);
     await page.mouse.click(box.x + box.width * 0.5, box.y + box.height * 0.25, { button: 'right' });
     const item = page.getByRole('menuitem', { name: /^Cảnh báo tại / });
@@ -116,7 +112,6 @@ test('alerts set in four places ring once, with the exact sentence', async ({ pa
         message: 'Xem lại <b>khối lượng</b>',
     });
 
-    // 2. Đường xu hướng nằm ngang giữa khung.
     await focusChart(page);
     await page.keyboard.press('Alt+T');
     for (const fx of [0.3, 0.7])
@@ -135,12 +130,11 @@ test('alerts set in four places ring once, with the exact sentence', async ({ pa
     const line = viNumber(/khoảng ([\d.,]+\d)/.exec((await help.textContent())!)![1]!);
     await save(page, { condition: line < last * 1.05 ? 'ABOVE' : 'BELOW' });
 
-    // 3. Chú giải của RSI: so với một mức. Báo mỗi lần, nên nó còn được xét ở vòng sau.
+    // Báo mỗi lần, nên nó còn được xét ở vòng sau.
     await alertFromLegend(page, 'RSI 14', tt('legend.alert'));
     await form(page).getByLabel(al('alerts.form.against'), { exact: true }).selectOption('level');
     await save(page, { condition: 'ABOVE', level: '5', each: true });
 
-    // 4. Trình soạn, với một công thức chưa lưu.
     await openEditor(page);
     await write(page, `indicator("${uniqueSlug()}")\nfilter(close > 1)\nplot(close)\n`);
     await editor(page)
@@ -156,7 +150,7 @@ test('alerts set in four places ring once, with the exact sentence', async ({ pa
         'INDICATOR',
         'PRICE',
     ]);
-    // Phiên hiện có không báo gì: cảnh báo chỉ xét phiên tới sau nó.
+    // Cảnh báo chỉ xét phiên tới sau nó.
     expect(set.every(({ state, lastFire }) => state === 'ACTIVE' && lastFire === null)).toBe(true);
     expect(await me(acc, 'GET', '/notifications/unread')).toEqual({ count: 0 });
 
@@ -197,7 +191,6 @@ test('alerts set in four places ring once, with the exact sentence', async ({ pa
         'Lời nhắn: Xem lại <b>khối lượng</b>',
     ]);
 
-    // Cảnh báo RSI, cái duy nhất còn theo dõi, được xét lại trên cùng phiên ấy: không báo lần nữa.
     const waiting = () => pendingAlerts(session, [acc.email]).left;
     expect(waiting()).toBe(0);
     expect(recheckAlerts([acc.email])).toBe(1);
@@ -209,7 +202,6 @@ test('alerts set in four places ring once, with the exact sentence', async ({ pa
     await expect(page.locator('.notice')).toHaveCount(4);
 });
 
-/** Những trường mà bảng "Chỉ báo ẩn lộ gì" cho cảnh báo, cộng những gì người đặt đã tự điền. */
 const ALERT_FIELDS = [
     'alertId',
     'checkedSession',
@@ -263,7 +255,7 @@ test('an alert on a hidden indicator tells its line, and stops with a notice whe
     const session = addSession([SYMBOL], 1.01);
     await expect.poll(async () => firesOf(caller.email).length, ROUND).toBe(1);
     const [fired] = await alertsOf(caller);
-    // Đường ẩn là giá đóng cửa cộng 2: báo đúng giá trị của nó ở phiên đó, không gì hơn.
+    // Đường ẩn là giá đóng cửa cộng 2.
     expect(fired!.lastFire).toMatchObject({ session });
     expect(fired!.lastFire!.level! - fired!.lastFire!.close).toBeCloseTo(2, 6);
     expect(fieldPaths(fired)).toEqual(ALERT_FIELDS);

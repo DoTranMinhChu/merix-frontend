@@ -1,9 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { cell, focusChart, frames, open, seed, stored, workspace, intervalButton } from './chart';
 
-// Phím tắt (project `desktop`). Dựa trên broker_intelligence `e2e/keyboard.e2e.ts` (`750b1eb`);
-// viết lại cho MERIX: bảng phím của MERIX, đổi phím lưu ở `merix.shortcuts`.
-
 test.beforeEach(async ({ page }) => {
     await seed(page, { 'merix.workspace': workspace({}) });
 });
@@ -45,7 +42,7 @@ test('goToDate moved to Alt+J opens the date box on Alt+J only, after a reload t
     for (const round of ['before', 'after reload']) {
         await focusChart(page);
         await page.keyboard.press('Alt+G');
-        // Hai khung hình cho Solid dựng hộp nếu có mở nhầm, rồi mới khẳng định là không.
+        // Hai khung hình cho Solid dựng hộp nếu có mở nhầm.
         await frames(page);
         await expect(date, round).toHaveCount(0);
         await page.keyboard.press('Alt+J');

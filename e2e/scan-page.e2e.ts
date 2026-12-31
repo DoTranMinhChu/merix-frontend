@@ -6,12 +6,9 @@ import { hasNumber, legendRow } from './formulas';
 import { frameText, horizontalOverflow } from './overflow';
 import { scanPanel } from './tools';
 
-// Trang Lọc mã `/scan`: điều kiện có sẵn, bảng và biểu đồ thật bên cạnh. Lọc bằng công thức ở `scan.e2e.ts`.
-
 const set = (page: Page) => page.locator('[data-set]:not([hidden])');
 const rows = (page: Page) => set(page).locator('tr[data-s]');
 const list = (page: Page) => page.locator('.screen-found select[name="c"]');
-/** Mã của dòng đang chọn cũng là mã trên biểu đồ. */
 async function onChart(page: Page, symbol: string): Promise<void> {
     await expect(set(page).locator('tr[aria-current]')).toHaveAttribute('data-s', symbol);
     await expect(cell(page)).toHaveAttribute('data-symbol', symbol);
@@ -44,7 +41,6 @@ test.describe('desktop', () => {
         await page.goto('/scan');
         await expect(page.locator('header.top [aria-current="page"]')).toHaveText('Lọc mã');
         await onChart(page, await symbolAt(page, 0));
-        // Đủ thanh công cụ: thanh trên, cột vẽ, cột icon.
         for (const part of ['.top-bar', '.drawing-rail', '.widget-bar', '.range-bar'])
             await expect(page.locator(`.screen-chart ${part}`), part).toBeVisible();
 
@@ -70,7 +66,6 @@ test.describe('desktop', () => {
         await seed(page, { 'merix.workspace': mine });
         await page.goto('/scan?c=rsi70');
         await hasNumber(page, 'RSI 14');
-        // Bố cục và chỉ báo của người dùng vẫn được dùng.
         await expect(legendRow(page, 'EMA 20')).toHaveCount(1);
         const lost = page.getByText(
             'Thay đổi trên biểu đồ ở trang này không được lưu, trừ hình vẽ.',
@@ -80,7 +75,6 @@ test.describe('desktop', () => {
         await expect(lost).toBeVisible();
         expect(JSON.parse((await stored(page, 'merix.workspace'))!)).toEqual(JSON.parse(mine));
 
-        // Đưa biểu đồ về FPT qua ô tìm mã, vẽ, rồi mở trang mã: hình ở đó.
         await page.locator('.screen-chart .symbol-select').click();
         const search = page.locator('.symbol-popover').getByRole('combobox');
         await search.fill('FPT');
@@ -89,7 +83,6 @@ test.describe('desktop', () => {
         await expect(cell(page)).toHaveAttribute('data-ready', 'true');
         await drawHorizontal(page);
         await expect(page).toHaveURL(/\/scan\?c=rsi70$/);
-        // Bấm lại đúng dòng đã chọn trước đó thì biểu đồ về mã ấy.
         await rows(page).first().locator('td').last().click();
         await onChart(page, await symbolAt(page, 0));
         await open(page, '/asset/FPT');
@@ -104,11 +97,9 @@ test.describe('desktop', () => {
         await expect(page).toHaveURL(/\/scan\?c=mine#scan=999999999$/);
         await expect(scanPanel(page)).toBeVisible();
         await expect(list(page)).toHaveValue('mine');
-        // Không có phiên bản ấy: nói vậy, mẫu sẵn vẫn dùng được.
         await expect(scanPanel(page)).toContainText('không tìm thấy trong thư viện');
         await page.goBack();
         await expect(page).toHaveURL(/\/library$/);
-        // Công thức đang soạn không có ở thẻ này.
         await page.goto('/scan#scan=formula');
         await expect(page.getByRole('alert')).toContainText('Không thấy công thức đang soạn');
         await expect(scanPanel(page)).toBeVisible();
@@ -161,7 +152,6 @@ test('phone: a list, and a tap opens the page of the symbol', async ({ page, isM
     await expect(page).toHaveURL(/\?c=mua$/);
     expect(await horizontalOverflow(page, '.screen-found')).toEqual([]);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
-    // Không tải biểu đồ nhỏ cạnh bảng.
     await expect(page.locator('.chart-host')).toHaveCount(0);
     const symbol = await symbolAt(page, 1);
     await rows(page).nth(1).tap();

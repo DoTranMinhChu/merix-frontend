@@ -1,8 +1,5 @@
 ---
-/**
- * Trường ẩn mang token CSRF. Mọi `<form method="post">` dưới `/admin` phải có nó: middleware
- * chặn POST thiếu token trước khi trang chạy.
- */
+/** Mọi `<form method="post">` dưới `/admin` cần trường này: middleware chặn POST thiếu token. */
 import { CSRF_FIELD } from '@core/api/csrf';
 ---
 

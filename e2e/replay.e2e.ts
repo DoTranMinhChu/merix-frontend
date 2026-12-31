@@ -20,16 +20,12 @@ import {
     workspace,
 } from './chart';
 
-// Phát lại (project `desktop`). Dựa trên broker_intelligence `e2e/replay.e2e.ts` (`750b1eb`); viết
-// lại cho MERIX: chỉ số nến đọc ở thanh phát lại, nến con trỏ ở cửa sổ dữ liệu, chú giải và CSV.
-
 const bar = (page: Page) => cell(page).locator('.replay-bar');
 const position = (page: Page) =>
     bar(page)
         .getByRole('slider', { name: 'Vị trí phát lại' })
         .evaluate((el) => Number((el as HTMLInputElement).value));
 
-/** Bấm phải lên khung giá chính ở `fx` rồi chọn "Phát lại từ đây". */
 async function replayFrom(page: Page, fx: number) {
     const box = await plot(page);
     await page.mouse.click(Math.round(box.x + box.width * fx), box.y + box.height * 0.4, {
@@ -39,7 +35,7 @@ async function replayFrom(page: Page, fx: number) {
     await expect(bar(page)).toBeVisible();
 }
 
-/** Mở ô ở mốc "Tất cả" và chờ hết lịch sử (chỉ số nến khi ấy là chỉ số trong cả lịch sử). */
+/** Chờ hết lịch sử: khi ấy chỉ số nến là chỉ số trong cả lịch sử. */
 async function openAll(page: Page, indicators: unknown[] = []) {
     let last = false;
     page.on('response', async (res) => {
@@ -63,13 +59,12 @@ test('replay from the context menu starts on the picked bar', async ({ page, req
     const index = days.indexOf(flipDate(picked));
     expect(index).toBeGreaterThan(0);
     await replayFrom(page, 0.6);
-    // Số nến trên biểu đồ là chỉ số đã chọn cộng 1; tổng là cả lịch sử.
     await expect.poll(() => position(page)).toBe(index + 1);
     await expect(bar(page).locator('.replay-position')).toHaveText(
         `Nến ${(index + 1).toLocaleString('en-US')} trên ${days.length.toLocaleString('en-US')}`,
     );
     expect(csvDates(await visibleCsv(page)).at(-1)).toBe(flipDate(picked));
-    // Con trỏ chuột rời biểu đồ: chú giải đọc nến con trỏ phát lại, không phải nến mới nhất.
+    // Chuột rời biểu đồ: chú giải đọc nến con trỏ phát lại, không phải nến mới nhất.
     await page.mouse.move(5, 5);
     await expect(legendDate(page)).toHaveText(picked);
 });
@@ -116,7 +111,7 @@ test('changing the symbol stops the replay', async ({ page }) => {
     await expect(cell(page)).toHaveAttribute('data-ready', 'true');
 });
 
-/** Toạ độ y (px CSS) của đường POC tím trên lớp `series`: trung bình các hàng điểm ảnh của nó. */
+/** Trung bình các hàng điểm ảnh của đường POC tím trên lớp `series` (px CSS). */
 function pocLineY(page: Page) {
     const [r, g, b] = rgbOf('#D946EF');
     return page.evaluate(
@@ -139,7 +134,7 @@ function pocLineY(page: Page) {
                         Math.abs(data[i + 2]! - b) <= 24;
                     if (near) n++;
                 }
-                // Một đường ngang dài; vài điểm ảnh lẻ (khử răng cưa) không tính.
+                // Bỏ vài điểm ảnh lẻ do khử răng cưa.
                 if (n > 40) {
                     sum += y;
                     rows++;
@@ -151,7 +146,7 @@ function pocLineY(page: Page) {
     );
 }
 
-/** Giá ở toạ độ y theo nhãn trục giá (thang tuyến tính): khớp bình phương nhỏ nhất. */
+/** Khớp bình phương nhỏ nhất trên nhãn trục giá (thang tuyến tính). */
 async function priceAt(page: Page, y: number): Promise<number> {
     const ticks = (await tickRows(page)).map((row) => {
         const at = row.lastIndexOf('@');
@@ -188,8 +183,7 @@ test('VPVR counts only the bars up to the cursor', async ({ page, request }) => 
         close: b.close / k,
         ...(b.volume != null ? { volume: b.volume } : {}),
     }));
-    // VPVR lấy nến từ mép trái khung (làm tròn xuống, có thể sớm hơn CSV một nến) tới con trỏ, với
-    // 24 hàng, bước 0,01 và vùng giá trị 70% mặc định.
+    // VPVR lấy nến từ mép trái khung, làm tròn xuống: có thể sớm hơn CSV một nến.
     const expected = [first - 1, first].map((from) => {
         const profile = computeVolumeProfile(engine, {
             from,
@@ -208,8 +202,7 @@ test('VPVR counts only the bars up to the cursor', async ({ page, request }) => 
         type: 'vpvr-poc',
         description: `chart ${shownPoc.toFixed(2)}, expected ${expected.map((e) => e.price).join(' or ')}`,
     });
-    // Lệch dưới nửa hàng: đúng hàng POC của các nến tới con trỏ.
+    // Lệch dưới nửa hàng: đúng hàng POC.
     expect(expected.some((e) => Math.abs(shownPoc - e.price) < e.size / 2)).toBe(true);
-    // Nến cuối đang thấy là nến con trỏ: bên phải con trỏ để trống, không có nến tương lai.
     expect(shown.at(-1)).toBe(bars[cursor]!.date);
 });

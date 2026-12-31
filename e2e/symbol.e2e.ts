@@ -12,7 +12,6 @@ import {
 } from './chart';
 import { horizontalOverflow } from './overflow';
 
-// Trang mã `/asset/[symbol]` ngoài phần biểu đồ: dãy số, các ngăn của mã, địa chỉ cũ, điện thoại.
 // Cần backend có `/api/v1/symbol-overview` và `/api/v1/market-board`.
 
 const facts = (page: Page) => page.locator('.facts');
@@ -73,7 +72,6 @@ test.describe('desktop', () => {
         const peer = panels(page).locator('[data-table="peers"] tbody tr').first();
         const symbol = (await peer.getAttribute('data-s'))!;
         await peer.click();
-        // Biểu đồ, địa chỉ, dãy số và tiêu đề cùng sang mã đó.
         await expect(page.locator(`[data-slot][data-symbol="${symbol}"]`)).toHaveCount(1);
         await expect(page).toHaveURL(new RegExp(`/asset/${symbol}$`));
         await expect(facts(page)).toHaveAttribute('aria-label', `Số liệu của ${symbol}`);
@@ -178,14 +176,12 @@ test.describe('desktop', () => {
         const mine = await writes(page);
         await page.waitForTimeout(500);
         expect([await writes(page), await writes(other)]).toEqual([mine, before]);
-        // Trang kia lưu tiếp thì không đánh mất thứ trang này vừa đổi.
         await button(other, 'Tin mới').click();
         expect((await stored(other)).slots[0]).toMatchObject({ symbol: 'VCB', timeframe: '1W' });
         await expect(button(page, 'Tin mới')).toHaveAttribute('aria-pressed', 'true');
         await expect(page.locator('[data-slot][data-symbol="FPT"]')).toHaveCount(1);
     });
 
-    // Các ô của thư viện chỉ báo.
     for (const [list, names] of [
         ['sma:20,sma:50', ['SMA 20', 'SMA 50']],
         ['ema:12,ema:26', ['EMA 12', 'EMA 26']],
@@ -254,7 +250,6 @@ test('phone: tabs above the chart, back button, star', async ({ page, isMobile }
     await open(page);
     await expect(tab(page, 'Biểu đồ')).toHaveAttribute('aria-selected', 'true');
     expect(await horizontalOverflow(page, '.facts')).toEqual([]);
-    // Biểu đồ không ở trên màn hình thì dãy số nói giá; ba dòng ở mọi thẻ.
     const now = page.locator('.facts .f-now');
     await expect(now).toBeHidden();
     const strip = (await page.locator('.facts-row').boundingBox())!.height;

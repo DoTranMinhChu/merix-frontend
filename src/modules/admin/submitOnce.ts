@@ -1,12 +1,6 @@
-/**
- * Form có `data-submit-once`: bỏ lần gửi thứ hai (bấm đúp, Enter hai lần) khi lần đầu còn đang chạy.
- * Giá trị của thuộc tính là chữ trên nút lúc chờ.
- */
+/** Giá trị của `data-submit-once` là chữ trên nút lúc chờ. */
 
-/**
- * Dài hơn mọi câu trả lời của SSR (đọc mã 15 s, đọc sổ 8 s). Bấm Dừng không huỷ lượt đọc ở máy chủ,
- * nên nút chỉ bấm lại được sau hạn này.
- */
+/** Dài hơn hạn chờ của SSR (15 s): bấm Dừng không huỷ lượt đang chạy ở máy chủ. */
 const WAIT_MS = 30_000;
 
 document.addEventListener('submit', (event) => {

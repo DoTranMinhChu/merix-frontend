@@ -1,4 +1,4 @@
-// Địa chỉ trình duyệt sau reverse proxy tin cậy, cho `server.mjs`. Tách file để test được.
+// Tách khỏi `server.mjs` để test được.
 import { isIP } from 'node:net';
 
 const plain = (address) =>
@@ -8,10 +8,8 @@ const plain = (address) =>
         .replace(/^::ffff:(?=\d+\.)/, '');
 
 /**
- * `security.allowedDomains` của Astro không khai được `[::1]` (nó tách tên máy theo dấu `:`), nên
- * form vào bằng `http://[::1]:<cổng>` bị 403. Đổi `Host`, và `Origin` chỉ khi đúng cùng nguồn,
- * thành `localhost`; `Origin` lạ giữ nguyên nên vẫn bị từ chối.
- *
+ * `security.allowedDomains` của Astro không khai được `[::1]` (nó tách tên máy theo dấu `:`): đổi
+ * `Host` thành `localhost`, và `Origin` chỉ khi đúng cùng nguồn.
  * @param {{ host?: string, origin?: string }} headers
  */
 export function loopbackAsLocalhost(headers) {
@@ -30,10 +28,8 @@ export function parseTrusted(list) {
 }
 
 /**
- * Giá trị `X-Forwarded-For` được giữ lại; `null` là bỏ header và dùng địa chỉ socket.
- * Chỉ peer tin cậy mới được nói hộ; lấy mục ngoài cùng bên phải không phải proxy tin cậy, vì
+ * `null`: bỏ header, dùng địa chỉ socket. Lấy mục ngoài cùng bên phải không phải proxy tin cậy, vì
  * phần bên trái do client tự viết.
- *
  * @param {string | undefined} header
  * @param {string | undefined} peer
  * @param {Set<string>} trusted

@@ -1,9 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { cell, focusChart, frames, holdChunk, open, seed, workspace } from './chart';
 
-// Bảng lệnh (project `desktop`). Dựa trên broker_intelligence `e2e/command-palette.e2e.ts`
-// (`750b1eb`); viết lại cho MERIX: mã tìm qua `searchSymbols`, không chủ đề hay ngôn ngữ.
-
 test.beforeEach(async ({ page }) => {
     await seed(page, {
         'merix.workspace': workspace({ indicators: [{ id: 'sma:p1', defId: 'sma' }] }),
@@ -65,7 +62,7 @@ test('Esc closes it and gives the focus back', async ({ page }) => {
 
 test('it does not open over the indicator settings', async ({ page }) => {
     await open(page);
-    // Đối chứng trước: bảng lệnh mở được và chunk đã về, nên một lần mở nhầm dưới đây hiện ngay.
+    // Đối chứng: chunk đã về, nên một lần mở nhầm dưới đây hiện ngay.
     await focusChart(page);
     await page.keyboard.press('Control+K');
     await expect(palette(page)).toBeVisible();

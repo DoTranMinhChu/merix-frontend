@@ -7,7 +7,6 @@ const block = (mb) => new Float64Array((mb * MB) / 8).fill(1);
 
 serve({
     echo: (payload) => ({ payload, pid: process.pid, env: process.env, argv: process.execArgv }),
-    // Hỏng theo đúng chữ nhận được.
     compile: (source) => {
         if (source === 'crash') throw new Error('bí mật trong thông báo lỗi');
         if (source === 'hang') for (;;);

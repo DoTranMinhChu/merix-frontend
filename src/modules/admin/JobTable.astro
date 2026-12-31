@@ -1,14 +1,4 @@
 ---
-/**
- * Bang lan chay job.
- *
- * # Mot job `SUCCEEDED` khong co nghia la moi thu on
- *
- * Phat hien ADR-026: job ingest di het 1.754 ma, 95% ma loi, va ket thuc `SUCCEEDED` — vi job
- * **da chay xong**. So ma loi nam trong `stats`, va khong ai mo `stats` cua mot job thanh cong.
- *
- * Nen bang nay doc `stats` thay nguoi dung va keu lên: mot dong xanh co canh bao vang ben canh.
- */
 import { jobNeedsAttention, type JobRun } from '@core/api/admin';
 import { usePageTranslations } from '@core/i18n/page';
 import { driftLines } from './drift';
@@ -30,7 +20,6 @@ const STATUS_COLOUR: Record<JobRun['status'], string> = {
     CANCELLED: 'is-dim',
 };
 
-/** Thời gian chạy, tính từ `startedAt`. Job chưa chạy thì không có gì để đo. */
 function duration(j: JobRun): string {
     if (!j.startedAt) return NO_VALUE;
     const from = new Date(j.startedAt).getTime();
@@ -43,13 +32,9 @@ function duration(j: JobRun): string {
     return `${Math.floor(seconds / 3600)}h${String(Math.floor((seconds % 3600) / 60)).padStart(2, '0')}m`;
 }
 
-/**
- * Vài số đáng chú ý trong `stats`, để không phải mở JSON ra đọc. Tên trường của backend nằm ở
- * `title` để còn đối chiếu với DB.
- */
+/** Tên trường gốc của backend nằm ở `raw`. */
 function statsSummary(j: JobRun): { raw: string; text: string } | null {
     if (!j.stats) return null;
-    // Lượt phát không có gì để phát thì nói lý do, không nói "0 dòng".
     const { reason } = j.stats;
     if (j.jobType === 'PUBLISH_M0' && typeof reason === 'string')
         return { raw: `reason=${reason}`, text: codeName(locale, 'jobReason', reason) };
@@ -120,7 +105,7 @@ function statsSummary(j: JobRun): { raw: string; text: string } | null {
                             <td class="is-dim">{formatDateTime(locale, j.requestedAt)}</td>
                             <td class="is-dim">{duration(j)}</td>
                             <td class="wrap">
-                                {/* Cảnh báo đứng TRƯỚC tóm tắt: nó là thứ cần đọc, số đếm chỉ là bối cảnh. */}
+                                {/* Cảnh báo trước, số đếm sau. */}
                                 {warning && <div class="is-warn">⚠ {warning}</div>}
                                 {j.lastError && <div class="is-bad admin-code">{j.lastError}</div>}
                                 {summary && (

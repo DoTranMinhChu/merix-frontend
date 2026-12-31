@@ -1,7 +1,4 @@
-/**
- * Mọi lời gọi admin mang IP trình duyệt làm `X-Forwarded-For`: thiếu nó thì backend đếm rate limit
- * theo IP của SSR, và một người thử mật khẩu là khoá trang admin của mọi người.
- */
+/** Thiếu `X-Forwarded-For` thì backend đếm rate limit theo IP của SSR: một người khoá mọi người. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
