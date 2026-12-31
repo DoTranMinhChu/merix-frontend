@@ -21,12 +21,6 @@ vi.mock('./drawing/ObjectTree', async (importOriginal) => {
     return importOriginal();
 });
 
-const browserLoads = vi.hoisted(() => ({ count: 0 }));
-vi.mock('./indicators/IndicatorBrowser', async (importOriginal) => {
-    browserLoads.count++;
-    return importOriginal();
-});
-
 // Biên dịch sẵn module thật của hai bảng (không qua mock nên không tính lần nạp): lần biên dịch
 // đầu lúc cả bộ chạy song song có thể quá hạn chờ của `findBy…`.
 beforeAll(async () => {
@@ -178,29 +172,25 @@ describe('Sidebar', () => {
         expect(savedSidebar()).toMatchObject({ page: 'objects' });
     });
 
-    it('indicators page is lazy', async () => {
-        setup(() => 'desktop');
-        expect(browserLoads.count).toBe(0);
-        fireEvent.click(page('Chỉ báo'));
-        expect(page('Chỉ báo').getAttribute('aria-pressed')).toBe('true');
-        // Dạng bảng: không có nền tối, không là hộp thoại.
-        await vi.waitFor(() =>
-            expect(document.querySelector('.indicator-browser.panel')).toBeTruthy(),
+    it('indicators open from the bar above the chart only; the open page folds away on a second press', () => {
+        setup(() => 'desktop', { sidebar: { collapsed: false, width: 354, page: 'watchlist' } });
+        const names = [...document.querySelectorAll('.widget-bar button')].map((b) =>
+            b.getAttribute('aria-label'),
         );
-        expect(browserLoads.count).toBe(1);
-        expect(document.querySelector('.indicator-backdrop')).toBeNull();
-        expect(document.querySelector('.sidebar')?.getAttribute('aria-label')).toBe('Chỉ báo');
-        expect(savedSidebar()).toMatchObject({ page: 'indicators' });
-
-        // Chọn thì thêm vào ô đang chọn.
-        const rsi = [
-            ...document.querySelectorAll<HTMLElement>('.indicator-browser [role=option]'),
-        ].find((row) => row.querySelector('.search-label')?.textContent === 'RSI')!;
-        fireEvent.click(rsi);
-        const saved = JSON.parse(data.get(WORKSPACE_KEY)!);
-        expect(
-            saved.slots[saved.activeSlot].indicators.map((i: { defId: string }) => i.defId),
-        ).toContain('rsi');
+        expect(names).toEqual([
+            'Danh mục theo dõi',
+            'Cây đối tượng',
+            'Cảnh báo',
+            'Dự báo',
+            'Tin mới',
+            'Cùng ngành',
+        ]);
+        expect(page('Danh mục theo dõi').title).toBe('Ẩn bảng bên');
+        fireEvent.click(page('Danh mục theo dõi'));
+        expect(document.querySelector('.sidebar')).toBeNull();
+        expect(page('Danh mục theo dõi').title).toBe('Danh mục theo dõi');
+        fireEvent.click(page('Danh mục theo dõi'));
+        expect(document.querySelector('.sidebar')).toBeTruthy();
     });
 
     it('Resizer: ArrowLeft widens by 16 and stops at 560', () => {

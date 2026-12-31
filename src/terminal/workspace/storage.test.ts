@@ -92,6 +92,8 @@ describe('readWorkspace', () => {
         const page = (page?: string) =>
             readWorkspace(JSON.stringify({ version: 1, sidebar: { page } })).sidebar.page;
         expect([page('details'), page(), page('news')]).toEqual(['forecast', 'forecast', 'news']);
+        // Trang chỉ báo đã bỏ: ai đang mở nó thì về ngăn dự báo.
+        expect(page('indicators')).toBe('forecast');
     });
 
     it('a watch list saved as the old default becomes the forecast once; chosen later, it stays', () => {

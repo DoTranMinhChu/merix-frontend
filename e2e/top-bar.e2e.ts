@@ -40,14 +40,16 @@ test('at 1440 px no button is folded', async ({ page }) => {
     await open(page);
     await expect(bar(page).locator('.tb-item').first()).toBeVisible();
     await expect(bar(page).locator('.tb-item.folded')).toHaveCount(0);
-    // Hai nút mà `terminal.e2e.ts` bấm thẳng trên thanh.
-    for (const name of ['Lưới biểu đồ', 'Liên kết biểu đồ'])
-        await expect(bar(page).getByRole('button', { name, exact: true })).toBeVisible();
+    const button = (name: string) => bar(page).getByRole('button', { name, exact: true });
+    await expect(button('Lưới biểu đồ')).toBeVisible();
+    // Một biểu đồ thì không có gì để liên kết.
+    await expect(button('Liên kết biểu đồ')).toHaveCount(0);
     expect(await horizontalOverflow(page, '.top-bar')).toEqual([]);
     // "Thêm" chỉ còn các việc luôn ở đó, không có nút gập nào.
     await bar(page).getByRole('button', { name: 'Thao tác khác' }).click();
     const menu = page.getByRole('menu', { name: 'Thao tác khác' });
     await expect(menu.getByRole('menuitem')).toHaveText([
+        /^Cỡ giao diện/,
         /^Tìm lệnh/,
         'Lưu ảnh chụp',
         'Chép biểu đồ thành ảnh',
@@ -55,9 +57,7 @@ test('at 1440 px no button is folded', async ({ page }) => {
         'Xuất các nến đang xem',
         'Cửa sổ dữ liệu',
         'Soạn công thức',
-        'Lọc mã',
         'Kiểm thử',
-        'Cảnh báo',
         'Cài đặt biểu đồ',
         'Phím tắt',
     ]);

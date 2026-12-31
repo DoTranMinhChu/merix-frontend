@@ -130,7 +130,6 @@ describe('the command list', () => {
         // Chỉ lệnh có chính tên bắt đầu bằng chữ đã gõ, không phải mọi chỉ báo hay công cụ vẽ.
         expect(leading('ind')).toEqual([
             'shortcut:indicatorSearch',
-            'page:indicators',
             'indicator:mfi',
             'indicator:adx',
             'indicator:rsi',

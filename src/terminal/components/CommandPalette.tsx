@@ -252,9 +252,8 @@ export function CommandPaletteHost(props: {
                     const { symbol } = ws.slots[ws.activeSlot]!;
                     return props.deps.openTool(page, { kind: 'PRICE', symbol, level: null });
                 }
-                // Điện thoại: hai trang này có thẻ riêng.
-                if (mode === 'phone' && (page === 'watchlist' || page === 'indicators'))
-                    onTab(page);
+                // Điện thoại: danh mục theo dõi có thẻ riêng.
+                if (mode === 'phone' && page === 'watchlist') onTab(page);
                 else {
                     // Như đổi thẻ: đóng tấm và ngăn "Thêm" đang mở rồi mới mở trang.
                     if (mode === 'phone') onTab('chart');

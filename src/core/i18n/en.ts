@@ -106,6 +106,7 @@ export const en: Catalog = {
     'symbol.volume': 'Volume',
     'symbol.foreign': 'Net foreign',
     'symbol.foreignShort': 'Net foreign',
+    'symbol.foreignShortOn': (date: string) => `Foreign ${date}`,
     'symbol.foreignOn': (label: string, date: string) => `${label} (${date})`,
     'symbol.foreignNote': 'Foreign buying minus selling, matched orders only',
     'symbol.year': '52 weeks',

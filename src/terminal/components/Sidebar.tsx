@@ -1,6 +1,6 @@
 /**
  * Thanh bên phải của terminal: mép kéo, bảng (danh mục theo dõi, hoặc một trang nạp chậm: cây đối
- * tượng, trình duyệt chỉ báo, cảnh báo, các trang của mã đang xem) và cột icon.
+ * tượng, cảnh báo, các trang của mã đang xem) và cột icon.
  * Viết bằng Solid theo cách broker_intelligence (`750b1eb`) dựng thanh bên: một trang mỗi lúc,
  * chọn từ cột icon; ngăn kéo theo mục "the sidebar as a drawer" của `styles.css`.
  *
@@ -28,7 +28,7 @@ import { terminalT, type TerminalKey } from '../i18n';
 import type { IndicatorReading } from '../indicators/layer';
 import { indicatorName } from '../indicators/resolve';
 import type { DrawingStore } from '../state/drawing';
-import { applySetWithUndo, removeWithUndo, type SettingsChannel } from '../state/indicators';
+import { removeWithUndo, type SettingsChannel } from '../state/indicators';
 import type { NoticeStore } from '../state/notices';
 import { createQuoteStore, type WatchlistStore } from '../state/watchlists';
 import { removeComparisonWithUndo, type WorkspaceActions } from '../state/workspace';
@@ -43,7 +43,7 @@ import {
 import { trapTab } from './dialogFocus';
 import type { EditorTarget } from './editor/EditorPanel';
 import { Icon } from './icons';
-import { LazyIndicatorBrowser as IndicatorBrowser, LazyPanel, OnArrive } from './LazyPanel';
+import { LazyPanel, OnArrive } from './LazyPanel';
 import { Resizer } from './Resizer';
 import type { SymbolAbout } from './symbol/overview';
 import { WidgetBar } from './WidgetBar';
@@ -89,7 +89,6 @@ const STOPS =
 const TITLES: Record<SidebarPage, TerminalKey> = {
     watchlist: 'widget.watchlist',
     objects: 'widget.objects',
-    indicators: 'widget.indicators',
     alerts: 'widget.alerts',
     forecast: 'widget.forecast',
     sessions: 'widget.forecast',
@@ -355,33 +354,6 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                                     />
                                 </LazyPanel>
                             </Match>
-                            <Match when={page() === 'indicators'}>
-                                <LazyPanel onFail={fallBack} notices={props.notices}>
-                                    <IndicatorBrowser
-                                        variant="panel"
-                                        indicators={props.ws.slots[props.ws.activeSlot]!.indicators}
-                                        onAdd={(defId) =>
-                                            props.actions.addIndicator(props.ws.activeSlot, defId)
-                                        }
-                                        onApplySet={(list, name) =>
-                                            applySetWithUndo(
-                                                props,
-                                                props.notices,
-                                                props.ws.activeSlot,
-                                                list,
-                                                name,
-                                            )
-                                        }
-                                        onEdit={props.onEdit}
-                                        // Esc: ngăn kéo thì đóng; thanh bên cố định thì ở yên.
-                                        onClose={() => drawer() && close()}
-                                        storage={props.storage}
-                                        notices={props.notices}
-                                        t={tt}
-                                        locale={props.locale}
-                                    />
-                                </LazyPanel>
-                            </Match>
                             <Match when={page() === 'alerts'}>
                                 {props.alerts?.({
                                     onPicked: () => drawer() && close(),
@@ -398,10 +370,6 @@ export function Sidebar(props: SidebarProps): JSX.Element {
                 collapsed={sb().collapsed}
                 locale={props.locale}
                 onPage={onPage}
-                onToggle={(button) => {
-                    opener = button;
-                    set({ collapsed: !sb().collapsed });
-                }}
             />
         </>
     );

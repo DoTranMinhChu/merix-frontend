@@ -1339,7 +1339,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
                         />
                     </LazyPanel>
                 </MoreDrawer>
-                <MobileTabBar active={tab()} onTab={onTab} t={tt} />
+                <MobileTabBar active={tab()} pageTabs={hasFacts} onTab={onTab} t={tt} />
             </Show>
             <NoticeRegion notices={notices} t={tt} />
         </div>

@@ -68,6 +68,15 @@
     color: var(--color-ink);
 }
 
+/* Một biểu đồ: mã và khung thời gian đã ở thanh công cụ ngay trên. Có mã so sánh thì phải ghi tên. */
+.layout-single .chart-legend:not(:has(.compare-rows)) .chart-symbol,
+.layout-single
+    .chart-legend:not(:has(.compare-rows))
+    .chart-header:not(.one-line)
+    > :nth-child(-n + 4) {
+    display: none;
+}
+
 .legend-sep,
 .chart-hint {
     color: var(--color-muted);

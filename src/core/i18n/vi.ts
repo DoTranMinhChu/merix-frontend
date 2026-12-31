@@ -130,6 +130,7 @@ export const vi = {
     'symbol.volume': 'Khối lượng',
     'symbol.foreign': 'Khối ngoại ròng',
     'symbol.foreignShort': 'Ngoại ròng',
+    'symbol.foreignShortOn': (date: string) => `Ngoại ${date}`,
     'symbol.foreignOn': (label: string, date: string) => `${label} (${date})`,
     'symbol.foreignNote': 'Khối ngoại mua trừ bán, chỉ tính khớp lệnh',
     'symbol.year': '52 tuần',

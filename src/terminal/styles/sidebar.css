@@ -71,10 +71,6 @@
     background: color-mix(in srgb, var(--color-accent) 14%, transparent);
 }
 
-.widget-spacer {
-    flex: 1 1 auto;
-}
-
 /* --------------------------------------------- the sidebar as a drawer
    Máy tính bảng và điện thoại: phủ lên biểu đồ, sát cột icon, cao hết vùng làm việc. Độ rộng đã
    lưu vẫn dùng nhưng luôn chừa 160px biểu đồ bên cạnh; giá trị đã lưu không bị sửa. Không có mép

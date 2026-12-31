@@ -24,7 +24,9 @@ function show(theme: Theme): void {
     document.cookie = `${THEME_COOKIE}=${theme}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
     const t = clientTranslations();
     document.querySelectorAll('[data-theme-toggle]').forEach((button) => {
-        button.textContent = t(theme === 'light' ? 'theme.dark' : 'theme.light');
+        const name = t(theme === 'light' ? 'theme.dark' : 'theme.light');
+        button.setAttribute('aria-label', name);
+        button.setAttribute('title', name);
     });
     if (!changed) return;
     document

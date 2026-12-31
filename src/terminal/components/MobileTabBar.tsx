@@ -22,12 +22,14 @@ const TABS: Record<PhoneTab, { icon: IconName; label: TerminalKey }> = {
 export function MobileTabBar(props: {
     /** `null`: đang mở một trang của mã, chọn ở hàng thẻ của trang. */
     active: PhoneTab | null;
+    /** Trang mã đã có thẻ "Biểu đồ" ở hàng trên: ở đây bỏ thẻ đó. */
+    pageTabs?: boolean;
     onTab(tab: PhoneTab): void;
     t: TerminalT;
 }): JSX.Element {
     return (
         <nav class="mobile-tab-bar" aria-label={props.t('phone.tabs')}>
-            <For each={PHONE_TABS}>
+            <For each={PHONE_TABS.filter((tab) => !(props.pageTabs && tab === 'chart'))}>
                 {(tab) => (
                     <button
                         type="button"

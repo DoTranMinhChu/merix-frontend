@@ -1807,7 +1807,7 @@ describe('Terminal view link in an open tab', () => {
         mount();
         paste(encodeView(two, null).link);
         await vi.dynamicImportSettled();
-        fireEvent.click(screen.getByRole('button', { name: 'Ẩn bảng bên' }));
+        fireEvent.click(screen.getByTitle('Ẩn bảng bên'));
         undo();
         expect(slots()).toHaveLength(1);
         expect(stored()).toMatchObject({ layout: 'single', sidebar: { collapsed: true } });
