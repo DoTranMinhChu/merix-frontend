@@ -1,8 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { horizontalOverflow } from './overflow';
 
-// Terminal `/asset/[symbol]` trên điện thoại (project `phone`: 390×844, cảm ứng).
-
 const tabBar = 'nav.mobile-tab-bar';
 const scrollWidth = (page: import('@playwright/test').Page) =>
     page.evaluate(() => document.documentElement.scrollWidth);
@@ -11,10 +9,9 @@ test('one chart and a tab bar', async ({ page }) => {
     await page.goto('/asset/FPT');
     await expect(page.locator('[data-slot][data-ready="true"]')).toHaveCount(1);
     await expect(page.locator('[data-slot]')).toHaveCount(1);
-    // Theo dõi, Chỉ báo, Thêm; "Biểu đồ" chỉ có ở hàng thẻ của trang mã.
     await expect(page.locator(`${tabBar} button`)).toHaveCount(3);
     expect(await scrollWidth(page)).toBeLessThanOrEqual(390);
-    // `scrollWidth` không thấy phần bị `.chart-main` cắt: soi từng phần tử của ô và thanh thẻ.
+    // `scrollWidth` không thấy phần bị `.chart-main` cắt.
     expect(await horizontalOverflow(page, '[data-slot]')).toEqual([]);
     expect(await horizontalOverflow(page, tabBar)).toEqual([]);
 });
@@ -33,7 +30,7 @@ test('landscape', async ({ page }) => {
     await page.goto('/asset/FPT');
     await expect(page.locator('[data-slot][data-ready="true"]')).toHaveCount(1);
     await page.setViewportSize({ width: 844, height: 390 });
-    // Nằm ngang vẫn là bố cục điện thoại (cao ≤ 499 và cảm ứng): thanh thẻ thành cột ở mép phải.
+    // Nằm ngang vẫn là bố cục điện thoại (cao ≤ 499 và cảm ứng).
     await expect(page.locator(tabBar)).toBeVisible();
     await expect
         .poll(async () => (await page.locator(tabBar).boundingBox())!.x)
@@ -54,7 +51,6 @@ test('Back closes More', async ({ page }) => {
     await expect(page).toHaveURL(/\/asset\/FPT$/);
 });
 
-/** Hộp nằm trọn trong khung nhìn 390×844 và không có gì tràn ngang. */
 async function fits(page: import('@playwright/test').Page, selector: string) {
     const box = (await page.locator(selector).boundingBox())!;
     expect(box.x).toBeGreaterThanOrEqual(0);
@@ -93,7 +89,6 @@ test('More opens the data window as a sheet', async ({ page }) => {
     await page.locator('.more-drawer').getByRole('button', { name: 'Cửa sổ dữ liệu' }).click();
     const sheet = page.locator('.more-drawer', { has: page.locator('.data-window') });
     await expect(sheet).toBeVisible();
-    // Điện thoại không trỏ chuột: tấm đọc nến cuối.
     await expect(
         sheet
             .locator('.data-row')
@@ -132,7 +127,7 @@ test('the indicators tab adds an indicator and Back closes it', async ({ page })
     await tab.click();
     const drawer = page.locator('.more-drawer');
     await expect(drawer.locator('.indicator-browser.panel')).toBeVisible();
-    // Ô tìm không tự lấy tiêu điểm: bàn phím ảo không che danh sách.
+    // Để bàn phím ảo không che danh sách.
     await expect(drawer.getByRole('combobox')).not.toBeFocused();
     await drawer.getByRole('option', { name: /^RSI/ }).click();
     await expect(drawer).toHaveCount(0);

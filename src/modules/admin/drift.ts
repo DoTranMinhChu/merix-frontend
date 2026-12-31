@@ -1,11 +1,10 @@
-/** Kết quả của `CHECK_M0_DRIFT` thành vài dòng chữ: mỗi tháng, các ô cùng kết quả nằm chung một dòng. */
+/** Kết quả của `CHECK_M0_DRIFT`: mỗi tháng, các ô cùng kết quả nằm chung một dòng. */
 import type { Locale } from '@core/i18n';
 import { codeName } from './labels';
 
 interface Cell {
     cell: string;
     variant: string;
-    /** Ô đang hiện số của mô hình cho người dùng; chỉ ô ấy mới gây cảnh báo. */
     decides: boolean;
     status: string;
     notScoredReason: string | null;

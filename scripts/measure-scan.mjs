@@ -37,7 +37,6 @@ async function call(method, path, { body, token } = {}) {
 }
 
 let made = 0;
-/** Mỗi tài khoản có 20 lượt quét mới mỗi 10 phút. */
 async function account() {
     const id = Date.now() + made++;
     const [email, password] = [`e2e-${id}@merix.local`, `Mật khẩu ${id}`];
@@ -128,10 +127,7 @@ function cpu() {
     };
 }
 
-/**
- * 200 cảnh báo tới hạn cùng lúc. Vòng nền chạy mỗi 60 giây và không báo lúc bắt đầu: một cảnh báo được xét
- * trước cho biết nhịp của nó (sai số là thời gian xét một cảnh báo).
- */
+/** Vòng nền chạy mỗi 60 giây và không báo lúc bắt đầu: một cảnh báo được xét trước cho biết nhịp của nó. */
 async function measureAlerts() {
     const db = await import('../e2e/testDb.ts');
     if (db.testDbMissing) throw new Error(db.testDbMissing);

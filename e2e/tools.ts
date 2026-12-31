@@ -5,9 +5,6 @@ import { testerT } from '../src/terminal/i18n/tester';
 import type { ScanStatus } from '../src/tools/types';
 import { tt } from './account';
 
-// Helper chung của các spec lọc mã, kiểm thử và cảnh báo.
-
-/** Chữ của ba bảng (nạp chậm trên trang). */
 export const st = scanT('vi');
 export const te = testerT('vi');
 export const al = alertsT('vi');
@@ -15,13 +12,11 @@ export const al = alertsT('vi');
 /** Lượt lọc đầu sau khi có giá mới phải đọc giá của cả thị trường. */
 export const SCANNED = { timeout: 90_000 };
 
-/** Mở "Điều kiện của tôi" của trang Lọc mã. */
 export async function openScan(page: Page, path = '/scan?c=mine'): Promise<void> {
     await page.goto(path);
     await expect(scanPanel(page)).toBeVisible();
 }
 
-/** Mở kiểm thử từ menu "Thao tác khác", rồi chờ bảng vẽ xong. */
 export async function openTester(page: Page): Promise<void> {
     await page
         .locator('.top-bar')
@@ -36,13 +31,12 @@ export const testerPanel = (page: Page) => page.locator('section.tester');
 export const alertsPanel = (page: Page) => page.locator('section.alerts-panel');
 
 const button = (root: Locator, name: string) => root.getByRole('button', { name, exact: true });
-/** Mở một phần gập của bảng lọc nếu nó đang đóng: cài đặt, hay tìm và tải về. */
 export const unfold = (page: Page, part: '.scan-side' | '.scan-more-tools') =>
     scanPanel(page)
         .locator(part)
         .evaluate((el) => void ((el as HTMLDetailsElement).open = true));
 
-/** Bấm "Lọc mọi mã" và trả câu trả lời của lượt đó: của POST khi trúng bộ đệm, của lần hỏi cuối khi không. */
+/** `status` là của POST khi trúng bộ đệm, của lần hỏi cuối khi không. */
 export async function runScan(page: Page): Promise<{ status: ScanStatus; asked: number }> {
     let asked = 0;
     let last: ScanStatus | null = null;
@@ -59,7 +53,7 @@ export async function runScan(page: Page): Promise<{ status: ScanStatus; asked: 
     return { status: last!, asked };
 }
 
-/** Các ô của bảng kết quả đang hiện, theo dòng; ô đầu là mã. */
+/** Theo dòng; ô đầu là mã. */
 export const scanRows = (page: Page): Promise<string[][]> =>
     scanPanel(page)
         .locator('.scan-table tbody tr')
@@ -67,11 +61,9 @@ export const scanRows = (page: Page): Promise<string[][]> =>
             rows.map((row) => [...row.children].map((cell) => cell.textContent!.trim())),
         );
 
-/** Số như trang viết (`1,234.5`, `−2.5%`) thành số. */
 export const viNumber = (text: string): number =>
     Number(text.replace(/[,%+\s]/g, '').replace('\u2212', '-'));
 
-/** Công thức mua bán theo hai đường trung bình; `title` để phân biệt các bài đăng. */
 export const crossFormula = (title: string) =>
     `indicator("${title}", overlay = true)\n` +
     'input fast = int(10, title = "Nhanh", min = 2, max = 60)\n' +
@@ -80,7 +72,7 @@ export const crossFormula = (title: string) =>
     'plot(a, title = "Nhanh")\n' +
     'buy(crossover(a, b))\nsell(crossunder(a, b))\n';
 
-/** Mọi đường dẫn tới một trường trong câu trả lời (`rows[].symbol`): để so với danh sách được phép. */
+/** Dạng `rows[].symbol`. */
 export function fieldPaths(value: unknown, at = ''): string[] {
     if (Array.isArray(value))
         return [...new Set(value.flatMap((each) => fieldPaths(each, `${at}[]`)))];

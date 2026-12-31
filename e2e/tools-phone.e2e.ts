@@ -20,9 +20,6 @@ import {
     unfold,
 } from './tools';
 
-// Lọc mã, kiểm thử và cảnh báo trên điện thoại 360 px (project `phone`): mở từ ngăn "Thêm", dùng được,
-// không cuộn ngang. Nội dung của chúng thì các spec `desktop` đã xét.
-
 test.use({ viewport: { width: 360, height: 740 } });
 test.afterAll(forgetAccounts);
 test.beforeEach(() => test.setTimeout(150_000));
@@ -40,7 +37,6 @@ const ITEMS = {
     }),
 };
 
-/** Mở một mục của ngăn "Thêm"; `name` là chữ của mục đó ở ngôn ngữ của trang. */
 async function openFromMore(page: Page, name: string): Promise<void> {
     await page.locator('nav.mobile-tab-bar [data-tab="more"]').tap();
     await drawer(page).getByRole('button', { name, exact: true }).tap();
@@ -48,7 +44,6 @@ async function openFromMore(page: Page, name: string): Promise<void> {
     await page.waitForTimeout(600);
 }
 
-/** Không cuộn ngang. */
 async function fits(page: Page): Promise<void> {
     expect(await horizontalOverflow(page, '.more-drawer')).toEqual([]);
     expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
@@ -57,7 +52,6 @@ async function fits(page: Page): Promise<void> {
 test('screening works on a 360 px phone', async ({ page }) => {
     await seed(page, ITEMS);
     await open(page);
-    // Lọc mã là một trang riêng.
     await openFromMore(page, tt('panel.tab.scan'));
     await expect(page).toHaveURL(/\/scan$/);
     await page.locator('.screen-found select[name="c"]').selectOption('mine');
@@ -68,16 +62,14 @@ test('screening works on a 360 px phone', async ({ page }) => {
     const [symbol] = (await scanRows(page))[0]!;
     await unfold(page, '.scan-more-tools');
     await expect(scanPanel(page).getByRole('button', { name: st('scan.csv') })).toBeVisible();
-    // Bảng rộng hơn màn hình thì chỉ khung của nó cuộn, không phải trang.
     expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
     const row = scanPanel(page).locator('.scan-table tbody tr').first();
     await row.scrollIntoViewIfNeeded();
-    // Cả dòng là vùng chạm, không chỉ mấy chữ của mã.
     await row.locator('td:visible').last().tap();
     await expect(page).toHaveURL(new RegExp(`/asset/${symbol}$`));
     await expect(page.locator('[data-slot="0"]')).toHaveAttribute('data-symbol', symbol!);
 
-    // Quay lại thì kết quả còn đó; tải lại trang cũng vậy, nên không phải nhờ bộ nhớ của trình duyệt.
+    // Tải lại trang mà kết quả còn thì không phải nhờ bộ nhớ của trình duyệt.
     const before = status.rows.length;
     await page.goBack();
     await expect(scanPanel(page).locator('.scan-about')).toContainText(`: ${before} trong`);
@@ -118,7 +110,6 @@ test('alerts work on a 360 px phone', async ({ page }) => {
     const acc = await newAccount();
     await seed(page, ITEMS);
     await open(page);
-    // Khách: được mời đăng nhập, không phải một danh sách rỗng.
     await openFromMore(page, tt('widget.alerts'));
     await expect(alertsPanel(page)).toContainText(al('alerts.guest'));
     await expect(alertsPanel(page).getByRole('link', { name: al('alerts.signIn') })).toBeVisible();
@@ -149,7 +140,6 @@ test('alerts work on a 360 px phone', async ({ page }) => {
     await expect(row).toContainText(al('alerts.state.ACTIVE'));
     await fits(page);
 
-    // Đóng mở lại từ ngăn "Thêm": vẫn còn đó. Xoá thì đi hẳn.
     await page.goBack();
     await expect(drawer(page)).toHaveCount(0);
     await openFromMore(page, tt('widget.alerts'));
@@ -164,7 +154,7 @@ test('alerts work on a 360 px phone', async ({ page }) => {
 test('the three panels are in English on the English site', async ({ page }) => {
     await loadTerminalCatalog('en');
     const en = terminalT('en');
-    // Tên chỉ báo là chữ của người dùng: ở đây cũng không dấu để lỗi nào thấy được là của giao diện.
+    // Tên không dấu, để lỗi nào thấy được là của giao diện.
     await seed(page, {
         ...draftItem(
             ID,
@@ -200,7 +190,6 @@ test('the three panels are in English on the English site', async ({ page }) => 
     expect(await frameText(page, 'section.scan')).not.toMatch(DIACRITIC);
     expect(await scrollWidth(page)).toBeLessThanOrEqual(360);
 
-    // Khách chỉ thấy lời mời: form và danh sách cảnh báo cần đăng nhập.
     const acc = await newAccount();
     await page.goto('/account/sign-in');
     await fillSignIn(page, acc.email, acc.password);

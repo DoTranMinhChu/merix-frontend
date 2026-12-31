@@ -51,10 +51,6 @@ import {
 } from './formulas';
 import { contains, listen, secretFormula } from './leaks';
 
-// Công thức ẩn từ đầu tới cuối (project `desktop`): không lộ mã, cùng con số với bản mở, gọi như hàm,
-// đổi mức, gỡ, quản trị đọc mã, phát lại, dịch vụ tính bận. Bài đăng không cần thư viện thì đưa ra
-// khỏi đó ngay (`publishHidden`).
-
 test.afterAll(forgetAccounts);
 test.beforeEach(() => test.setTimeout(120_000));
 
@@ -74,7 +70,7 @@ const values = (row: Locator) => row.locator('.legend-value').allTextContents();
 const lib = (versionId: number) => ({ id: `lib:${versionId}:a`, defId: `lib:${versionId}` });
 const legendError = (page: Page) => cell(page).locator('.legend-error');
 
-/** Câu trả lời thô của backend cho người gọi nó thẳng, không qua trang. */
+/** Câu trả lời thô của backend, không qua trang. */
 async function raw(path: string, acc: TestAccount, body?: object) {
     const res = await fetch(`${BACKEND.origin}/api/v1/${path}`, {
         method: body ? 'POST' : 'GET',
@@ -129,7 +125,6 @@ test('the source of a hidden indicator reaches nobody but its author', async ({ 
     await expect(visitor.locator('pre.ind-source')).toHaveCount(0);
     await ear.settle();
 
-    // Thêm, đổi tham số, đổi mã, đổi khung nến, tải lại.
     await visitor.getByRole('link', { name: t('indicatorPage.add') }).click();
     await hasNumber(visitor, name);
     await expect(
@@ -156,7 +151,6 @@ test('the source of a hidden indicator reaches nobody but its author', async ({ 
     await hasNumber(visitor, name);
     await ear.settle();
 
-    // Những lối đi thẳng tới mã: liên kết tạo bản sửa, các đường của thư viện, trang tác giả.
     await visitor.goto(`/asset/FPT#fork=${versionId}`);
     await expect(cell(visitor)).toHaveAttribute('data-ready', 'true');
     await ear.settle();
@@ -176,7 +170,6 @@ test('the source of a hidden indicator reaches nobody but its author', async ({ 
     expect(ear.unread).toEqual([]);
     expect(ear.found(secret)).toEqual([]);
 
-    // Người có tài khoản và gọi thẳng backend cũng vậy.
     const other = await newAccount();
     const run = `indicator-versions/${versionId}/run`;
     const calling = `indicator("C")\nimport ${slug}@1.0.0 as h\nplot(h(1))\n`;
@@ -197,11 +190,9 @@ test('the source of a hidden indicator reaches nobody but its author', async ({ 
         expect(got.status, path).toBe(status);
         expect(contains(got.text, secret), path).toBe(false);
     }
-    // Tìm bằng một chữ của mã thì không được trả lời là có.
     const oracle = await raw(`indicators?q=${secret.words[0]}`, other);
     expect(JSON.parse(oracle.text)).toMatchObject({ items: [] });
 
-    // Tác giả mở lại được mã của mình ở một máy khác.
     const second = await device();
     await signIn(second, author);
     await openChart(second);
@@ -216,7 +207,7 @@ test('the source of a hidden indicator reaches nobody but its author', async ({ 
         .poll(async () => (await codeBox(second).inputValue()) === secret.source)
         .toBe(true);
 
-    // Phép dò có thấy được một công thức để mở: nếu không, các danh sách rỗng ở trên không nói gì.
+    // Đối chứng: phép dò thấy được một công thức để mở, nếu không các danh sách rỗng ở trên không nói gì.
     const shown = secretFormula('Đường mở');
     const openSlug = uniqueSlug();
     const made = await publishByApi(author, shown.source, { slug: openSlug, name: 'Mở' });
@@ -238,7 +229,6 @@ test('a hidden formula that fails says nothing about why', async ({ page, device
     const author = await newAccount();
     const slug = uniqueSlug();
     const name = `Hỏng ${slug}`;
-    // Quá số dãy cho phép: dừng ngay, không chiếm giờ của dịch vụ tính.
     const secret = secretFormula('Đường ẩn');
     const sum = (i: number) => `${secret.words[0]}_${i}`;
     const long = Array.from(
@@ -267,7 +257,6 @@ test('a hidden formula that fails says nothing about why', async ({ page, device
     expect(ear.unread).toEqual([]);
     expect(ear.found(secret)).toEqual([]);
 
-    // Người gọi nó cũng chỉ biết là hỏng: không có dòng nào của họ hay của tác giả bị chỉ ra.
     const caller = await newAccount();
     await signIn(page, caller);
     const heard = listen(page);
@@ -293,7 +282,7 @@ for (const symbol of ['FPT', 'VNINDEX'])
         const [openSlug, hiddenSlug] = [uniqueSlug(), uniqueSlug()];
         // Phụ thuộc cả lịch sử đã tải (ema, rsi), không chỉ nến đang đọc.
         const source =
-            // Tên riêng của lần chạy này: người khác không đăng lại được một công thức đã có.
+            // Tên riêng của lần chạy: người khác không đăng lại được một công thức đã có.
             `indicator("${openSlug}", overlay = false)\n` +
             'input n = int(14, title = "N")\n' +
             'plot(ema(close, n), title = "Ema")\nplot(rsi(close, n), title = "Rsi")\n' +
@@ -318,7 +307,6 @@ for (const symbol of ['FPT', 'VNINDEX'])
             const same = async (when: string) => {
                 for (const slug of [openSlug, hiddenSlug]) await hasNumber(chart, slug);
                 await chart.waitForLoadState('networkidle');
-                // Mọi nến đang thấy, đủ chữ số.
                 await expect(async () => {
                     const rows = (await visibleCsv(chart)).slice(1).map((line) => line.split(','));
                     expect(rows.length).toBeGreaterThan(5);
@@ -328,7 +316,6 @@ for (const symbol of ['FPT', 'VNINDEX'])
                         expect(mine.every((cell) => /\d/.test(cell))).toBe(true);
                     }
                 }).toPass({ timeout: 20_000 });
-                // Chú giải ở ba nến.
                 const read: string[] = [];
                 for (const fx of [0.25, 0.55, 0.85]) {
                     await hover(chart, fx);
@@ -353,7 +340,6 @@ for (const symbol of ['FPT', 'VNINDEX'])
                 expect(olderPages).toBeGreaterThan(loaded);
             }).toPass({ timeout: 60_000 });
             expect((await same('after more history')) < first).toBe(true);
-            // Chỉ bản ẩn được tính ở máy chủ, và tính lại khi có thêm nến.
             expect(runs.length).toBeGreaterThan(ran);
             expect(new Set(runs)).toEqual(new Set([`/api/library/run/${hidden.versionId}`]));
             await chart.close();
@@ -368,7 +354,6 @@ test('a formula calls a hidden one like a function, and only with plain values',
     const author = await newAccount();
     const slug = uniqueSlug();
     const secret = secretFormula('Đường ẩn');
-    // Cùng những chữ bí mật ấy, thêm một nguồn giá mà người gọi chọn được.
     const source = secret.source
         .replace('input shift', 'input src = source(close)\ninput shift')
         .replace('(close)\nplot', '(src)\nplot');
@@ -390,7 +375,6 @@ test('a formula calls a hidden one like a function, and only with plain values',
     await expect(problems(page).getByRole('button')).toHaveText(/^Dòng 4, cột \d+/);
     await expect(problems(page)).toContainText(et('diag.FL5001'));
 
-    // Tên tham số ẩn không có ở đây thì báo lỗi cũng chỉ nói về dòng của người gọi.
     await write(page, formula('close'));
     await saveAs(page, name);
     await addToChart(page);
@@ -474,7 +458,6 @@ test('opening a later version leaves the hidden one hidden', async ({ page, devi
     expect(ear.unread).toEqual([]);
     expect(ear.found(secret)).toEqual([]);
 
-    // Bản sửa của bản mở: nút ẩn khoá, và máy chủ cũng từ chối khi hỏi thẳng.
     const other = await newAccount();
     const second = await device();
     await signIn(second, other);
@@ -508,7 +491,7 @@ test('opening a later version leaves the hidden one hidden', async ({ page, devi
 
 const admin = () => {
     const { E2E_ADMIN_EMAIL: email, E2E_ADMIN_PASSWORD: password } = process.env;
-    // Không bỏ qua: thiếu tài khoản quản trị thì phần này chưa hề được thử.
+    // Không bỏ qua: thiếu tài khoản quản trị thì phần này chưa được thử.
     if (!email || !password) throw new Error('set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD');
     return { email, password };
 };
@@ -574,7 +557,6 @@ test('an administrator reads a hidden source with a reason, and the author is to
         'HTML',
     ]);
 
-    // Mở lại trang thì mã không còn, và chỗ nào khác cũng không giữ nó.
     const after = listen(page);
     await page.goto('/admin/protected');
     await expect(page.getByRole('row').filter({ hasText: slug }).first()).toBeVisible();
@@ -588,7 +570,6 @@ test('an administrator reads a hidden source with a reason, and the author is to
         );
         return items.map(({ bodyText }) => bodyText).find((text) => text.includes(reason)) ?? '';
     };
-    // Thư gọi chỉ báo bằng mã định danh; danh sách bài thì hiện tên, và liên kết tới mã đó.
     await expect.poll(letter, { timeout: 15_000 }).toContain(slug);
     expect(contains(await letter(), secret)).toBe(false);
 
@@ -651,7 +632,7 @@ test('without the formula service only hidden indicators wait, and Retry brings 
         name: slug,
     });
     const shown = await publishByApi(author, offsetFormula(0), { slug: openSlug, name: openSlug });
-    // Dịch vụ là của máy phát triển, nên không tắt nó: trả đúng câu backend trả khi nó không chạy.
+    // Không tắt dịch vụ của máy phát triển: trả đúng câu backend trả khi nó không chạy.
     await page.route(RUN, (route) =>
         route.fulfill({ status: 503, json: { code: 'RUNNER_UNAVAILABLE' } }),
     );

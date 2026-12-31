@@ -1,4 +1,3 @@
-/** Tên đọc được của mã máy ở trang quản trị. */
 import type { Locale } from '@core/i18n';
 import { pageVi, type PageCatalog } from '@core/i18n/page-vi';
 import { usePageTranslations } from '@core/i18n/page';

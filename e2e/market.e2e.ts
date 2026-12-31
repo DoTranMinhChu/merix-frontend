@@ -1,13 +1,12 @@
 import { expect, test, type Page } from '@playwright/test';
 
-// Trang Thị trường. Cần máy chủ có `/api/v1/market-board`; chạy ở cả hai project, riêng bấm tiêu đề
-// cột, bảng ngành và sao chỉ có trên máy tính.
+// Cần backend có `/api/v1/market-board`.
 
 const board = (page: Page) => page.locator('#board');
 /** Dòng ngoài ngành hay thẻ của địa chỉ có sẵn trong HTML nhưng ẩn. */
 const rows = (page: Page) => page.locator('.board-table tbody tr:not([hidden])');
 const tab = (page: Page, name: string) => page.getByRole('tab', { name, exact: true });
-/** Phần trăm hôm nay (hay cột khác) của mọi dòng đang hiện. */
+/** `n` tính từ 1. */
 const column = (page: Page, n: number) =>
     page
         .locator(`.board-table tbody tr td:nth-child(${n})`)
@@ -89,7 +88,6 @@ test('each tab keeps its own stocks in its own order', async ({ page }) => {
     expect(up.length).toBeLessThan(all);
     expect(Math.min(...up)).toBeGreaterThanOrEqual(0);
     expect(up).toEqual(sorted(up, -1));
-    // Mũi tên chuyển thẻ như mọi dãy thẻ.
     await tab(page, 'Tăng mạnh').press('ArrowRight');
     await expect(tab(page, 'Giảm mạnh')).toBeFocused();
     await expect(tab(page, 'Giảm mạnh')).toHaveAttribute('aria-selected', 'true');
@@ -112,7 +110,6 @@ test('a header sorts, and again turns it round', async ({ page }) => {
     for (const way of [-1, 1] as const) {
         const list = await known();
         const numbers = list.filter((n) => n !== null);
-        // Mã không có dự báo nằm cuối ở cả hai chiều.
         expect(list.slice(0, numbers.length)).toEqual(sorted(numbers, way));
         await head.getByRole('button').click();
     }
@@ -157,9 +154,7 @@ test('the watch tab shows the open list, stars change it', async ({ page }) => {
     await page.evaluate((v) => localStorage.setItem('merix.watchlists', v), JSON.stringify(lists));
     await page.goto('/?view=watchlist');
     await expect(rows(page).locator('th')).toHaveText(['FPT']);
-    // Chỉ số có thể nằm trong danh mục nhưng không có dòng trong bảng cổ phiếu.
     await expect(page.locator('#board-missing')).toContainText('VNINDEX');
-    // Điện thoại không có ô đếm, nên tên danh mục nằm ở đầu bảng.
     await expect(page.locator(wide(page) ? '#board-count' : '#board-list')).toHaveText(
         '1 mã trong danh mục “Riêng”',
     );
@@ -184,7 +179,6 @@ test('Back returns to the same tab, sector, order and place', async ({ page }) =
     const before = await rows(page).locator('th').allTextContents();
     await board(page).evaluate((el) => el.scrollTo(0, 640));
     const symbol = before[Math.floor((640 + 200) / (wide(page) ? 32 : 56))]!;
-    // Cả dòng bấm được, không riêng chữ của mã.
     const row = page.locator(`tr[data-s="${symbol}"]`);
     await row.click({ position: { x: (await row.boundingBox())!.width - 40, y: 16 } });
     await expect(page).toHaveURL(new RegExp(`/asset/${symbol}$`));

@@ -1,13 +1,3 @@
-/**
- * Test cho lớp admin.
- *
- * Ba thứ được kiểm ở đây, vì cả ba đều là chỗ mà một lỗi im lặng sẽ trụ lâu:
- *
- * 1. `JOB_TYPES` khớp `contracts/openapi.json` (sinh từ backend) — chép tay giữa nhiều nơi thì hai
- *    bên lệch mà test vẫn xanh.
- * 2. `safeRedirectPath` chặn open redirect.
- * 3. `jobNeedsAttention` đọc `stats` của job THÀNH CÔNG — phát hiện ADR-026.
- */
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -33,13 +23,7 @@ const OPENAPI = join(import.meta.dirname, '../../../contracts/openapi.json');
 
 const t = usePageTranslations('vi');
 
-/**
- * Các giá trị của một schema enum trong hợp đồng sinh từ backend (`contracts/openapi.json`).
- *
- * Đọc JSON đã parse thay vì tách dòng YAML: không còn chỗ nào để một gạch đầu dòng trong
- * `description` bị tính nhầm là giá trị enum. Thiếu schema thì ném lỗi chứ không trả mảng rỗng —
- * một phép đối chiếu với tập rỗng chỉ báo đỏ vì chính nó sai.
- */
+/** Thiếu schema thì ném lỗi: đối chiếu với tập rỗng không nói lên gì. */
 function enumValues(schemaName: string): string[] {
     const doc = JSON.parse(readFileSync(OPENAPI, 'utf8'));
     const schema = doc?.components?.schemas?.[schemaName];
@@ -51,7 +35,6 @@ function enumValues(schemaName: string): string[] {
     return schema.enum.map(String);
 }
 
-/** Tên thuộc tính của một schema trong hợp đồng; ném lỗi nếu schema không có. */
 function schemaProperties(schemaName: string): string[] {
     const doc = JSON.parse(readFileSync(OPENAPI, 'utf8'));
     const schema = doc?.components?.schemas?.[schemaName];
@@ -76,7 +59,7 @@ describe('trường mà trang admin ghi', () => {
             'updatedAt',
         ])
             expect(schemaProperties('AppUser')).toContain(field);
-        // Role goes through `user-roles` (self-change guard), not the generic update.
+        // `role` đi qua `user-roles`, nơi chặn tự đổi vai trò.
         expect(schemaProperties('UpdateAppUserInput')).not.toContain('role');
         expect(schemaProperties('SetRoleInput')).toContain('role');
     });
@@ -90,18 +73,16 @@ describe('JOB_TYPES', () => {
     it('khớp hai chiều với openapi.json', () => {
         const declared = enumValues('JobType');
         expect(declared.length).toBeGreaterThanOrEqual(10);
-        // Hai chiều: thiếu ở bên nào cũng là lệch hợp đồng.
         expect([...JOB_TYPES].sort()).toEqual([...declared].sort());
     });
 
     it('mỗi loại job đều có mô tả, ở mọi ngôn ngữ', () => {
-        // Một <option> chỉ có tên SCREAMING_SNAKE buộc người vận hành phải đoán.
         for (const locale of ['vi', 'en'] as const) {
             const translate = usePageTranslations(locale);
             for (const jobType of JOB_TYPES) {
                 const described = jobTypeDescription(translate, jobType);
                 expect(described, `${locale} thiếu mô tả cho ${jobType}`).toBeTruthy();
-                // Khoá thiếu thì `t` trả `undefined`; một mô tả bằng chính mã job là mô tả rỗng.
+                // Khoá thiếu thì `t` trả `undefined`.
                 expect(described).not.toBe(jobType);
             }
         }
@@ -129,7 +110,7 @@ describe('SourceRouteHealth', () => {
         const schema = doc?.components?.schemas?.SourceRouteHealth;
         if (!schema) throw new Error('thiếu schema SourceRouteHealth (chạy: npm run gen:contract)');
         const declared = Object.keys(schema.properties).sort();
-        // Một đối tượng đầy đủ theo kiểu TypeScript: thiếu hay thừa khoá đều là lỗi biên dịch.
+        // Kiểu `Record` đủ khoá: thiếu hay thừa khoá là lỗi biên dịch.
         const sample: Record<keyof SourceRouteHealth, true> = {
             sourceCode: true,
             capability: true,
@@ -265,7 +246,6 @@ function job(over: Partial<JobRun> = {}): JobRun {
 
 describe('jobNeedsAttention', () => {
     it('kêu lên khi job THÀNH CÔNG nhưng có mã lỗi — ADR-026', () => {
-        // Đúng hình dạng của sự cố thật: 1.754 mã, 1.433 lỗi, job vẫn SUCCEEDED.
         const c = jobNeedsAttention(
             t,
             job({ stats: { symbols: 1754, failed: 1433, inserted: 321 } }),
@@ -278,7 +258,6 @@ describe('jobNeedsAttention', () => {
     });
 
     it('không kêu thêm khi job đã FAILED', () => {
-        // Trạng thái FAILED đã đỏ sẵn; một cảnh báo vàng bên cạnh chỉ làm nhiễu.
         expect(jobNeedsAttention(t, job({ status: 'FAILED', stats: { failed: 9 } }))).toBeNull();
     });
 
@@ -287,7 +266,7 @@ describe('jobNeedsAttention', () => {
     });
 
     it('bỏ qua giá trị không phải số trong stats', () => {
-        // `stats` là JSON tự do; một chuỗi ở chỗ số không được thành "NaN mà lỗi".
+        // `stats` là JSON tự do: chuỗi ở chỗ số không được thành "NaN mã lỗi".
         expect(jobNeedsAttention(t, job({ stats: { failed: 'nhieu' } }))).toBeNull();
     });
 });
@@ -301,12 +280,10 @@ describe('isSameOrigin', () => {
     });
 
     it('từ chối Origin khác nguồn', () => {
-        // Đo được trước khi có hàm này: POST này đi qua và chạy handler.
         expect(isSameOrigin(req({ origin: 'https://site-gia.example' }), url)).toBe(false);
     });
 
     it('từ chối cùng host khác cổng hoặc khác scheme', () => {
-        // `url.origin` gồm cả scheme và cổng, nên hai trường hợp này khác nguồn.
         expect(isSameOrigin(req({ origin: 'http://localhost:4321' }), url)).toBe(false);
         expect(isSameOrigin(req({ origin: 'https://localhost:4322' }), url)).toBe(false);
     });
@@ -357,7 +334,7 @@ describe('monitor helpers', () => {
     });
 
     it('shows a date-only publish time as the Vietnam calendar date with a marker', () => {
-        // 00:00 ICT of 7 November is 17:00 UTC of 6 November.
+        // 00:00 giờ Việt Nam ngày 7/11 là 17:00 UTC ngày 6/11.
         expect(formatPublished('2026-11-06T17:00:00Z', false)).toEqual({
             text: '2026-11-07',
             dateOnly: true,

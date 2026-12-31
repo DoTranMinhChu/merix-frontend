@@ -90,7 +90,6 @@ describe('/admin/protected', () => {
         expect(html).toContain('@binh');
         expect(res.headers.get('Cache-Control')).toBe('no-store');
         expect(html).toContain('content="noindex, nofollow"');
-        // Đọc xong thì ô nhập trống: gửi lại phải là một lý do mới.
         expect(html).not.toContain(REASON);
         expect(html.indexOf('<pre')).toBeLessThan(html.indexOf('name="versionId"'));
         expect(html).toContain('data-submit-once="Đang đọc…"');
@@ -105,7 +104,6 @@ describe('/admin/protected', () => {
         expect(html).not.toContain('<pre');
         expect(leaked(html)).toBe(false);
         expect(res.headers.get('Cache-Control')).toBe('no-store');
-        // Liên kết trong sổ điền sẵn mã số, không điền lý do.
         expect(html).toContain('value="12"');
         expect(html).not.toContain(REASON);
         const odd = await page(null, { path: '/admin/protected?versionId=12abc' });
@@ -147,7 +145,6 @@ describe('/admin/protected', () => {
         const targets = [...html.matchAll(/(?:href|action|src|value)="([^"]*)"/g)].map((m) => m[1]);
         expect(targets.length).toBeGreaterThan(3);
         expect(targets.some(leaked)).toBe(false);
-        // Đúng một chỗ trên trang có mã nguồn: ô `<pre>`.
         expect(leaked(html.replace(/<pre[\s\S]*?<\/pre>/, ''))).toBe(false);
         expect(html).toContain('action="/admin/protected"');
     });
@@ -187,7 +184,7 @@ describe('/admin/protected', () => {
         expect(await refused(429, 'SOURCE_READ_LIMIT')).toMatch(/trong 24 giờ\.$/);
         const busy = await refused(429, 'RATE_LIMITED', { 'Retry-After': '7200' });
         expect(busy).not.toContain('5 lượt');
-        // Đứt giữa chừng: lượt đọc có thể đã vào sổ, đừng để người quản trị tưởng là chưa.
+        // Đứt giữa chừng: lượt đọc có thể đã vào sổ.
         expect(await refused(500, 'INTERNAL')).toContain('có thể đã được ghi');
         expect(await refused(500, 'INTERNAL', undefined, 'en')).toContain('may already');
     });

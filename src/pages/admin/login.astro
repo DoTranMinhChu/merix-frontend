@@ -1,8 +1,5 @@
 ---
-/**
- * Trang đăng nhập riêng của admin đã gộp vào trang đăng nhập chung; giữ đường cũ cho liên kết đã
- * lưu, kèm `next`.
- */
+/** Giữ đường cũ cho liên kết đã lưu. */
 import { localePath } from '@core/i18n';
 
 return Astro.redirect(localePath(Astro.locals.locale, '/account/sign-in') + Astro.url.search, 308);

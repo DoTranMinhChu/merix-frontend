@@ -38,13 +38,11 @@ import {
 } from './account';
 import { horizontalOverflow } from './overflow';
 
-// Tài khoản và đồng bộ qua giao diện thật (project `desktop`); mỗi `device()` là một máy khác.
-// Hai thẻ, mất mạng, kho đầy và nút Quay lại ở `account-sync.e2e.ts`.
+// Mỗi `device()` là một máy khác.
 
 test.describe.configure({ timeout: 90_000 });
 test.afterAll(forgetAccounts);
 
-/** Số mã trong danh mục mặc định của trình duyệt này. */
 const watching = (page: Page, count: number) =>
     expect
         .poll(async () => {
@@ -131,7 +129,6 @@ test('the account wins over the data of this browser, which is kept as a copy', 
     expect(saved.entries).toHaveLength(1);
     expect(saved.entries[0].value).toContain('VNM');
 
-    // Một cú nháy đúp không phải là hai lần đồng ý.
     await button(page, t('account.backupDelete')).dblclick();
     const confirm = button(page, t('account.backupDeleteConfirm'));
     await expect(confirm).toBeVisible();
@@ -189,7 +186,7 @@ test('the next account on the same browser starts without the data of the last o
     await expectWatched(page, []);
     expect(await wholeStorage(page)).not.toContain('SSI');
     expect((await stored(page, 'merix.localBackup')) ?? '').not.toContain('FPT');
-    // Một việc của chính người này lên tới máy chủ: mọi thứ gửi trước nó cũng đã tới.
+    // Việc này lên tới máy chủ thì mọi thứ gửi trước nó cũng đã tới.
     await addToWatchlist(page, 'VNM');
     await expect.poll(() => serverSymbols(second), SYNCED).toEqual(['VNM']);
     expect(await serverDrawings(second)).toBe(0);
@@ -201,7 +198,6 @@ test('wrong password, unverified email and the English page', async ({ page }) =
     for (let i = 0; i < 3; i++) {
         await fillSignIn(page, known.email, `sai ${known.password}`);
         await expect(page.locator('#form-error')).toHaveText(t('error.LOGIN_FAILED'));
-        // Email còn đó, mật khẩu thì không.
         await expect(field(page, t('auth.email'))).toHaveValue(known.email);
         await expect(field(page, t('auth.password'))).toHaveValue('');
     }
@@ -219,7 +215,7 @@ test('wrong password, unverified email and the English page', async ({ page }) =
     const before = await lastMailAt(unverified.email);
     expect(before).toBeDefined();
     await button(page, t('account.resend')).click();
-    // Câu trả lời giống nhau dù có gửi hay không: chỉ hộp thư nói được là đã gửi.
+    // Câu trả lời giống nhau dù có gửi hay không: chỉ hộp thư nói được.
     await expect(page.getByText(t('account.resent'))).toBeVisible();
     await expect.poll(() => lastMailAt(unverified.email), SYNCED).not.toBe(before);
 
@@ -240,7 +236,7 @@ test('a forgotten password is replaced through the mail', async ({ page, device 
 
     await openMailLink(page, acc.email, '/account/reset');
     const old = acc.password;
-    // Phiên riêng của test bị thu hồi cùng lúc: lần gọi sau đăng nhập lại bằng mật khẩu mới.
+    // Phiên riêng của test cũng bị thu hồi: lần gọi sau đăng nhập lại bằng mật khẩu mới.
     acc.password = `${old} mới`;
     acc.token = undefined;
     await field(page, t('account.newPassword')).fill(acc.password);
@@ -292,8 +288,7 @@ test('the layout of the account is there before the chart is drawn', async ({ pa
     await openChart(page);
     await pickRange(page, '1Y');
     await expect.poll(async () => rangeOf(await serverDoc(acc, 'workspace')), SYNCED).toBe('1Y');
-    // Lần mở đầu của một máy khác: kho trống, bố cục phải tới trước khi terminal đọc kho. Đồng hồ của
-    // trang đứng yên tới khi kéo xong, nên máy chậm không làm mức chờ 800 ms của terminal hết trước.
+    // Đồng hồ của trang đứng yên tới khi kéo xong: máy chậm không làm mức chờ 800 ms của terminal hết trước.
     await page.clock.install();
     await page.clock.pauseAt(Date.now() + 60_000);
     await page.evaluate(() => localStorage.clear());
@@ -331,7 +326,7 @@ test('a slow first pull offers a reload that applies the layout', async ({ page 
 
 test('a layout changed elsewhere is offered when the tab is shown again', async ({ page }) => {
     const acc = await newAccount();
-    // Đồng hồ giả từ trước khi trang chạy: chỉ kéo lại khi thẻ đã ẩn quá một phút.
+    // Chỉ kéo lại khi thẻ đã ẩn quá một phút.
     await page.clock.install();
     await signIn(page, acc);
     await openChart(page);
@@ -367,7 +362,6 @@ test('first chart frame under 1.5 s while signed in', async ({ page, request }) 
     await expect.poll(() => serverDrawings(acc), SYNCED).toBe(1);
     await expect.poll(async () => rangeOf(await serverDoc(acc, 'workspace')), SYNCED).toBe('1Y');
     await request.get('/api/market?kind=bars&symbol=FPT&limit=500');
-    // Máy mới của người này: phải kéo cả bố cục và hình vẽ trước khung đầu.
     await page.evaluate(() => localStorage.clear());
     await page.goto('/asset/FPT');
     const first = () =>
@@ -376,7 +370,6 @@ test('first chart frame under 1.5 s while signed in', async ({ page, request }) 
         );
     await expect.poll(first).not.toBeNull();
     const startTime = (await first())!;
-    // Khung đầu của một trang chưa nhận dữ liệu tài khoản không phải là khung cần đo.
     await expect(rangeButton(page, '1Y')).toHaveAttribute('aria-pressed', 'true');
     test.info().annotations.push({
         type: 'first-chart-frame-signed-in',

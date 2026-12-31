@@ -3,9 +3,6 @@ import { accountBox, forgetAccounts, newAccount, signIn, test } from './account'
 import { open, ready, seed, workspace } from './chart';
 import { horizontalOverflow } from './overflow';
 
-// Thanh trên gập nút vào "Thêm" (project `desktop`). Dựa trên broker_intelligence
-// `e2e/top-bar.e2e.ts` (`750b1eb`); viết lại cho MERIX: thứ tự ưu tiên của `PRIORITY` ở `TopBar`.
-
 const bar = (page: import('@playwright/test').Page) => page.locator('.top-bar');
 
 test.afterAll(forgetAccounts);
@@ -21,7 +18,6 @@ test('at 768 px nothing scrolls sideways and the layout is picked from More', as
     await expect(more).toBeVisible();
     await expect(bar(page).locator('.tb-item.folded').first()).toBeAttached();
     expect(await horizontalOverflow(page, '.top-bar')).toEqual([]);
-    // Nút đã gập không còn thấy trên thanh.
     await expect(bar(page).locator('.tb-item[data-tb="layout"]')).toHaveClass(/folded/);
     await expect(bar(page).locator('.tb-item[data-tb="layout"]')).toBeHidden();
 
@@ -42,10 +38,8 @@ test('at 1440 px no button is folded', async ({ page }) => {
     await expect(bar(page).locator('.tb-item.folded')).toHaveCount(0);
     const button = (name: string) => bar(page).getByRole('button', { name, exact: true });
     await expect(button('Lưới biểu đồ')).toBeVisible();
-    // Một biểu đồ thì không có gì để liên kết.
     await expect(button('Liên kết biểu đồ')).toHaveCount(0);
     expect(await horizontalOverflow(page, '.top-bar')).toEqual([]);
-    // "Thêm" chỉ còn các việc luôn ở đó, không có nút gập nào.
     await bar(page).getByRole('button', { name: 'Thao tác khác' }).click();
     const menu = page.getByRole('menu', { name: 'Thao tác khác' });
     await expect(menu.getByRole('menuitem')).toHaveText([
@@ -64,7 +58,6 @@ test('at 1440 px no button is folded', async ({ page }) => {
 });
 
 test('the account box never widens the site bar', async ({ page }) => {
-    // Một tài khoản, một lần đăng nhập và mười hai lần mở trang.
     test.setTimeout(90_000);
     const acc = await newAccount();
     for (const user of [null, acc]) {
@@ -73,7 +66,7 @@ test('the account box never widens the site bar', async ({ page }) => {
             await page.setViewportSize({ width, height: 900 });
             for (const path of ['/', '/asset/FPT']) {
                 await page.goto(path);
-                // Trang biểu đồ trên điện thoại chỉ có nút quay lại: tài khoản nằm ở thanh dưới của trang khác.
+                // Trang biểu đồ trên điện thoại chỉ có nút quay lại, không có ô tài khoản.
                 if (path === '/') await expect(accountBox(page)).toBeInViewport({ ratio: 1 });
                 else await expect(page.locator('header.top .back')).toBeInViewport({ ratio: 1 });
                 expect(

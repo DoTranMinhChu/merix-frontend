@@ -25,9 +25,7 @@ import {
 } from './chart';
 import { horizontalOverflow } from './overflow';
 
-// Đi lại trên biểu đồ, thang giá và khung tuỳ chỉnh (project `desktop`). Dựa trên broker_intelligence
-// `e2e/chart-navigation.e2e.ts` (`750b1eb`); viết lại cho MERIX: đọc DOM, CSV nến đang thấy và chữ
-// engine vẽ lên canvas, không có hook debug.
+// Đọc DOM, CSV nến đang thấy và chữ engine vẽ lên canvas; không có hook debug.
 
 test.beforeEach(async ({ page }) => {
     await page.addInitScript(textProbe);
@@ -36,7 +34,7 @@ test.beforeEach(async ({ page }) => {
 
 test('Alt+G pages back to 02/01/2015', async ({ page }) => {
     await open(page);
-    // Nghe sau khi trang đã sẵn sàng: trang lùi nào cũng là do Alt+G xin, không phải lượt tải đầu.
+    // Nghe sau khi trang đã sẵn sàng: mọi trang lùi đều do Alt+G xin.
     const before: string[] = [];
     page.on('request', (r) => {
         if (r.url().includes('kind=bars') && r.url().includes('before=')) before.push(r.url());
@@ -48,8 +46,7 @@ test('Alt+G pages back to 02/01/2015', async ({ page }) => {
     await dialog.getByRole('button', { name: 'Tới ngày' }).click();
     await expect(dialog).toHaveCount(0);
     expect(before.length).toBeGreaterThan(0);
-    // Nến giữa khung giá chính. 01–04/01/2015 là nghỉ Tết dương lịch, không có phiên 02/01/2015:
-    // giữa khung là phiên liền trước, 31/12/2014 (cả ở cửa sổ dữ liệu lẫn chú giải).
+    // 02/01/2015 không có phiên: giữa khung là phiên liền trước, 31/12/2014.
     await page.keyboard.press('Alt+D');
     await expect(page.locator('.data-window')).toBeVisible();
     await hover(page, 0.5);
@@ -120,7 +117,6 @@ test('% and log change the axis and survive a reload', async ({ page }) => {
             return ticks.length > 0 && !ticks.some((l) => l.endsWith('%'));
         })
         .toBe(true);
-    // FPT từ 2006: thang log đặt nhãn (chữ hay chỗ) khác thang tuyến tính trên cùng khoảng nhìn.
     await expect.poll(() => tickRows(page)).not.toEqual(linear);
     expect((await stored(page)).slots[0]!['scale']).toMatchObject({ mode: 'logarithmic' });
     await page.reload();
@@ -137,7 +133,6 @@ test('the price axis menu inverts the scale', async ({ page }) => {
     await expect.poll(async () => (await priceTicks(page)).length).toBeGreaterThan(2);
     const values = async () => (await priceTicks(page)).map(labelValue);
     const down = await values();
-    // Không đảo: giá giảm dần từ trên xuống.
     expect(down[0]!).toBeGreaterThan(down.at(-1)!);
     const host = (await cell(page).locator('.chart-host').boundingBox())!;
     await page.mouse.click(host.x + host.width - 20, host.y + host.height * 0.4, {
@@ -181,8 +176,7 @@ test('a 3M timeframe from "Khung khác" draws quarters and survives a reload', a
 test('the scale switches stay in view in the narrow cells of an eight grid at 1280 px', async ({
     page,
 }) => {
-    // Ô chừng 220 px, hẹp hơn cả thanh dưới: mốc cuộn ngang (thanh cuộn ẩn) nhưng %, log và "A"
-    // luôn thấy, cuộn tới đầu nào cũng vậy.
+    // Ô chừng 220 px, hẹp hơn cả thanh dưới.
     await page.setViewportSize({ width: 1280, height: 800 });
     await seed(page, {
         'merix.workspace': JSON.stringify({ version: 3, layout: 'eight' }),
@@ -201,7 +195,6 @@ test('the scale switches stay in view in the narrow cells of an eight grid at 12
             expect(cut, `slot ${slot}, scrolled to the ${end}`).toBe(false);
         }
     }
-    // Tab qua từng mốc tới nút lịch: mốc có tiêu điểm cuộn ra hẳn, không nằm dưới công tắc.
     const bar = cell(page, 0).locator('.range-bar');
     await bar.evaluate((el) => (el.scrollLeft = 0));
     const stops = bar.locator('.range-preset');
@@ -219,8 +212,7 @@ test('the scale switches stay in view in the narrow cells of an eight grid at 12
 });
 
 test('the full legend date fits the narrow cells of an eight grid', async ({ page }) => {
-    // Máy tính bảng dọc: lưới tám hai cột, khung giá mỗi ô vừa trên 360 px (`NARROW_PANE`), ô hẹp
-    // nhất còn hiện ngày ở dòng đầu.
+    // Khung giá mỗi ô vừa trên 360 px (`NARROW_PANE`): ô hẹp nhất còn hiện ngày ở dòng đầu.
     await page.setViewportSize({ width: 980, height: 1180 });
     await seed(page, {
         'merix.workspace': JSON.stringify({ version: 3, layout: 'eight' }),
@@ -234,8 +226,6 @@ test('the full legend date fits the narrow cells of an eight grid', async ({ pag
         expect(width).toBeLessThan(420);
         await expect(legendDate(page, slot)).toHaveText(/^\d{2}\/\d{2}\/\d{4}$/);
         expect(await horizontalOverflow(page, `[data-slot="${slot}"] .chart-legend`)).toEqual([]);
-        // Ngày đủ năm không thêm hàng: nó cùng hàng với mã, M C T Đ và % đổi không xuống quá hàng
-        // thứ hai. "Đóng cửa gốc" (chỉ khi giá đã điều chỉnh) được xuống hàng ba, có ngày hay không.
         const top = async (locator: Locator) => (await locator.boundingBox())!.y;
         const first = await top(header.locator('.chart-symbol'));
         expect(Math.abs((await top(legendDate(page, slot))) - first)).toBeLessThan(2);

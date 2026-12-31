@@ -1,9 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { DIACRITIC } from '../src/core/i18n/hardcoded';
 
-// Chỉ báo của terminal `/asset/[symbol]` trên máy tính (project `desktop`). Chỉ đọc DOM và
-// `localStorage`; kho dựng sẵn bằng `addInitScript`.
-
 const cell = (page: Page) => page.locator('[data-slot="0"]');
 const row = (page: Page, name: string) =>
     cell(page)
@@ -32,7 +29,7 @@ const stored = (page: Page) =>
 const ids = async (page: Page) =>
     (await stored(page)).slots[0]!.indicators.map((each) => each.defId);
 
-/** Ghi kho một lần trước lượt tải đầu; reload (cùng thẻ) giữ những gì trang đã ghi. */
+/** Ghi một lần trước lượt tải đầu; reload (cùng thẻ) giữ những gì trang đã ghi. */
 const seed = (page: Page, workspace: string) =>
     page.addInitScript((value) => {
         if (sessionStorage.getItem('seeded')) return;
@@ -49,7 +46,7 @@ const openBrowser = (page: Page, name = 'Chỉ báo') =>
     page.locator('.top-bar').getByRole('button', { name, exact: true }).click();
 const browser = (page: Page) => page.locator('.indicator-browser.dialog');
 
-/** Mở trình duyệt, thêm từng chỉ báo theo chữ tìm (Enter chọn dòng đầu), rồi đóng. */
+/** Enter chọn dòng đầu. */
 async function add(page: Page, ...queries: string[]) {
     await openBrowser(page);
     const search = browser(page).getByRole('combobox');
@@ -61,7 +58,6 @@ async function add(page: Page, ...queries: string[]) {
     await expect(browser(page)).toHaveCount(0);
 }
 
-/** Chờ trang yên (mọi trang nến, lớp chỉ báo tính lại) rồi mới xét lỗi console và lần ghi. */
 async function settled(page: Page) {
     await page.waitForLoadState('networkidle');
     await page.waitForTimeout(500);
@@ -117,9 +113,7 @@ test('broken storage opens', async ({ page }) => {
             .locator('.legend-row')
             .evaluateAll((rows) => rows.map((r) => r.getAttribute('data-id')));
     const raw = () => page.evaluate(() => localStorage.getItem('merix.workspace'));
-    // Review Focus 1: kiểu sai, giá trị ngoài miền, `defId` lạ, id trùng thật (cùng id, cùng
-    // `defId`), id không khớp `defId`, `__proto__`, hai Khối lượng, mục không phải đối tượng. Viết
-    // tay để `__proto__` là một khoá thật trong JSON.
+    // Viết tay để `__proto__` là một khoá thật trong JSON.
     const broken = `{"version":2,"layout":"single","slots":[{"symbol":"FPT","timeframe":"9Y","range":42,"indicators":[
             {"id":"vwap:a","defId":"vwap"},
             {"id":"sma:bad id","defId":"sma"},
@@ -148,9 +142,8 @@ test('broken storage opens', async ({ page }) => {
     await expect(row(page, 'RSI 14')).toHaveCount(1);
     await settled(page);
     expect(errors).toEqual([]);
-    // Đọc không ghi: kho giữ nguyên từng byte tới khi người dùng đổi gì đó.
     expect(await raw()).toBe(broken);
-    // Mọi mức đã lưu của `rsi:b` đều hỏng: RSI giữ mức của công thức, không thành danh sách rỗng.
+    // Mọi mức đã lưu của `rsi:b` đều hỏng: RSI giữ mức của công thức.
     await row(page, 'RSI 14').getByRole('button', { name: 'Cài đặt RSI 14' }).click();
     const settings = cell(page).locator('.indicator-settings');
     await settings.getByRole('tab', { name: 'Kiểu' }).click();
@@ -161,7 +154,6 @@ test('broken storage opens', async ({ page }) => {
     await expect(settings).toHaveCount(0);
     expect(await raw()).toBe(broken);
 
-    // 50 chỉ báo trong một ô: đọc tối đa 12, không lỗi, không ghi.
     const fifty = JSON.stringify({
         version: 2,
         layout: 'single',
@@ -232,7 +224,6 @@ test('hide, show and remove with undo', async ({ page }) => {
 });
 
 test('panes move and keep their height', async ({ page }) => {
-    // Đếm lần ghi `merix.workspace` (PF1: kéo thanh chia lưu đúng một lần).
     await page.addInitScript(() => {
         const w = window as unknown as { __writes: number };
         w.__writes = 0;
@@ -257,7 +248,7 @@ test('panes move and keep their height', async ({ page }) => {
 
     const rsiId = (await list()).find((each) => each.defId === 'rsi')!.id;
     const macdId = (await list()).find((each) => each.defId === 'macd')!.id;
-    // Khối chú giải của khung con đặt 4 px dưới đỉnh khung: đỉnh khung RSI là thanh chia MACD | RSI.
+    // Khối chú giải của khung con đặt 4 px dưới đỉnh khung.
     const top = async (id: string) =>
         (await cell(page).locator(`.pane-legend[data-pane="pane:${id}"]`).boundingBox())!.y - 4;
     const host = (await cell(page).locator('.chart-host').boundingBox())!;
@@ -270,7 +261,7 @@ test('panes move and keep their height', async ({ page }) => {
     await page.mouse.move(x, divider + 60, { steps: 12 });
     await page.mouse.up();
     await expect.poll(() => top(rsiId)).toBeGreaterThan(divider + 50);
-    // Lớp chỉ báo báo chiều cao 250 ms sau lần đổi cuối: chờ quá mốc đó.
+    // Lớp chỉ báo báo chiều cao 250 ms sau lần đổi cuối.
     await page.waitForTimeout(800);
     expect(await page.evaluate(() => (window as unknown as { __writes: number }).__writes)).toBe(1);
     const rsi = (await list()).find((each) => each.id === rsiId)!;
@@ -292,7 +283,6 @@ test('a set saves and applies with undo', async ({ page }) => {
     await expect(browser(page).getByRole('option', { name: /Bộ A/ })).toHaveCount(1);
     await page.keyboard.press('Escape');
     await expect(browser(page)).toHaveCount(0);
-    // Gỡ hết.
     for (const name of ['Khối lượng', 'SMA 20'])
         await cell(page)
             .getByRole('button', { name: `Gỡ bỏ ${name}` })
@@ -334,8 +324,7 @@ test('the browser and the settings are lazy', async ({ page }) => {
 
 test('Alt+I stays out of text fields', async ({ page }) => {
     await open(page);
-    // Đối chứng trước: ngoài ô nhập chữ thì Alt+I mở hộp. Chunk nạp chậm đã về, nên một lần mở
-    // nhầm ở dưới sẽ hiện ngay, không chờ tải.
+    // Đối chứng: ngoài ô nhập chữ thì Alt+I mở hộp. Chunk đã về, nên một lần mở nhầm ở dưới hiện ngay.
     await cell(page).locator('.chart-host').focus();
     await page.keyboard.press('Alt+I');
     await expect(browser(page)).toBeVisible();
@@ -345,8 +334,7 @@ test('Alt+I stays out of text fields', async ({ page }) => {
     const input = page.locator('.symbol-popover').getByRole('combobox');
     await expect(input).toBeFocused();
     await page.keyboard.press('Alt+I');
-    // Sự kiện đến sau: phím gõ tiếp vào đúng ô (Alt+I đã xử lý xong), rồi hai khung hình để
-    // Solid kịp dựng hộp nếu có mở nhầm.
+    // Phím sau đã vào ô tức là Alt+I đã xử lý xong; hai khung hình để Solid kịp dựng hộp nếu có mở nhầm.
     await page.keyboard.type('F');
     await expect(input).toHaveValue(/F$/);
     await page.evaluate(

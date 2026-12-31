@@ -51,7 +51,7 @@ const here = Astro.url.pathname.replace(/\/$/, '') || '/admin';
             {t('nav.skipToContent')}
         </a>
 
-        {/* `null`: trang quản trị không nói về phiên giá, khỏi hỏi ngày phiên. */}
+        {/* `null`: không hỏi ngày phiên. */}
         <SiteTopBar dataThrough={null} />
 
         <div class="admin-side">

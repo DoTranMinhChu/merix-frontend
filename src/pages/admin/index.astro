@@ -1,12 +1,4 @@
 ---
-/**
- * `/admin` — job và cảnh báo.
- *
- * # Trang này trả lời đúng một câu hỏi: "hệ thống có đang chạy đúng không?"
- *
- * Nên nó đặt ba thứ cạnh nhau: lần chạy job gần nhất, cảnh báo chưa xử lý, và một nút xếp job.
- * Không có biểu đồ; số đếm và màu sắc đọc nhanh hơn.
- */
 import { errorMessage } from '@core/i18n';
 import { formatCount, formatDateTime } from '@core/i18n/format';
 import { usePageTranslations } from '@core/i18n/page';
@@ -45,17 +37,15 @@ if (!token) return Astro.redirect(loginUrl(Astro.url, Astro.locals.locale), 303)
 const caller = { token, clientIp: Astro.clientAddress };
 
 let notice: { ok: boolean; text: string } | null = null;
-/** Bước xác nhận cho việc gỡ phân vùng khỏi cơ sở dữ liệu, cùng kiểu hai bước như ở trang Nguồn. */
 let pending: string | null = null;
 const POSITIVE = /^[1-9]\d{0,14}$/;
 
 if (Astro.request.method === 'POST') {
-    // Lớp thứ hai sau `SameSite=Lax`: một form POST khởi phát từ site khác không được xếp job.
+    // Lớp thứ hai sau `SameSite=Lax`.
     if (!isSameOrigin(Astro.request, Astro.url)) return rejectCrossOrigin();
 
     const form = await Astro.request.formData();
-    // Trang có hai hành động ghi. Phân biệt bằng trường tường minh, không suy ra từ việc trường
-    // nào có mặt — suy ra thì một form thiếu trường sẽ chạy nhầm hành động.
+    // Phân biệt hành động bằng trường tường minh: suy từ trường có mặt thì form thiếu trường chạy nhầm.
     const action = String(form.get('action') ?? '');
 
     if (action === 'ack') {
@@ -63,8 +53,6 @@ if (Astro.request.method === 'POST') {
         const code = String(form.get('code') ?? '').trim();
         const upTo = String(form.get('upToAlertId') ?? '');
 
-        // Backend từ chối body không có tiêu chí, nhưng từ chối luôn ở đây thì tiết kiệm một
-        // vòng gọi API và thông báo nói đúng ngữ cảnh của trang.
         // Nút của nhóm chỉ đóng tới cảnh báo mới nhất đã hiện: thiếu mốc đó thì không gửi.
         if (ids ? !POSITIVE.test(ids) : !(code && POSITIVE.test(upTo))) {
             notice = { ok: false, text: t('admin.alerts.noneSelected') };
@@ -96,8 +84,6 @@ if (Astro.request.method === 'POST') {
     } else {
         const jobType = String(form.get('jobType') ?? '');
 
-        // Kiem ca o day du backend cung kiem: gui mot gia tri khong co trong danh sach nghia la
-        // form bi sua tay, va tu choi ngay o SSR thi khong ton mot vong goi API.
         if (!(OFFERED as readonly string[]).includes(jobType)) {
             notice = { ok: false, text: t('admin.jobs.invalidType', jobType) };
         } else if (jobType === 'ARCHIVE_RAW_PAYLOADS' && form.get('confirm') !== 'yes') {
@@ -122,7 +108,7 @@ if (Astro.request.method === 'POST') {
                       }
                     : {
                           ok: true,
-                          // `created: false` KHÔNG phải lỗi — đó là chống trùng đang làm việc.
+                          // `created: false`: việc ấy đã nằm trong hàng đợi.
                           text: t(
                               'admin.jobs.alreadyEnqueued',
                               codeName(locale, 'jobType', res.data.jobType),
@@ -136,24 +122,13 @@ if (Astro.request.method === 'POST') {
 }
 
 /**
- * Cảnh báo được hỏi theo MỨC, không phải theo thời gian.
- *
- * Lần đầu trang này gọi `?limit=20&sort=createdAt:desc` rồi tự lọc phía client. Đo trên dữ liệu
- * thật: 20 dòng mới nhất toàn `INFO`, trang báo "20/20 cảnh báo", trong khi 137 cảnh báo
- * `WARNING` nằm ngoài cửa sổ đó. Một trang vận hành nói "mọi thứ ổn" trong khi không ổn là đúng
- * cái hỏng mà dự án này tồn tại để chống.
- *
- * Nên bây giờ: lọc `acknowledgedAt:isNull` + `needsAttention:eq:true` (CRITICAL, ERROR, WARNING)
- * ở server. Không dùng `severity:in:...`: backend không đọc được danh sách mức theo thứ tự thời
- * gian từ chỉ mục, nên phải đi qua mọi cảnh báo `INFO` chưa xác nhận; `needsAttention` là cột
- * sinh sẵn có chỉ mục riêng. Tổng số theo mức (cả `INFO` không hiện) đọc từ `open-counts`, số
- * chính xác mà backend giữ lúc ghi, thay vì `withTotal` đếm lại cả tập mỗi lần tải trang.
+ * Dùng `needsAttention` thay `severity:in:…`: cột sinh sẵn có chỉ mục, còn danh sách mức thì backend phải
+ * đi qua mọi cảnh báo `INFO`.
  */
 const SEVERE = 'filter=needsAttention:eq:true';
-// `isNull` camelCase theo ADR-019, giống mọi tên khác trong query string.
 const UNHANDLED = 'filter=acknowledgedAt:isNull';
 
-/** `?code=` liệt kê mọi cảnh báo đang mở của một mã. Chỉ nhận đúng dạng mã: nó đi vào bộ lọc. */
+/** Chỉ nhận đúng dạng mã: nó đi vào bộ lọc. */
 const asked = Astro.url.searchParams.get('code') ?? '';
 const only = /^[A-Z0-9_]{1,64}$/.test(asked) ? asked : null;
 const after = Astro.url.searchParams.get('after');
@@ -179,7 +154,6 @@ const [jobRes, groupRes, listRes, countsRes] = await Promise.all([
 
 const alertRes = (groupRes ?? listRes)!;
 
-// Token het han giua phien: xoa cookie roi bat dang nhap lai, thay vi hien mot trang trong.
 if (
     (jobRes?.kind === 'error' && jobRes.status === 401) ||
     (alertRes.kind === 'error' && alertRes.status === 401)
@@ -190,7 +164,6 @@ if (
 
 const jobs = jobRes?.kind === 'ok' ? jobRes.data.edges.map((e) => e.node) : [];
 
-/** Việc hỏng, hay chạy xong mà có vấn đề, đứng trên cùng; phần còn lại giữ thứ tự thời gian. */
 const troubled = (j: JobRun) => j.status === 'FAILED' || jobNeedsAttention(t, j) !== null;
 const ordered = [...jobs.filter(troubled), ...jobs.filter((j) => !troubled(j))];
 const troubledCount = jobs.filter(troubled).length;
@@ -258,7 +231,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
             <h2>{t('admin.alerts.heading')}</h2>
             {!only && (
                 <span class="end is-dim">
-                    {/* Con số là TỔNG, không phải số dòng đang hiện — nói "25" khi có 137 là nói sai. */}
+                    {/* Tổng số, không phải số dòng đang hiện. */}
                     {severeTotal !== null
                         ? t('admin.alerts.totalSevere', severeTotal)
                         : t(

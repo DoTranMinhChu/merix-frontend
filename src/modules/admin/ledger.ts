@@ -1,4 +1,3 @@
-/** Chữ của một dòng trong sổ ghi. */
 import type { AuditEntry } from '@core/api/protected';
 import type { Locale } from '@core/i18n';
 import { communityCatalog, communityT, type CommunityKey } from '@core/i18n/community';
@@ -7,7 +6,7 @@ import { usePageTranslations } from '@core/i18n/page';
 const ACTIONS = [
     'PUBLISH',
     'LISTING_CHANGED',
-    // Chỉ có trong dòng cũ: nay việc gỡ là một quyết định kiểm duyệt.
+    // Chỉ có trong dòng cũ.
     'REMOVAL_CHANGED',
     'SOURCE_READ',
     'RUN_SUMMARY',
@@ -26,7 +25,6 @@ const FIELDS = [
     'newParamsInAMinute',
 ] as const;
 const ROLES = ['user', 'moderator', 'admin'] as const;
-/** Nơi có chữ cho giá trị của từng trường mà phần cộng đồng ghi. */
 const COMMUNITY_VALUES: Record<string, string> = {
     action: 'moderation.did',
     targetKind: 'moderation.target',
@@ -40,7 +38,7 @@ const known = <T extends string>(list: readonly T[], value: unknown): value is T
 const communityText = (locale: Locale, key: string): string | null =>
     Object.hasOwn(communityCatalog[locale], key) ? communityT(locale)(key as CommunityKey) : null;
 
-/** Hành động lạ (backend mới hơn trang) giữ mã gốc: sổ không được giấu dòng nào. */
+/** Hành động lạ (backend mới hơn trang) giữ mã gốc. */
 export function actionLabel(locale: Locale, action: string): string {
     return known(ACTIONS, action)
         ? usePageTranslations(locale)(`admin.protected.action.${action}`)
@@ -67,7 +65,7 @@ function valueText(locale: Locale, field: string, value: unknown): string {
     return communityText(locale, `${COMMUNITY_VALUES[field]}.${value}`) ?? value;
 }
 
-/** `Tên: giá trị` mỗi trường một dòng. Phiên bản đã có cột riêng. */
+/** `version` đã có cột riêng. */
 export function detailLines(locale: Locale, entry: AuditEntry): string[] {
     return (
         Object.entries(entry.detail ?? {})

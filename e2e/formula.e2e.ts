@@ -16,9 +16,6 @@ import {
     saveAs,
 } from './formulas';
 
-// Viết công thức trên máy, chưa đăng nhập (project `desktop`): soạn, sửa lỗi, đưa lên biểu đồ, công
-// thức phá hoại, phát lại.
-
 const SMA = { id: 'sma:s', defId: 'sma' };
 
 test('a signed-out visitor writes a formula, fixes its error and keeps it on the chart', async ({
@@ -29,7 +26,7 @@ test('a signed-out visitor writes a formula, fixes its error and keeps it on the
     await openEditor(page);
     const code = codeBox(page);
     await code.fill('');
-    // Gõ từng phím, để danh sách gợi ý mở và đóng như khi người ta gõ thật.
+    // Gõ từng phím, để danh sách gợi ý mở và đóng như khi gõ thật.
     await code.pressSequentially(
         'indicator("EMA", overlay = true)\n' +
             'input length = int(10, title = "Length")\n' +
@@ -37,7 +34,6 @@ test('a signed-out visitor writes a formula, fixes its error and keeps it on the
     );
     const wrong = problems(page).getByRole('button', { name: /^Dòng 3, cột 17 / });
     await expect(wrong).toBeVisible();
-    // Bấm vào lỗi thì đúng chữ sai được chọn: gõ là thay nó.
     await wrong.click();
     await code.pressSequentially('length');
     await expect(editor(page).getByText(et('editor.noErrors'))).toBeVisible();
@@ -72,14 +68,13 @@ test('hostile formulas stop within 4 s and leave the chart and its other indicat
     page,
 }) => {
     test.setTimeout(90_000);
-    // "Tất cả": công thức chạy trên cả lịch sử, không phải vài tháng.
     await seed(page, { 'merix.workspace': workspace({ range: 'ALL', indicators: [SMA] }) });
     await open(page);
     await page.waitForLoadState('networkidle');
     await openEditor(page);
     for (const { source, why } of [
         { source: EXPONENTIAL, why: new RegExp(et('diag.FL2004')) },
-        // Số phép tính hay đồng hồ 2 giây hết trước là tuỳ máy nhanh hay chậm.
+        // Số phép tính hay đồng hồ 2 giây hết trước là tuỳ máy.
         { source: LONGEST, why: new RegExp(`${et('diag.FL4001')}|${et('diag.FL4004')}`) },
     ]) {
         const before = csvDates(await visibleCsv(page)).at(-1);
@@ -88,14 +83,12 @@ test('hostile formulas stop within 4 s and leave the chart and its other indicat
         const stopped = expect(problems(page).filter({ hasText: why }))
             .toBeVisible({ timeout: 4_000 })
             .then(() => Date.now() - start);
-        // Kéo ngay trong lúc nó đang chạy: phần nhìn thấy vẫn đổi.
         await drag(page, 200);
         console.log(`hostile formula stopped after ${await stopped} ms: ${why}`);
         expect(csvDates(await visibleCsv(page)).at(-1)).not.toBe(before);
         await hasNumber(page, 'SMA 20');
     }
 
-    // Đưa lên biểu đồ cũng vậy: dòng của nó nêu lý do, chỉ báo khác vẫn có số.
     await codeBox(page).fill(LONGEST);
     await addToChart(page);
     const field = editor(page).getByRole('textbox', { name: et('editor.name') });

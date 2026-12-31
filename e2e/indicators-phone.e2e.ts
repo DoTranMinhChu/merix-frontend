@@ -17,8 +17,6 @@ import {
 } from './formulas';
 import { frameText, horizontalOverflow } from './overflow';
 
-// Chỉ báo của terminal trên điện thoại (project `phone`: 390×844, cảm ứng).
-
 const cell = (page: Page) => page.locator('[data-slot="0"]');
 const drawer = (page: Page) => page.locator('.more-drawer');
 const scrollWidth = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth);
@@ -50,7 +48,6 @@ async function open(page: Page, workspace?: string) {
     await expect(cell(page)).toHaveAttribute('data-ready', 'true');
 }
 
-/** Chú giải điện thoại mặc định thu gọn: mở ra rồi bấm bánh răng của RSI. */
 async function openRsiSettings(page: Page) {
     await cell(page).locator('.legend-toggle').click();
     await cell(page).getByRole('button', { name: 'Cài đặt RSI 14' }).click();
@@ -105,7 +102,6 @@ test('the formula drawer opens from More, takes typing and saves', async ({ page
     expect(box.x).toBeGreaterThanOrEqual(0);
     expect(box.x + box.width).toBeLessThanOrEqual(390);
 
-    // Nháp ở thẻ "Của tôi" sau khi tải lại trang.
     await page.reload();
     await expect(cell(page)).toHaveAttribute('data-ready', 'true');
     await page.locator('nav.mobile-tab-bar [data-tab="indicators"]').click();
@@ -129,7 +125,6 @@ test('at 360 px a hidden indicator is added, read and published without scrollin
     const author = await newAccount();
     const slug = uniqueSlug();
     const name = `Sóng ngầm ${slug}`;
-    // Có trong thư viện: thêm nó từ ô tìm là việc của ca này.
     await publishByApi(author, offsetFormula(0), { slug, name }, undefined, 'PROTECTED');
     await page.setViewportSize({ width: 360, height: 740 });
     await open(page);

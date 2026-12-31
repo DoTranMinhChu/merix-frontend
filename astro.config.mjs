@@ -19,8 +19,8 @@ export default defineConfig({
     adapter: node({ mode: 'standalone' }),
     integrations: [solid()],
 
-    // Không khai tên máy được phép thì bản build coi mọi request là `http://localhost` không cổng,
-    // và mọi form POST từ trình duyệt bị 403 vì `Origin` không khớp.
+    // Không khai tên máy được phép thì `url.origin` là `http://localhost` không cổng: mọi form POST bị
+    // 403 vì `Origin` không khớp.
     security: {
         allowedDomains: [
             { hostname: 'localhost' },
@@ -30,7 +30,6 @@ export default defineConfig({
     },
 
     // Không dùng `i18n.fallback`: nó làm `/en/` render hai lần (một lần 404, một lần rewrite).
-    // `src/middleware.ts` rewrite `/en/…` sang trang mặc định một lần.
     i18n: {
         defaultLocale: 'vi',
         locales: ['vi', 'en'],
@@ -42,8 +41,7 @@ export default defineConfig({
     vite: {
         plugins: [tailwindcss()],
         build: {
-            // Astro nhúng script dưới 4 kB thẳng vào HTML, và CSP (`script-src 'self'`) chặn nó mà
-            // không báo gì trên trang. `undefined`: tài nguyên khác giữ cách mặc định.
+            // Astro nhúng script dưới 4 kB thẳng vào HTML, và CSP (`script-src 'self'`) chặn nó mà không báo gì.
             assetsInlineLimit: (file) => (file.endsWith('.js') ? false : undefined),
         },
         resolve: {
@@ -52,7 +50,6 @@ export default defineConfig({
                 '@core': '/src/core',
                 '@layouts': '/src/layouts',
                 '@modules': '/src/modules',
-                // Package dùng mã nguồn trực tiếp, Vite tự biên dịch; chưa có bản `dist`.
                 '@merix/analysis': '/packages/analysis/src/index.ts',
                 '@merix/chart': '/packages/chart/src/index.ts',
                 '@merix/formula': '/packages/formula/src/index.ts',

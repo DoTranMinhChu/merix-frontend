@@ -3,11 +3,9 @@ import { expect, test, type Page } from '@playwright/test';
 import { DIACRITIC } from '../src/core/i18n/hardcoded';
 import { searchSymbol, showWatchlist } from './chart';
 
-// Terminal `/asset/[symbol]` trên máy tính (project `desktop`). Chỉ đọc DOM và `localStorage`.
-
 const ready = (page: Page) => page.locator('[data-slot][data-ready="true"]');
 
-/** Đặt sẵn khoá lưu trước khi trang chạy script. */
+/** Trước khi trang chạy script. */
 const seed = (page: Page, items: Record<string, string>) =>
     page.addInitScript((entries) => {
         for (const [key, value] of Object.entries(entries)) localStorage.setItem(key, value);
@@ -75,7 +73,7 @@ test('linked crosshair', async ({ page }) => {
         page.locator(`[data-slot="${slot}"] .chart-header .chart-meta`).nth(1);
     const last = await date(0).textContent();
     const box = (await page.locator('[data-slot="0"] .chart-host').boundingBox())!;
-    // Giữa bên trái: một nến cũ, ngày khác nến cuối, để phép so có nghĩa.
+    // Một nến cũ, ngày khác nến cuối, để phép so có nghĩa.
     await page.mouse.move(box.x + box.width * 0.3, box.y + box.height / 2);
     await expect(date(0)).not.toHaveText(last!);
     await expect(date(1)).toHaveText((await date(0).textContent())!);
@@ -95,8 +93,7 @@ test('corrupt storage opens defaults', async ({ page }) => {
     await page.goto('/asset/FPT');
     await expect(ready(page)).toHaveCount(1);
     await expect(page.locator('.facts .watch')).toHaveAttribute('aria-pressed', 'true');
-    // Khoá mới hỏng: danh mục từ khoá cũ chỉ nằm trong bộ nhớ; không khoá nào bị ghi đè hay xoá
-    // chỉ vì vừa đọc (quyết định ở task 3).
+    // Khoá mới hỏng: danh mục từ khoá cũ chỉ nằm trong bộ nhớ, không khoá nào bị ghi hay xoá vì vừa đọc.
     const stored = await page.evaluate(() => [
         localStorage.getItem('merix.workspace'),
         localStorage.getItem('merix.watchlists'),
@@ -117,8 +114,8 @@ test('home star reaches the terminal', async ({ page }) => {
     await expect(page.locator('.watchlist-row .ticker', { hasText: symbol })).toHaveCount(1);
 });
 
-// Trang ngủ trong bfcache thì lỡ sự kiện `storage`; ghi thẳng trong cùng thẻ cũng không phát sự
-// kiện, nên đây là cách dựng lại tình huống đó.
+// Trang ngủ trong bfcache lỡ sự kiện `storage`; ghi thẳng trong cùng thẻ cũng không phát sự kiện, nên
+// đây là cách dựng lại tình huống đó.
 const DEFAULT_LIST = (symbols: string[]) =>
     JSON.stringify({
         version: 1,
@@ -165,7 +162,7 @@ test('the narrowest watchlist has no overlapping numbers', async ({ page }) => {
     });
     await page.goto('/asset/FPT');
     await expect(page.locator('.watchlist-row .num').first()).not.toHaveText('–');
-    // Chữ của mỗi ô (không phải hộp của ô: số căn phải tràn sang trái khi chật) không chạm chữ ô bên.
+    // So chữ, không so hộp của ô: số căn phải tràn sang trái khi chật.
     const clashes = await page.locator('.watchlist-head, .watchlist-row').evaluateAll((rows) =>
         rows.flatMap((row, i) => {
             const spans = [...row.children].map((cell) => {
@@ -178,7 +175,6 @@ test('the narrowest watchlist has no overlapping numbers', async ({ page }) => {
         }),
     );
     expect(clashes).toEqual([]);
-    // Tiêu đề cột đọc trọn, không bị cắt thành "Thay đ…".
     const cut = await page
         .locator('.watchlist-sort')
         .evaluateAll((heads) =>
@@ -190,7 +186,7 @@ test('the narrowest watchlist has no overlapping numbers', async ({ page }) => {
 test('unknown symbol', async ({ page }) => {
     const res = await page.goto('/asset/NOPE123');
     expect(res!.status()).toBe(404);
-    // Trong khối báo lỗi, không phải mục "Biểu đồ" của thanh điều hướng (cùng href).
+    // Thanh điều hướng cũng có liên kết cùng href.
     await expect(page.locator('.chart-missing a[href="/asset/VNINDEX"]')).toHaveCount(1);
 });
 
@@ -198,7 +194,7 @@ test('english', async ({ page }) => {
     await page.goto('/en/asset/FPT');
     await expect(page.locator('html')).toHaveAttribute('lang', 'en');
     await expect(ready(page)).toHaveCount(1);
-    // Tên công ty là dữ liệu của API (chỉ có tiếng Việt), không phải chữ của terminal: bỏ ra.
+    // Tên công ty là dữ liệu của API, chỉ có tiếng Việt.
     const bar = await page.locator('.top-bar').evaluate((el: HTMLElement) => {
         const name = el.querySelector<HTMLElement>('.symbol-name')?.innerText ?? '';
         return el.innerText.replace(name, '');

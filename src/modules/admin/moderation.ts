@@ -1,4 +1,3 @@
-/** Luật của trang kiểm duyệt: đọc biểu mẫu, và biết việc nào đang làm được. */
 import type { CommunityKey } from '@core/i18n/community';
 import {
     ACTIONS,
@@ -17,7 +16,7 @@ const isId = (text: string) => /^[1-9]\d{0,18}$/.test(text);
 const known = <T extends string>(list: readonly T[], value: string): value is T =>
     (list as readonly string[]).includes(value);
 
-/** Cùng luật với `check_decision_note` của backend, để người gõ biết sai ở đâu. */
+/** Cùng luật với `check_decision_note` của backend. */
 function noteError(note: string): CommunityKey | null {
     if ([...note].length > NOTE_MAX) return 'moderation.noteTooLong';
     if (hasHidden(note, true)) return 'moderation.noteHidden';
@@ -31,7 +30,7 @@ export function decisionInput(form: FormData): { input: DecisionInput } | { erro
     if (!isId(caseId) || !known(ACTIONS, action) || (last && !isId(last)))
         return { errors: { form: 'moderation.invalid' } };
 
-    // Luật còn chọn từ trước không được thành lý do của việc khôi phục hay bỏ qua.
+    // Luật còn chọn từ trước không được gửi kèm khôi phục hay bỏ qua.
     const harms = action === 'HIDE' || action === 'LOCK';
     const picked = text('rule');
     const rule = harms && known(RULES, picked) ? picked : null;
@@ -48,7 +47,7 @@ export function decisionInput(form: FormData): { input: DecisionInput } | { erro
 
 /**
  * Quyết định mới nhất của vụ, khi nó là của chính người này và mới hơn lúc mở biểu mẫu. `sent`: chính
- * lần gửi này (tải lại trang, bấm đúp, câu trả lời trước bị mất). `other`: ghi ở một thẻ khác.
+ * lần gửi này (tải lại trang, bấm đúp); `other`: ghi ở một thẻ khác.
  */
 export function ownDecision(
     view: CaseView,
@@ -64,14 +63,13 @@ export function ownDecision(
 
 export interface Viewer {
     admin: boolean;
-    /** Tên người dùng của người đang xem; `null` khi chưa biết, backend vẫn từ chối. */
+    /** `null` khi chưa biết; backend vẫn từ chối. */
     handle: string | null;
 }
 
-/** Bình luận đã xoá không còn chữ nào để ẩn hay khôi phục. */
 const isGone = ({ target, targetKind }: CaseView) => targetKind === 'COMMENT' && !target.text;
 
-/** Vì sao người này không làm được việc mà vụ còn cần, bằng mã lỗi của backend. */
+/** Mã lỗi của backend cho những việc người này không làm được. */
 export function refusals(view: CaseView, viewer: Viewer): string[] {
     const { owner, target } = view;
     if (owner.handle === viewer.handle) return ['CANNOT_MODERATE_SELF'];
@@ -83,10 +81,6 @@ export function refusals(view: CaseView, viewer: Viewer): string[] {
     ];
 }
 
-/**
- * Quản trị viên khoá lại được tài khoản mà người kiểm duyệt đã khoá, để từ đó chỉ quản trị viên mở được.
- * Không có thư thứ hai.
- */
 export const takesLockOver = ({ owner }: CaseView, viewer: Viewer): boolean =>
     viewer.admin && owner.locked && !owner.lockedByAdmin;
 
@@ -107,7 +101,7 @@ export function possibleActions(view: CaseView, viewer: Viewer): Action[] {
     return ACTIONS.filter((action) => can[action]);
 }
 
-/** Bản chụp lúc báo cáo, mỗi bản một lần, bỏ bản giống hiện tại. Dòng đầu là tên. */
+/** Mỗi bản chụp một lần, bỏ bản giống hiện tại. Dòng đầu là tên. */
 export function oldSnapshots(view: CaseView): (string | null)[] {
     const { target, targetKind, owner } = view;
     // Bản chụp của bình luận mang tên người viết; của chỉ báo thì có cả số phiên bản.

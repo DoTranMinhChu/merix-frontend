@@ -4,11 +4,8 @@ import { communityT } from '../src/core/i18n/community';
 import { setHidden, signIn, t, type TestAccount } from './account';
 import { offsetFormula, publishByApi, uniqueSlug } from './formulas';
 
-// Helper của các spec cộng đồng: trang chỉ báo, bình luận, chuông, kiểm duyệt.
-
 export const ct = communityT('vi');
 
-/** Đăng một chỉ báo mở; tên có mã định danh để tìm được. */
 export async function newIndicator(acc: TestAccount, title = 'Đường') {
     const slug = uniqueSlug();
     const name = `${title} ${slug}`;
@@ -16,17 +13,15 @@ export async function newIndicator(acc: TestAccount, title = 'Đường') {
     return { slug, name, indicatorId, path: `/indicator/${slug}` };
 }
 
-/** Khung của bình luận hay câu trả lời có chữ này (chữ trong ô sửa không tính). */
+/** Chữ trong ô sửa không tính. */
 export const comment = (page: Page, text: string) =>
     page
         .locator('article.comment')
         .filter({ has: page.locator('.rich-text').filter({ hasText: text }) });
 
-/** Mở phần xổ `name` (Trả lời, Sửa, Xoá, Báo cáo…) của một khung. */
 export const unfold = (item: Locator | Page, name: string) =>
     item.locator('summary').filter({ hasText: name }).click();
 
-/** Gửi một bình luận gốc từ trang chỉ báo đang mở. */
 export async function say(page: Page, text: string): Promise<void> {
     await page.getByLabel(ct('comment.write')).fill(text);
     await page.getByRole('button', { name: ct('comment.send') }).click();
@@ -38,12 +33,11 @@ export const likeButton = (page: Page) =>
 
 export const bell = (page: Page) => page.locator('header.top a.bell');
 
-/** Chuông hỏi lại số khi người ta quay lại thẻ; việc báo chạy nền nên có thể phải hỏi vài lần. */
+/** Chuông chỉ hỏi lại khi người ta quay lại thẻ, và việc báo chạy nền: có thể phải hỏi vài lần. */
 export async function bellShows(page: Page, count: number): Promise<void> {
     await expect(async () => {
         await setHidden(page, false);
-        // Sau một lượt hỏi hỏng chuông im ít nhất một phút: câu báo lỗi phải nói điều đó, không đổ cho
-        // thông báo.
+        // Sau một lượt hỏi hỏng chuông im ít nhất một phút: câu báo lỗi phải nói điều đó.
         const at = await page.evaluate(
             () => JSON.parse(sessionStorage.getItem('merix.unread') ?? 'null')?.at ?? 0,
         );
@@ -60,7 +54,7 @@ export async function bellIsQuiet(page: Page): Promise<void> {
     await expect(bell(page).locator('[data-count]')).toBeHidden();
 }
 
-/** Mọi chữ của trang, gồm tên cho trình đọc màn hình; tên ngôn ngữ kia viết bằng tiếng của nó. */
+/** Gồm tên cho trình đọc màn hình; bỏ tên ngôn ngữ kia, vì nó viết bằng tiếng của nó. */
 export const allWords = (page: Page): Promise<string> =>
     page.evaluate(() => {
         const copy = document.body.cloneNode(true) as HTMLElement;
@@ -71,11 +65,9 @@ export const allWords = (page: Page): Promise<string> =>
         return [document.title, copy.textContent, ...named].join('\n');
     });
 
-// ── Kiểm duyệt ────────────────────────────────────────────────────────────────────────────────
-
 export async function signInAdmin(page: Page): Promise<void> {
     const { E2E_ADMIN_EMAIL: email, E2E_ADMIN_PASSWORD: password } = process.env;
-    // Không bỏ qua: thiếu tài khoản quản trị thì kiểm duyệt chưa hề được thử.
+    // Không bỏ qua: thiếu tài khoản quản trị thì kiểm duyệt chưa được thử.
     if (!email || !password) throw new Error('set E2E_ADMIN_EMAIL and E2E_ADMIN_PASSWORD');
     await page.goto('/account/sign-in');
     await page.getByLabel(t('auth.email'), { exact: true }).fill(email);
@@ -87,7 +79,7 @@ export async function signInAdmin(page: Page): Promise<void> {
     await expect(page).toHaveURL(/\/account$/);
 }
 
-/** Đổi vai trò trên `/admin/users`. Người đó phải đăng nhập lại thì vai trò mới có hiệu lực. */
+/** Người đó phải đăng nhập lại thì vai trò mới có hiệu lực. */
 export async function makeModerator(adminPage: Page, handle: string): Promise<void> {
     await adminPage.goto(`/admin/users?q=${handle}`);
     const row = adminPage.locator('tbody tr').filter({ hasText: `@${handle}` });
@@ -98,13 +90,12 @@ export async function makeModerator(adminPage: Page, handle: string): Promise<vo
     );
 }
 
-/** Một người kiểm duyệt mới, đã đăng nhập ở `page`. `adminPage` đã đăng nhập bằng quản trị viên. */
+/** `adminPage` đã đăng nhập bằng quản trị viên. */
 export async function signInModerator(page: Page, adminPage: Page, acc: TestAccount) {
     await makeModerator(adminPage, acc.handle);
     await signIn(page, acc);
 }
 
-/** Báo cáo từ trang đang mở; `where` là khung chứa nút báo cáo. */
 export async function report(where: Locator | Page, summary: string, note = ''): Promise<void> {
     await unfold(where, summary);
     const form = where.locator('form[data-path="reports"]').filter({ visible: true });
@@ -114,7 +105,7 @@ export async function report(where: Locator | Page, summary: string, note = ''):
     await expect(where.getByRole('status')).toHaveText(ct('report.sent'));
 }
 
-/** Khung của vụ có `text` trên trang kiểm duyệt; qua từng trang của hàng đợi tới khi thấy. */
+/** Qua từng trang của hàng đợi tới khi thấy. */
 export async function openCase(
     page: Page,
     text: string,
@@ -134,7 +125,6 @@ export async function openCase(
 export const caseOf = (page: Page, text: string) =>
     page.locator('section[aria-labelledby^="case-"]').filter({ hasText: text });
 
-/** Bấm một quyết định trong khung của vụ, rồi chờ trang nói đã ghi. */
 export async function decide(
     view: Locator,
     action: Action,
@@ -150,6 +140,5 @@ export async function decide(
     );
 }
 
-/** Ẩn chỉ báo của vụ đang mở; tên của nó có mã định danh. */
 export const hideIndicator = async (moderatorPage: Page, slug: string, note = '') =>
     decide(await openCase(moderatorPage, slug), 'HIDE', { note });

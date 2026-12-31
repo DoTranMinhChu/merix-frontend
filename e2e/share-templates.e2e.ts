@@ -1,10 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 import { cell, open, ready, seed, stored, intervalButton, pickInterval } from './chart';
 
-// Liên kết chia sẻ và mẫu biểu đồ (project `desktop`). Dựa trên broker_intelligence
-// `e2e/layouts.e2e.ts` và `e2e/library.e2e.ts` (`750b1eb`); viết lại cho MERIX: liên kết
-// `#view=1.…`, mẫu ở `merix.workspace` riêng (`merix.chartTemplates`).
-
 const SLOTS = [
     {
         symbol: 'FPT',
@@ -20,7 +16,7 @@ const SLOTS = [
 const legendNames = (page: Page, slot: number) =>
     cell(page, slot).locator('.legend-row:not(.compare-row) .legend-name');
 
-/** Mở lưới bốn `SLOTS` rồi chép liên kết của nó từ menu "Thêm"; trả URL trong bộ nhớ tạm. */
+/** Trả URL trong bộ nhớ tạm. */
 async function copyQuadLink(page: Page): Promise<string> {
     await page.context().grantPermissions(['clipboard-read', 'clipboard-write']);
     await seed(page, {
@@ -28,7 +24,6 @@ async function copyQuadLink(page: Page): Promise<string> {
     });
     await open(page, '/asset/FPT', 4);
     await expect(cell(page).locator('.compare-row[data-symbol="VNINDEX"]')).toHaveCount(1);
-    // "Sao chép liên kết" chỉ có trong menu "Thêm" (task 12).
     await page.locator('.top-bar').getByRole('button', { name: 'Thao tác khác' }).click();
     await page.getByRole('menuitem', { name: 'Sao chép liên kết' }).click();
     await expect(page.locator('.terminal-notices')).toContainText('Đã sao chép liên kết');
@@ -67,8 +62,7 @@ test('a copied link opens the same quad in an empty browser, and undo gives the 
     expect(ws.slots[0]!['compare']).toEqual([{ symbol: 'VNINDEX' }]);
     expect(ws.slots[3]!['timeframe']).toBe('1W');
 
-    // Hoàn tác: về kho đã lưu trước khi mở liên kết. Kho trống nên là mặc định: một ô, mã mặc định
-    // (không phải mã trên URL của liên kết, quyết định của task 9).
+    // Kho trống trước khi mở liên kết, nên hoàn tác về mặc định chứ không về mã trên URL.
     await undoLink(fresh);
     await expect(fresh.locator('[data-slot]')).toHaveCount(1);
     await expect(ready(fresh)).toHaveCount(1);
@@ -88,7 +82,7 @@ test('undo after a link gives back the store that was there, not the defaults', 
     browser,
 }) => {
     const url = await copyQuadLink(page);
-    // Trình duyệt kia đã có kho riêng: một ô MWG, khung tuần, MACD; khác hẳn mặc định và liên kết.
+    // Kho riêng khác hẳn mặc định và liên kết.
     const context = await browser.newContext({ locale: 'vi-VN' });
     const fresh = await context.newPage();
     const prior = {
@@ -146,7 +140,6 @@ test('a saved template applies timeframe, type and indicators but keeps the symb
         JSON.parse((await page.evaluate(() => localStorage.getItem('merix.chartTemplates')))!),
     ).toMatchObject({ version: 1, templates: [{ name: 'Tuần HA', timeframe: '1W' }] });
 
-    // Sang mã khác, về nến ngày, kiểu thường, không chỉ báo.
     await page.locator('.top-bar .symbol-select').click();
     const input = page.locator('.symbol-popover').getByRole('combobox');
     await input.fill('HPG');

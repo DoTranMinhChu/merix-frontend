@@ -114,13 +114,12 @@ async function render(
     const html = (await res.text())
         .replace(/\s+data-astro-[\w-]+(="[^"]*")?/g, '')
         .replace(/<!--[\s\S]*?-->/g, '')
-        // Thanh đầu trang và thanh dưới dùng chung: các ca ở đây nói về khu quản trị.
+        // Bỏ thanh đầu trang và thanh dưới dùng chung.
         .replace(/<header class="top">[\s\S]*?<\/header>/, '')
         .replace(/<nav class="tabbar"[\s\S]*?<\/nav>/, '');
     return { res, html, text: words(html) };
 }
 
-/** Chữ người đọc thấy. */
 const words = (html: string) =>
     html
         .replace(/<[^>]*>/g, ' ')
@@ -152,7 +151,6 @@ function page(form: Record<string, string> | null, setup: Setup = {}) {
     return render(Moderation, setup.path ?? '/admin/moderation', form, setup);
 }
 const decided = () => calls.filter((c) => c.sent === 'POST decisions').map((c) => c.body);
-/** Các nút quyết định, theo thứ tự. */
 const buttons = (html: string) =>
     [...html.matchAll(/<button[^>]*name="action"[^>]*value="([A-Z]+)"/g)].map((m) => m[1]);
 const alertOf = (html: string) =>
@@ -211,7 +209,6 @@ describe('decisionInput', () => {
         expect(decisionInput(form({ ...typed, confirm: 'on' }))).toMatchObject({
             input: { action: 'LOCK', rule: 'SPAM' },
         });
-        // Thiếu cả hai thì nói cả hai trong một lần.
         expect(decisionInput(form(act('LOCK')))).toEqual({
             errors: { rule: 'moderation.ruleMissing', confirm: 'moderation.confirmMissing' },
         });
@@ -277,7 +274,6 @@ describe('/admin/moderation', () => {
         expect(await refused(403, 'CANNOT_MODERATE_SELF')).toContain('của chính mình');
         expect(await refused(403, 'FORBIDDEN')).toBe('Không đủ quyền.');
         expect(await refused(429, 'RATE_LIMITED', { 'Retry-After': '120' })).toContain('2 phút');
-        // Không biết đã ghi hay chưa thì nói ra.
         expect(await refused(500, 'INTERNAL')).toContain('có thể đã được ghi');
     });
 
@@ -306,7 +302,6 @@ describe('/admin/moderation', () => {
                 }),
             ],
         });
-        // Vụ đã sang thẻ kia: vẫn tìm ra.
         const { html, text } = await page(
             act('LOCK', { note: 'Chưa gửi', rule: 'SCAM', confirm: 'on' }),
             {
@@ -323,7 +318,6 @@ describe('/admin/moderation', () => {
         expect(html).toMatch(/name="lastDecisionId" value="77"/);
         expect(buttons(html)).toEqual(['RESTORE', 'HIDE', 'LOCK', 'DISMISS']);
 
-        // Không còn nút nào, hay không còn thấy vụ: ghi chú vẫn không mất.
         for (const closed of [[view({ closedAt: '2026-12-29T03:00:00Z' })], []]) {
             const gone = await page(act('HIDE', { note: 'Chưa <gửi>', rule: 'SCAM' }), {
                 closed,
@@ -336,7 +330,7 @@ describe('/admin/moderation', () => {
     });
 
     it('the own decision is recorded, also when the answer says otherwise', async () => {
-        // F5, bấm đúp khi không có JavaScript: lần gửi thứ hai gặp quyết định của lần đầu.
+        // F5 hay bấm đúp: lần gửi thứ hai gặp quyết định của lần đầu.
         const changed = { status: 409, body: { code: 'CASE_CHANGED' } };
         const lost = { status: 502, body: { code: 'BAD_GATEWAY' } };
         const sent = act('HIDE', { note: 'Một\r\nhai ', rule: 'SCAM', lastDecisionId: '70' });
@@ -353,7 +347,6 @@ describe('/admin/moderation', () => {
             expect(statusOf(html)).toBe('Đã ẩn. Đã ghi quyết định.');
             expect(html).not.toContain('role="alert"');
             expect(text).toContain('Vụ vừa xử lý');
-            // Ghi chú của lượt ẩn không được thành ghi chú của lượt khôi phục.
             expect(noteIn(html)).toBe('');
         }
         const other = { handle: 'an', displayName: 'An' };
@@ -370,7 +363,6 @@ describe('/admin/moderation', () => {
             expect(alertOf(html), JSON.stringify(over)).toContain(says);
             expect(noteIn(html)).toBe('Một\r\nhai ');
         }
-        // Không đọc lại được vụ: không nói ghi chú đã hay chưa được ghi.
         const unknown = await page(sent, { decide: lost });
         expect(unknown.text).toContain('Ghi chú bạn đã gõ Một hai');
     });
@@ -404,7 +396,6 @@ describe('/admin/moderation', () => {
         expect(text).toContain('cùng công thức');
         expect(html).toContain('href="/indicator/song_lon_2"');
         expect(html).toContain('Hull &lt;đẹp&gt;');
-        // Ghi xong thì ô nhập trống.
         expect(noteIn(html)).toBe('');
         expect(buttons(html)).toEqual(['RESTORE', 'HIDE', 'LOCK', 'DISMISS']);
     });
@@ -483,7 +474,6 @@ describe('/admin/moderation', () => {
         expect(html).toContain('&lt;script&gt;alert(2)&lt;/script&gt;');
         expect(html).not.toContain('<script>alert(2)');
         expect(html).not.toContain('<img src=x');
-        // Không thành liên kết: người kiểm duyệt không bấm nhầm.
         expect(html).not.toContain('href="https://bay.test');
         expect(text).toContain('https://bay.test/x');
         expect(html).not.toContain('\u{202e}');
@@ -505,7 +495,6 @@ describe('/admin/moderation', () => {
         });
         expect(text.split('Nội dung lúc báo cáo')).toHaveLength(2);
         expect(text).toContain('Mô tả cũ');
-        // Bản chụp của bình luận mang tên người viết, không mang tên chỉ báo.
         const comment = await page(null, {
             open: [
                 view({

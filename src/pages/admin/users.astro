@@ -1,11 +1,5 @@
 ---
-/**
- * `/admin/users` — mọi tài khoản: tìm, đổi vai trò, khoá và mở khoá.
- *
- * Tạo tài khoản và đổi mật khẩu đi qua đường khác (băm mật khẩu ở backend). Vai trò là lựa chọn
- * trong danh sách đóng `ACCOUNT_ROLES`, kiểm lại ở SSR và ở backend. Form không đặt `action`, nên
- * POST giữ nguyên `?q=` và `?after=` đang xem.
- */
+/** Form không đặt `action`, nên POST giữ nguyên `?q=` và `?after=`. */
 import { formatDateTime, NO_VALUE } from '@core/i18n/format';
 import { errorMessage } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
@@ -29,7 +23,6 @@ const signIn = () => {
 };
 
 const token = readToken(Astro.cookies);
-// Chỉ 401 mới xoá phiên.
 if (!token) return Astro.redirect(loginUrl(Astro.url, locale), 303);
 const caller = { token, clientIp: Astro.clientAddress };
 

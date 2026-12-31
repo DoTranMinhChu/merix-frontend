@@ -1,18 +1,4 @@
 ---
-/**
- * `/admin/sources` — nguồn dữ liệu.
- *
- * # Trang này chỉ đọc, có ý — trừ một công tắc
- *
- * `data_source` cho phép `update` với vai trò admin, nhưng sửa `rateLimitPerMin` hay `enabled`
- * từ một ô input là cách nhanh nhất để làm hỏng ingestion: ADR-029 ghi lại một host chặn toàn bộ
- * IP sau ~180 mã vì giới hạn bị đặt quá cao. Đổi giới hạn là một quyết định cần đọc lại ADR,
- * không phải một ô input.
- *
- * Nên ở đây hiện đủ để chẩn đoán, và chỉ đường dẫn sửa: migration. Ngoại lệ duy nhất là công
- * tắc `servesAdjustedReads`: nó chọn nguồn nào cấp chuỗi giá điều chỉnh, một lựa chọn vận hành
- * chứ không phải một con số tốc độ, và một công tắc bật/tắt không thể gõ nhầm thành giá trị lạ.
- */
 import { formatDateTime, NO_VALUE } from '@core/i18n/format';
 import { errorMessage } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
@@ -44,7 +30,6 @@ if (!token) return Astro.redirect(loginUrl(Astro.url, Astro.locals.locale), 303)
 const caller = { token, clientIp: Astro.clientAddress };
 
 let notice: { ok: boolean; text: string } | null = null;
-/** Bước xác nhận: công tắc đổi nguồn của mọi lần đọc giá điều chỉnh, nên không đổi ngay ở lần bấm đầu. */
 let pending: { sourceId: string; value: 'true' | 'false' } | null = null;
 
 if (Astro.request.method === 'POST') {
@@ -54,7 +39,6 @@ if (Astro.request.method === 'POST') {
     const form = await Astro.request.formData();
     const sourceId = String(form.get('sourceId') ?? '');
     const value = String(form.get('value') ?? '');
-    // Kiểm dạng ở SSR: form bị sửa tay thì từ chối luôn, đỡ một vòng gọi API.
     if (!/^\d{1,18}$/.test(sourceId) || (value !== 'true' && value !== 'false')) {
         notice = { ok: false, text: t('admin.sources.adjustedReadsInvalid') };
     } else if (form.get('confirm') !== 'yes') {
@@ -233,8 +217,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                                         </td>
                                         <td>
                                             {t('admin.sources.perMinute', s.rateLimitPerMin)}
-                                            {/* 1/phút là giá trị đặt có ý thức cho nguồn nội bộ, không phải lỗi cấu hình:
-                                                CHECK data_source_rate_limit_positive không cho ghi 0. */}
+                                            {/* 1/phút là nguồn nội bộ: CHECK của bảng không cho ghi 0. */}
                                             {s.rateLimitPerMin <= 1 && (
                                                 <div class="is-dim">
                                                     {t('admin.sources.derivedSource')}

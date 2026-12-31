@@ -15,12 +15,10 @@ import '../src/terminal/i18n/vi-panels';
 import type { AlertView } from '../src/tools/types';
 import { showWatchlist } from './chart';
 
-// Helper của các spec tài khoản. Mỗi test tự tạo tài khoản của nó; máy chủ phải chạy với
-// `DEV_MAIL_INBOX=1` (đọc thư) và `AUTH_RATE_LIMITS=off`. Dữ liệu của tài khoản đọc thẳng từ backend
-// bằng một phiên riêng, nên biết được cái gì đã tới tài khoản nào bất kể trình duyệt đang là ai.
+// Backend phải chạy với `DEV_MAIL_INBOX=1` và `AUTH_RATE_LIMITS=off`. Dữ liệu đọc bằng một phiên riêng,
+// không qua phiên của trình duyệt.
 
 export const t = usePageTranslations('vi');
-/** Chữ của các phần tài khoản nạp chậm. */
 export const at = accountTranslations('vi');
 export const tt = terminalT('vi');
 export const BACKEND = new URL(process.env.BACKEND_URL ?? 'http://127.0.0.1:8080');
@@ -42,7 +40,6 @@ export interface TestAccount {
 
 const made: TestAccount[] = [];
 
-/** Địa chỉ và tên chưa ai dùng; `forgetAccounts` dọn dữ liệu của nó. */
 export function uniqueAccount(): TestAccount {
     const id = Date.now() + made.length;
     const acc = {
@@ -55,7 +52,7 @@ export function uniqueAccount(): TestAccount {
     return acc;
 }
 
-/** Gọi backend; lỗi chỉ nêu mã, không nêu thân hay token. */
+/** Lỗi chỉ nêu mã, không nêu thân hay token. */
 export async function call<T>(
     method: string,
     path: string,
@@ -77,7 +74,7 @@ export async function call<T>(
 
 type MailPath = '/account/verify' | '/account/reset';
 
-/** Thư đã gửi tới `email`, mới nhất trước. Có token: đừng đưa vào `expect`, câu báo lỗi sẽ in nó ra. */
+/** Mới nhất trước. Có token: đừng đưa vào `expect`, câu báo lỗi sẽ in nó ra. */
 const mails = async (email: string) =>
     (
         await call<{ items: { bodyText: string; createdAt: string }[] }>(
@@ -86,7 +83,7 @@ const mails = async (email: string) =>
         )
     ).items;
 
-/** Lúc tạo thư mới nhất. Không đếm thư: thư gửi lại thay thư trước nếu thư đó còn trong hàng đợi. */
+/** Không đếm thư: thư gửi lại thay thư trước nếu thư đó còn trong hàng đợi. */
 export const lastMailAt = async (email: string): Promise<string | undefined> =>
     (await mails(email))[0]?.createdAt;
 
@@ -103,8 +100,8 @@ async function latestMailLink(email: string, path: MailPath): Promise<string> {
 }
 
 /**
- * Mở liên kết trong thư, rồi chờ token rời thanh địa chỉ. Token không được vào log, trace hay câu báo
- * lỗi: `page.goto` và `toHaveURL` in cả địa chỉ, nên trang tự chuyển và ở đây chỉ so đúng/sai.
+ * Token không được vào log, trace hay câu báo lỗi: `page.goto` và `toHaveURL` in cả địa chỉ, nên trang
+ * tự chuyển và ở đây chỉ so đúng/sai.
  */
 export async function openMailLink(page: Page, email: string, path: MailPath): Promise<void> {
     const { trace = 'off' } = test.info().project.use;
@@ -119,7 +116,6 @@ export async function openMailLink(page: Page, email: string, path: MailPath): P
     await expect.poll(opened, { message: `${path} without its token`, ...SYNCED }).toBe(true);
 }
 
-/** Tài khoản đã xác minh, tạo thẳng qua backend cho các test không nói về đăng ký. */
 export async function newAccount(): Promise<TestAccount> {
     const acc = uniqueAccount();
     const { email, handle, displayName, password } = acc;
@@ -151,11 +147,10 @@ export const snapshot = (acc: TestAccount) => me<SyncSnapshot>(acc, 'GET', '/syn
 export const profile = (acc: TestAccount) =>
     me<{ id: number; displayName: string }>(acc, 'GET', '');
 
-/** Các mã trong danh mục mặc định của tài khoản trên máy chủ. */
 export const serverSymbols = async (acc: TestAccount): Promise<string[]> =>
     (await snapshot(acc)).watchlists.find((l) => l.id === 'default')?.symbols ?? [];
 
-/** Thân tài liệu trên máy chủ; null khi tài khoản không có. */
+/** `null` khi tài khoản không có. */
 export async function serverDoc<T = Record<string, unknown>>(
     acc: TestAccount,
     kind: DocKind,
@@ -166,7 +161,7 @@ export async function serverDoc<T = Record<string, unknown>>(
     return (await me<{ body: T }>(acc, 'GET', `/documents/${kind}/${key}`)).body;
 }
 
-/** Ghi như một máy khác của người này: theo phiên bản đang có trên máy chủ. */
+/** Theo phiên bản đang có trên máy chủ, như một máy khác. */
 export async function putServerDoc(
     acc: TestAccount,
     kind: DocKind,
@@ -191,7 +186,7 @@ export async function putServerSymbols(acc: TestAccount, symbols: string[]): Pro
     await me(acc, 'PUT', '/watchlists/default', list);
 }
 
-/** Xoá dữ liệu các tài khoản của spec. Bản thân tài khoản thì không có API nào xoá. */
+/** Bản thân tài khoản thì không có API nào xoá. */
 export async function forgetAccounts(): Promise<void> {
     for (const acc of made.splice(0)) {
         try {
@@ -256,7 +251,6 @@ export async function fillSignIn(page: Page, email: string, password: string): P
     await button(page, t('auth.signIn')).click();
 }
 
-/** Đăng nhập bằng form; xong thì ở `/account` với tên của người đó trên thanh trên. */
 export async function signIn(page: Page, acc: TestAccount): Promise<void> {
     await page.goto('/account/sign-in');
     await fillSignIn(page, acc.email, acc.password);
@@ -264,10 +258,7 @@ export async function signIn(page: Page, acc: TestAccount): Promise<void> {
     await expect(accountBox(page)).toHaveAccessibleName(t('account.menu', acc.handle));
 }
 
-/**
- * Mở trang và chờ lượt kéo của chính nó. Dấu `merix.sync` không nói được điều này: trang trước đã ghi
- * nó, và câu trả lời tới muộn của trang trước cũng không được tính.
- */
+/** Chờ lượt kéo của chính trang này. Dấu `merix.sync` không nói được: trang trước cũng ghi nó. */
 export async function openPulled(page: Page, path: string): Promise<void> {
     const [pulled] = await Promise.all([
         page.waitForResponse(
@@ -278,18 +269,15 @@ export async function openPulled(page: Page, path: string): Promise<void> {
     expect(pulled.status()).toBe(200);
 }
 
-/** Ô tài khoản đang hiện: ở thanh đầu trang trên máy tính, ở thanh dưới trên điện thoại. */
 export const accountBox = (page: Page) =>
     page.locator('header.top .account:visible, .tabbar a[rel="nofollow"]:visible');
 
-/** Bấm "Đăng xuất" của trang `/account` đang mở; không chờ kết quả. */
 export async function pressSignOut(page: Page): Promise<void> {
-    // Bấm trước khi script của form tới thì form gửi thẳng: chờ lượt đồng bộ đầu hiện trạng thái.
+    // Bấm trước khi script của form tới thì form gửi thẳng: chờ dòng trạng thái đồng bộ có chữ.
     await expect(page.locator('[data-sync-status]')).not.toHaveText('');
     await button(page, t('account.signOut')).click();
 }
 
-/** Đăng xuất khi không còn gì chờ gửi: về trang chủ. */
 export async function signOut(page: Page): Promise<void> {
     await page.goto('/account');
     await pressSignOut(page);
@@ -300,10 +288,8 @@ export async function signOut(page: Page): Promise<void> {
 export const stored = (page: Page, key: string) =>
     page.evaluate((k) => localStorage.getItem(k), key);
 
-/** Mọi khoá và giá trị trong kho, thành một chuỗi: để tìm dấu vết của người khác. */
 export const wholeStorage = (page: Page) => page.evaluate(() => JSON.stringify(localStorage));
 
-/** Số hình của mã trong kho của trình duyệt. */
 export const localDrawings = async (page: Page, symbol = 'FPT'): Promise<number> =>
     JSON.parse((await stored(page, `merix.drawings.${symbol}`)) ?? '{"drawings":[]}').drawings
         .length;
@@ -311,7 +297,6 @@ export const localDrawings = async (page: Page, symbol = 'FPT'): Promise<number>
 export const serverDrawings = async (acc: TestAccount, symbol = 'FPT'): Promise<number> =>
     (await serverDoc<{ drawings: unknown[] }>(acc, 'drawings', symbol))?.drawings.length ?? 0;
 
-/** Mở biểu đồ và chờ vẽ được (thanh công cụ vẽ hết khoá). */
 export async function openChart(page: Page, path = '/asset/FPT'): Promise<void> {
     await page.goto(path);
     await chartReady(page);
@@ -324,7 +309,7 @@ export async function chartReady(page: Page): Promise<void> {
     await expect(page.locator('.drawing-rail button.tool').first()).toBeEnabled();
 }
 
-/** Vẽ một đường ngang (Alt+H, bấm một điểm). Không chờ nó được ghi. */
+/** Không chờ nó được ghi. */
 export async function pressHorizontal(page: Page, fy = 0.5): Promise<void> {
     await page.locator('[data-slot="0"] .chart-host').focus();
     await page.keyboard.press('Alt+H');
@@ -332,7 +317,6 @@ export async function pressHorizontal(page: Page, fy = 0.5): Promise<void> {
     await page.mouse.click(box.x + box.width * 0.4, box.y + box.height * fy);
 }
 
-/** Vẽ một đường ngang và chờ nó vào kho của trình duyệt. */
 export async function drawHorizontal(page: Page, fy = 0.5): Promise<void> {
     const before = await localDrawings(page);
     await pressHorizontal(page, fy);
@@ -345,7 +329,6 @@ export const rangeButton = (page: Page, range: Range) =>
         .locator('.range-bar')
         .getByRole('button', { name: t(`chart.range.${range}`), exact: true });
 
-/** Chọn mốc thời gian của ô; mốc nằm trong bố cục (`merix.workspace`). */
 export const pickRange = (page: Page, range: Range) => rangeButton(page, range).click();
 
 export const rangeOf = (workspace: unknown): unknown =>
@@ -353,13 +336,11 @@ export const rangeOf = (workspace: unknown): unknown =>
 
 const watchRows = (page: Page) => page.locator('.watchlist-row .ticker');
 
-/** Mở danh mục ở thanh bên, và nó có đúng các mã này. */
 export async function expectWatched(page: Page, symbols: string[]): Promise<void> {
     await showWatchlist(page);
     await expect(watchRows(page)).toHaveText(symbols);
 }
 
-/** Thêm mã vào danh mục từ bảng bên của terminal. */
 export async function addToWatchlist(page: Page, symbol: string): Promise<void> {
     await showWatchlist(page);
     await page
@@ -377,14 +358,10 @@ export const notices = (page: Page) => page.locator('.terminal-notices p');
 export const reloadNotice = (page: Page) =>
     notices(page).getByRole('button', { name: tt('notice.reload') });
 
-/** Cùng lời báo đó trên trang không có biểu đồ. */
 export const pageReload = (page: Page) =>
     page.getByRole('alert').getByRole('button', { name: at('reload') });
 
-/**
- * Thẻ ẩn hay hiện. Trình duyệt không giao diện coi mọi thẻ là đang hiện, nên trạng thái phải giả;
- * phần phản ứng với nó thì chạy thật.
- */
+/** Trình duyệt không giao diện coi mọi thẻ là đang hiện, nên trạng thái phải giả. */
 export const setHidden = (page: Page, hidden: boolean) =>
     page.evaluate((value) => {
         Object.defineProperty(document, 'hidden', { configurable: true, get: () => value });

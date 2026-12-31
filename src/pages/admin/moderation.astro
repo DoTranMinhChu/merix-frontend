@@ -1,10 +1,5 @@
 ---
-/**
- * `/admin/moderation`: các vụ bị báo cáo và danh sách tên miền chặn. Người kiểm duyệt cũng vào được.
- *
- * Mọi việc là một form POST do trang này xử lý, chạy được khi không có JavaScript. Vụ vừa quyết định
- * đứng đầu trang, cạnh câu báo kết quả, dù nó đã sang thẻ kia.
- */
+/** Mọi việc là form POST về chính trang này, chạy được khi không có JavaScript. */
 import { localePath } from '@core/i18n';
 import { communityError, communityT } from '@core/i18n/community';
 import AdminLayout from '@layouts/AdminLayout.astro';
@@ -46,7 +41,6 @@ const caller = { token, clientIp: Astro.clientAddress };
 let done: string | null = null;
 let problems: string[] = [];
 let errors: FieldErrors = {};
-/** Quyết định đã gửi tới backend, và vụ sau khi nó được ghi. */
 let sent: DecisionInput | null = null;
 let decided: CaseView | null = null;
 /** Lúc mở biểu mẫu tài khoản đã bị khoá: người này bị đăng xuất từ lâu, và không có thư. */
@@ -109,7 +103,7 @@ if (Astro.request.method === 'POST') {
         }
         problems.push(...Object.values(errors).map((key) => t(key)));
         if (!decided) {
-            // Trạng thái đã đổi thì phải tự tay đánh dấu lại, sau khi xem trạng thái mới.
+            // Trạng thái đã đổi thì phải tự tay đánh dấu lại.
             const confirm = 'errors' in read && form.has('confirm');
             typed = { caseId: text('caseId'), rule: text('rule'), note: text('note'), confirm };
         }
@@ -137,7 +131,7 @@ if (typed) {
     const find = (cases: CaseView[] = []) => cases.find((view) => view.caseId === caseId) ?? null;
     current = find(page?.cases);
     if (!current) {
-        // Mọi quyết định đều đóng vụ, và vụ mới đóng đứng đầu thẻ "Đã đóng".
+        // Quyết định nào cũng đóng vụ, và vụ mới đóng đứng đầu thẻ "Đã đóng".
         const closed = await getQueue(caller, { state: 'closed' });
         if (closed.kind === 'ok') current = find(closed.data.cases);
     }
