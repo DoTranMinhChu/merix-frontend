@@ -1,8 +1,6 @@
-// Dựa trên broker_intelligence `frontend/src/i18n/numbers.ts` ở commit `750b1eb`; đã sửa: một luật cho
-// mọi ngôn ngữ, vì trang viết số một kiểu (`44.60`, `1,574.46`).
-/** Tách khỏi `numbers.ts`: chỉ các ô nhập nạp chậm cần đọc số, gói chính của `/chart` thì không. */
+/** Tách khỏi `numbers.ts`: chỉ các ô nhập nạp chậm cần đọc số, gói chính thì không. */
 
-/** Spaces of every width a paste groups digits with. */
+/** Mọi loại khoảng trắng mà chữ dán vào có thể dùng để nhóm số. */
 const SPACES = /[\s\u00a0\u202f]/gu;
 
 function count(text: string, mark: string): number {
@@ -10,8 +8,8 @@ function count(text: string, mark: string): number {
 }
 
 /**
- * Digits split into groups of three: "1,300,000" or "1 300". The first group
- * has one to three digits and no leading zero, so "0,500" is not a grouping.
+ * Nhóm ba chữ số: "1,300,000" hay "1 300". Nhóm đầu có một tới ba chữ số và không bắt đầu bằng 0,
+ * nên "0,500" không phải là nhóm.
  */
 function readGroupedInteger(text: string, group: string | null): string | null {
     const spaced = text.replace(SPACES, ' ');
@@ -24,17 +22,13 @@ function readGroupedInteger(text: string, group: string | null): string | null {
 }
 
 /**
- * Read a number the reader typed, or null when it is not one.
+ * null khi không đọc được. Nhận cả hai dấu thập phân (`44.6`, `44,6`), và khoảng trắng để nhóm số.
+ * Có cả hai dấu thì dấu sau cùng là thập phân; một dấu lặp lại nhiều lần là nhóm số. Dấu chấm đơn
+ * luôn là thập phân. Dấu phẩy đơn cũng vậy, trừ khi đứng trước đúng ba chữ số: `1,574` là cách
+ * trang viết 1574 (nhưng `0,500` là một nửa).
  *
- * Both decimal marks are read (`44.6`, `44,6`), and spaces as grouping. When
- * both marks appear, the last one is the decimal; one mark several times is
- * grouping. A lone point is always the decimal. A lone comma is the decimal
- * too, except before exactly three digits: `1,574` is how the site itself
- * writes 1574 (but `0,500` is a half, no grouped number starts with 0).
- *
- * Null, not zero or NaN, for empty input, a bare sign, a misplaced group mark,
- * exponents and words: a guessed number is worse than a refused one when
- * somebody is about to trade on it.
+ * null chứ không 0 hay NaN cho ô trống, dấu đứng một mình, dấu nhóm sai chỗ, số mũ và chữ: không
+ * đoán số.
  */
 export function parseNumber(text: string): number | null {
     const match = /^([+\-\u2212])?(.*)$/su.exec(text.trim());
@@ -52,7 +46,7 @@ export function parseNumber(text: string): number | null {
         group = decimal === '.' ? ',' : '.';
         if (count(body, decimal) !== 1) return null;
     } else if (dots + commas > 1) {
-        // One mark, several times: it can only be grouping.
+        // Một dấu lặp lại nhiều lần: chỉ có thể là nhóm số.
         group = dots > 0 ? '.' : ',';
     } else if (/^[1-9]\d{0,2},\d{3}$/u.test(body)) {
         group = ',';
@@ -74,6 +68,6 @@ export function parseNumber(text: string): number | null {
 
     const value = Number(`${digits === '' ? '0' : digits}.${fraction === '' ? '0' : fraction}`);
     if (!Number.isFinite(value)) return null;
-    // "-0" is zero; a minus zero would print as "-0" in some formatters.
+    // "-0" là số không: âm không sẽ in thành "-0" ở vài bộ định dạng.
     return negative && value !== 0 ? -value : value;
 }

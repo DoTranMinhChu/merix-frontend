@@ -1,7 +1,7 @@
-// Chép từ broker_intelligence `frontend/src/ide/find.ts` (`750b1eb`); đã sửa: các kết quả không
-// chồng nhau, dấu dựng sẵn và dấu rời khớp nhau, ranh giới từ hiểu chữ tiếng Việt.
-
-/** Tìm chữ thuần, không biểu thức chính quy: một dấu `.` lạc chỗ đủ phá cả công thức. */
+/**
+ * Tìm chữ thuần, không biểu thức chính quy: dấu `.` hay `(` trong công thức không có nghĩa đặc
+ * biệt.
+ */
 export interface FindOptions {
     readonly caseSensitive?: boolean;
     /** `close` không khớp bên trong `closeEnough`. */
@@ -38,9 +38,9 @@ function fold(
     return { folded, original };
 }
 
-/** Các chỗ khớp, từ trái sang phải, không chồng nhau; vị trí tính trên chữ gốc. */
+/** Từ trái sang phải, không chồng nhau; vị trí tính trên chữ gốc. */
 export function findAll(source: string, needle: string, options: FindOptions): readonly Match[] {
-    // Chuỗi rỗng khớp mọi chỗ, tô hết thì chẳng thấy gì.
+    // Chuỗi rỗng khớp mọi chỗ.
     if (needle === '') return [];
 
     const caseSensitive = options.caseSensitive === true;
@@ -79,7 +79,7 @@ export function replaceOne(source: string, match: Match, replacement: string): s
     return source.slice(0, match.start) + replacement + source.slice(match.end);
 }
 
-/** Thay mọi chỗ khớp trong một lượt; chữ thay được chép nguyên văn. */
+/** Trong một lượt; chữ thay được chép nguyên văn. */
 export function replaceAll(
     source: string,
     needle: string,

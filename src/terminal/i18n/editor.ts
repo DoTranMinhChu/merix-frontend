@@ -1,13 +1,13 @@
 /**
- * Catalog chữ của trình soạn công thức, thẻ "Của tôi", "Thư viện" và hộp đăng. Cả hai thứ tiếng ở
- * một chunk nạp chậm, nên không tính vào ngân sách của `/chart`. `en` không có dấu tiếng Việt.
+ * Cho trình soạn công thức, thẻ "Của tôi", "Thư viện" và hộp đăng; cả hai thứ tiếng ở một chunk nạp
+ * chậm. `en` không có dấu tiếng Việt.
  */
 import type { Locale } from '../../core/i18n';
 
 export const editorVi = {
     'editor.title': 'Soạn công thức',
     'editor.new': 'Công thức mới',
-    // Hai tên trong công thức mở đầu: nằm giữa hai dấu nháy kép của mã.
+    // Nằm giữa hai dấu nháy kép của mã.
     'starter.name': 'Chỉ báo của tôi',
     'starter.length': 'Độ dài',
     'editor.open': 'Mở bản nháp',
@@ -469,7 +469,7 @@ export const editorEn: Record<EditorKey, string> = {
 
 export type EditorT = (key: EditorKey, params?: Record<string, string | number>) => string;
 
-/** Hàm dịch của trình soạn. Tham số thiếu thì giữ nguyên `{name}` để lỗi lộ ra. */
+/** Tham số thiếu thì giữ nguyên `{name}` để lỗi lộ ra. */
 export function editorT(locale: Locale): EditorT {
     const catalog = locale === 'en' ? editorEn : editorVi;
     return (key, params) =>

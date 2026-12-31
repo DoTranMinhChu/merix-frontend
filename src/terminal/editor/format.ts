@@ -1,5 +1,3 @@
-// Chép từ broker_intelligence `frontend/src/ide/format.ts` (`750b1eb`); đã sửa: chú thích khối và
-// chuỗi có `\"` được giữ nguyên, dấu trừ một ngôi dính với số.
 import { LITERAL } from './highlight';
 
 const TWO_CHAR = ['==', '!=', '<=', '>='];
@@ -13,7 +11,10 @@ const UNARY_AFTER = /(?:^|[=([{,+\-*/%<>]|\b(?:and|or|not|if|else))$/u;
 const MARK = '\uE000';
 const MARKED = /\uE000(\d+)\uE000/g;
 
-/** `before` là cuối dòng trước khi dòng này nối tiếp nó, để biết dấu `-` đầu dòng là một hay hai ngôi. */
+/**
+ * `before` là cuối dòng trước khi dòng này nối tiếp nó, để biết dấu `-` đầu dòng là một hay hai
+ * ngôi.
+ */
 function spaceCode(code: string, before: string): string {
     let out = '';
     let index = 0;
@@ -50,9 +51,9 @@ function spaceCode(code: string, before: string): string {
 }
 
 /**
- * Sắp gọn công thức mà không đổi nghĩa: khoảng cách quanh toán tử và dấu phẩy, lùi lề theo khối,
- * bỏ khoảng trắng cuối dòng. Dòng nối tiếp trong `(` hay `[` giữ độ lùi so với dòng mở đầu.
- * Định dạng hai lần bằng một lần.
+ * Không đổi nghĩa: chỉ khoảng cách quanh toán tử và dấu phẩy, lùi lề theo khối, khoảng trắng cuối
+ * dòng. Dòng nối tiếp trong `(` hay `[` giữ độ lùi so với dòng mở đầu. Định dạng hai lần bằng một
+ * lần.
  */
 export function formatSource(source: string): string {
     if (source.includes(MARK)) return source;

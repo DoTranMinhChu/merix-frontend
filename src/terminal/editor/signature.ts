@@ -1,5 +1,3 @@
-// Chép từ broker_intelligence `frontend/src/ide/signature.ts` (`750b1eb`); đã sửa: ngoặc và phẩy
-// trong chú thích hay chuỗi (kể cả có `\"`) không được tính.
 import { REFERENCE } from '@merix/formula';
 import { blankLiterals } from './highlight';
 
@@ -7,7 +5,7 @@ export interface SignatureHelp {
     readonly name: string;
     /** Mỗi tham số một dòng, như bảng tra cứu ghi. */
     readonly parameters: readonly string[];
-    /** Tham số đang gõ, đếm từ 0. */
+    /** Đếm từ 0. */
     readonly activeParameter: number;
 }
 
@@ -19,10 +17,7 @@ function identifierBefore(source: string, bracket: number): string {
     return source.slice(start, end);
 }
 
-/**
- * Con trỏ đang ở trong lời gọi nào, tham số thứ mấy. Quét chữ chứ không phân tích cú pháp: mã dưới
- * con trỏ thường chưa hợp lệ, đúng lúc cần trợ giúp nhất.
- */
+/** Quét chữ chứ không phân tích cú pháp: mã dưới con trỏ thường chưa hợp lệ. */
 export function signatureAt(source: string, caret: number): SignatureHelp | null {
     const code = blankLiterals(source.slice(0, caret));
     let depth = 0;

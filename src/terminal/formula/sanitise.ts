@@ -1,5 +1,5 @@
-// Mọi thứ công thức của người lạ đưa ra trang đều đi qua đây, ngay trong worker. Chữ, màu và số
-// lấy từ công thức là dữ liệu không tin được: biểu đồ và chú giải chỉ nhận bản đã lọc.
+// Mọi thứ công thức của người lạ đưa ra trang đều đi qua đây, ngay trong worker: chữ, màu và số lấy
+// từ công thức là dữ liệu không tin được.
 import {
     LINE_STYLES,
     PLOT_KINDS,
@@ -33,7 +33,9 @@ const MAX_DECIMALS = 10;
 
 /** Điều khiển, đảo chiều, vô hình, nửa cặp thay thế, chữ nổi trống. */
 const HIDDEN = /[\p{C}\p{Zl}\p{Zp}\p{Default_Ignorable_Code_Point}\u2800]/gu;
-/** Chữ Việt tách dấu cần tới hai dấu một chữ (ệ, ỡ); chồng cao hơn là để vẽ đè lên dòng bên cạnh. */
+/**
+ * Chữ Việt tách dấu cần tới hai dấu một chữ (ệ, ỡ); chồng cao hơn là để vẽ đè lên dòng bên cạnh.
+ */
 const EXTRA_MARKS = /(\p{M}{2})\p{M}+/gu;
 const COLOR = /^(?:#(?:[\da-f]{3,4}|[\da-f]{6}|[\da-f]{8})|[a-z]{3,20})$/;
 /** Dài hơn thì chắc chắn không phải màu: khỏi đọc hết một chuỗi 30 kB cho từng nến. */

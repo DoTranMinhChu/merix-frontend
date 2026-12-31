@@ -1,7 +1,4 @@
-/**
- * Catalog chữ của trang cảnh báo. Cả hai thứ tiếng ở chunk nạp chậm của trang, nên không tính vào ngân
- * sách của `/chart`. `en` không có dấu tiếng Việt.
- */
+/** Cả hai thứ tiếng ở chunk nạp chậm của trang cảnh báo. `en` không có dấu tiếng Việt. */
 import type { Locale } from '../../core/i18n';
 import { editorT, type EditorKey } from './editor';
 
@@ -393,7 +390,7 @@ export const alertsEn: Record<AlertsKey, string> = {
 
 export type AlertsT = (key: AlertsKey, params?: Record<string, string | number>) => string;
 
-/** Hàm dịch của trang cảnh báo. Tham số thiếu thì giữ nguyên `{name}` để lỗi lộ ra. */
+/** Tham số thiếu thì giữ nguyên `{name}` để lỗi lộ ra. */
 export function alertsT(locale: Locale): AlertsT {
     const catalog = locale === 'en' ? alertsEn : alertsVi;
     return (key, params) =>
@@ -419,7 +416,7 @@ const SHARED: Partial<Record<string, EditorKey>> = {
     PROTECTED_CALLS: 'publish.error.PROTECTED_CALLS',
 };
 
-/** Câu cho một mã lỗi của máy chủ. Mã lạ thì nói chung kèm mã. */
+/** Mã lạ thì nói chung kèm mã. */
 export function alertErrorText(
     refusal: { readonly code: string; readonly retryAfter?: number },
     locale: Locale,

@@ -1,7 +1,6 @@
 /**
- * Nhờ máy chủ tính những công thức mà trình duyệt không được giữ mã: bản ẩn, và công thức có gọi bản
- * ẩn. Chỉ gửi đi khoảng nến đang vẽ; máy chủ tự đọc nến và trả các đường.
- * Nằm trong gói nạp chậm của `userHost.ts`.
+ * Cho công thức mà trình duyệt không được giữ mã: bản ẩn, và công thức có gọi bản ẩn. Chỉ gửi đi
+ * khoảng nến đang vẽ; máy chủ tự đọc nến và trả các đường.
  */
 import type { Bar } from '@merix/chart';
 import { DIAGNOSTIC_CODES, positionAt, type Diagnostic } from '@merix/formula';
@@ -35,7 +34,7 @@ const AT_ONCE = 2;
 const KEPT_RESULTS = 32;
 const MAX_RETRIES = 2;
 const RETRY_MS = 1_000;
-/** Bị từ chối sau từng này là đã chạy tới hạn giờ: chạy lại cũng thế mà tốn thêm số lần chạy. */
+/** Bị từ chối sau từng này là đã chạy tới hạn giờ: chạy lại cũng thế. */
 const SLOW_MS = 2_000;
 /** Giữ phím mũi tên trong ô số là một giá trị mới mỗi 33 ms: chờ giá trị sau rồi mới gửi. */
 const SETTLE_MS = 300;
@@ -81,7 +80,7 @@ const failure = (reason: FailureReason, diagnostics: readonly Diagnostic[] = [])
     diagnostics,
 });
 
-/** Máy chủ bận trong chốc lát: thử lại sau một giây là có thể được. */
+/** Bận trong chốc lát: đáng thử lại. */
 const busy = ({ status, retryAfter }: Refusal) =>
     status >= 500 || (status === 429 && (retryAfter ?? Infinity) <= SHORT_WAIT_SECONDS);
 
@@ -117,9 +116,10 @@ export function failureOf(refusal: Refusal, target: RemoteTarget): Failure {
 }
 
 /**
- * Kết quả của `count` nến đầu: mọi thứ dài theo nến bị cắt.
- * shortcut: máy chủ chỉ trả 2.000 dấu mới nhất của mỗi hình, nên công thức nhiều dấu hơn thì phát lại
- * ở đoạn đầu thiếu dấu; cần thì hỏi máy chủ riêng khoảng ấy.
+ * Kết quả của `count` nến đầu.
+ *
+ * shortcut: máy chủ chỉ trả 2.000 dấu mới nhất của mỗi hình, nên công thức nhiều dấu hơn thì phát
+ * lại ở đoạn đầu thiếu dấu; hỏi máy chủ riêng khoảng ấy nếu cần đủ.
  */
 function firstBars(output: SafeOutput, count: number): SafeOutput {
     const cut = <T>(list: readonly T[]) => list.slice(0, count);
@@ -200,7 +200,10 @@ export function createRemote(api: Pick<typeof library, 'runVersion' | 'runDraft'
         }
     }
 
-    /** Kéo một tham số là hàng chục bộ tham số: chỉ bộ cuối được gửi, kẻo hết hạn mức trong ngày. */
+    /**
+     * Kéo một tham số là hàng chục bộ tham số: chỉ bộ cuối được gửi, để không hết hạn mức trong
+     * ngày.
+     */
     function replaceWaiting(slot: string): void {
         for (const job of [...queue]) {
             for (const waiter of job.waiters) {
@@ -269,7 +272,7 @@ export function createRemote(api: Pick<typeof library, 'runVersion' | 'runDraft'
         const { times, causal, output } = reply.data;
         const count = bars.length;
         if (times[0] !== first.time || times[count - 1] !== last!.time) {
-            // Bỏ đi, kẻo tải lại nến xong vẫn gặp đúng câu trả lời lệch này.
+            // Bỏ đi, nếu không tải lại nến xong vẫn gặp đúng câu trả lời lệch này.
             kept.delete(keyOf(target, input));
             return failure('barsChanged');
         }

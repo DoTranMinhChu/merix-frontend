@@ -1,4 +1,4 @@
-/** Trạng thái của trình soạn công thức: đang soạn bản nào, còn gì chưa lưu. Không Solid, không DOM. */
+/** Không Solid, không DOM. */
 import { signedInUserId } from '../../account/boot';
 import { EDITOR_BUFFER_KEY, storeEditorBuffer, takeSetAsideText } from '../../account/editorBuffer';
 import type { BundleVersion, OwnIndicator, Visibility } from '../../library/types';
@@ -6,7 +6,7 @@ import type { Params } from '../formula/protocol';
 import { newDraft, readDraft, type Draft, type DraftOrigin } from '../indicators/drafts';
 import { STARTERS } from './starter';
 
-/** Một lần đăng đã gửi mà chưa có câu trả lời: máy chủ có thể đã đăng xong. */
+/** Đã gửi mà chưa có câu trả lời: máy chủ có thể đã đăng xong. */
 export interface LostTry {
     readonly slug: string;
     readonly version: string;
@@ -30,7 +30,7 @@ export interface EditorBuffer {
     /** `updatedAt` của nháp lúc mở hay lưu; `null` khi chưa từng lưu (`changedDraft`). */
     readonly openedAt: string | null;
     readonly lost: LostTry | null;
-    /** Mức người viết đã chọn cho lần đăng tới; `null`: chưa chọn. */
+    /** Mức đã chọn cho lần đăng tới; `null`: chưa chọn. */
     readonly level: Visibility | null;
 }
 
@@ -120,7 +120,7 @@ function parse(text: string | null): EditorBuffer | null {
         savedSource: typeof savedSource === 'string' ? savedSource : null,
         savedParams: savedParams ?? {},
         openedAt: typeof openedAt === 'string' ? openedAt : null,
-        // Bản trước chỉ đăng được mức mở và không ghi nó.
+        // Bản lưu cũ không có trường này: nó chỉ đăng được mức mở.
         lost: known ? { ...lost!, visibility: lost!.visibility ?? 'OPEN' } : null,
         level: level === 'OPEN' || level === 'PROTECTED' ? level : null,
     };
@@ -145,7 +145,7 @@ export function storeBuffer(b: EditorBuffer): boolean {
     return stored;
 }
 
-/** Chữ chưa lưu của chính người này mà trang trước đã cất đi; bản đã lưu rồi thì bỏ qua. */
+/** Của chính người này mà trang trước đã cất đi; bản đã lưu rồi thì bỏ qua. */
 export function takeSetAsideBuffer(): EditorBuffer | null {
     try {
         for (let text; (text = takeSetAsideText(signedInUserId())) !== null;) {

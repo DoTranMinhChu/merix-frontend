@@ -1,5 +1,4 @@
-// Hợp đồng giữa giao diện, worker chạy công thức của người dùng, và lõi biểu đồ. Chỉ có kiểu và
-// hằng, không import gì lúc chạy: trang mã và worker đều kéo file này vào mà không nặng thêm.
+// Chỉ có kiểu và hằng, không import gì lúc chạy: trang mã và worker đều kéo file này vào.
 import type { Report, Rules, TestBar, Trade } from '@merix/analysis';
 import type { Bar } from '@merix/chart';
 import type {
@@ -64,14 +63,14 @@ export type FailureReason =
     | 'barsChanged'
     /** Gọi chỉ báo ẩn sai cách. */
     | 'argument'
-    /** Lần chạy mới hơn cùng `slot` đã thay lần này: bỏ qua, không phải lỗi. */
+    /** Lần chạy mới hơn cùng `slot` đã thay lần này: không phải lỗi. */
     | 'superseded';
 
 export interface Failure {
     readonly ok: false;
     readonly reason: FailureReason;
     readonly diagnostics: readonly Diagnostic[];
-    /** Chỉ có khi `reason` là `argument`: gọi chỉ báo ẩn sai cách nào. */
+    /** Chỉ có khi `reason` là `argument`. */
     readonly code?: 'PROTECTED_ARGUMENT' | 'PROTECTED_CALLS' | 'EXTEND_PROTECTED';
     /** Công thức phải do máy chủ tính, vì có gọi một bản ẩn. */
     readonly server?: boolean;
@@ -103,18 +102,18 @@ export interface Checked {
     readonly valid: boolean;
 }
 
-/** Đầu ra đã lọc theo giới hạn của hộp cát. */
+/** Đã lọc theo giới hạn của hộp cát. */
 export interface SafeOutput extends FormulaOutput {
     /** Có phần bị cắt vì quá số lượng. */
     readonly truncated: boolean;
 }
 
 export interface Described extends Checked {
-    /** Đầu ra khi chạy trên một nến giả: đủ để biết có những đường nào. */
+    /** Khi chạy trên một nến giả: đủ để biết có những đường nào. */
     readonly sample: SafeOutput;
-    /** Công thức khai báo những gì cho lọc mã và kiểm thử: `signalsOf` của `@merix/formula`. */
+    /** Cho lọc mã và kiểm thử: `signalsOf` của `@merix/formula`. */
     readonly signals: readonly Signal[];
-    /** Có cộng dồn từ nến đầu (`hasRunningTotal`); vắng khi máy chủ chạy, vì ở đây không có mã. */
+    /** Có cộng dồn từ nến đầu; vắng khi máy chủ chạy, vì ở đây không có mã. */
     readonly runningTotal?: boolean;
 }
 
@@ -126,7 +125,7 @@ export interface Ran {
 
 export type Params = Readonly<Record<string, ParameterValue>>;
 
-/** Nến đang vẽ là khoảng nào của mã nào, để máy chủ tự đọc đúng các nến đó. */
+/** Để máy chủ tự đọc đúng các nến đang vẽ. */
 export interface BarsRef {
     readonly symbol: string;
     readonly timeframe: string;
@@ -152,7 +151,7 @@ export type UserInfo = { readonly rev: number; readonly name: string | null } & 
               readonly version: string;
               readonly author: string;
           } | null;
-          /** Bản gốc khi đây là bản sửa; bản gốc đã bị gỡ hẳn thì coi như không có. */
+          /** Bản gốc khi đây là bản sửa; đã bị gỡ hẳn thì coi như không có. */
           readonly basedOn?: {
               readonly name: string;
               readonly version: string;
@@ -170,11 +169,9 @@ export interface UserHost {
     /** Đồng bộ; lần đầu thấy một id thì bắt đầu nạp nó. */
     info(defId: UserDefId): UserInfo;
     /**
-     * `slot`: một chuỗi cho mỗi chỉ báo đang nằm trên biểu đồ. Lần gọi mới thay lần đang chờ cùng
-     * `slot`, và lần bị thay trả `superseded` ngay; lần đang chạy vẫn chạy xong.
-     *
-     * Chuỗi phải khác nhau giữa mọi ô biểu đồ dùng chung host này, không chỉ trong một ô: hai ô trùng
-     * chuỗi sẽ thay việc của nhau, và ô thua chỉ thấy `superseded` nên không vẽ gì mà cũng không báo.
+     * Lần gọi mới thay lần đang chờ cùng `slot`, và lần bị thay trả `superseded` ngay; lần đang
+     * chạy vẫn chạy xong. `slot` phải khác nhau giữa mọi ô dùng chung host này: hai ô trùng chuỗi
+     * sẽ thay việc của nhau, và ô thua không vẽ gì mà cũng không báo.
      *
      * `ref`: `bars` là nến nào. Thiếu thì công thức do máy chủ tính trả `unsupported`, còn ở đây
      * `interval()` phải đoán từ nến.
@@ -233,16 +230,15 @@ export interface Workbench extends UserHost {
     debugStop(): void;
     /**
      * Thứ gửi cho máy chủ để lọc mã, kiểm thử hay đặt cảnh báo; chờ nạp xong nếu đang nạp. Chỉ báo
-     * dựng sẵn là mã nguồn của nó.
-     *
-     * `hidden`: có phần ẩn, dù ở chính nó hay ở thứ nó gọi, nên phải đăng nhập và máy chủ phải tính.
+     * dựng sẵn là mã nguồn của nó. `hidden`: có phần ẩn, dù ở chính nó hay ở thứ nó gọi, nên máy
+     * chủ phải tính.
      */
     serverTarget(
         defId: DefId,
     ): Promise<{ readonly target: FormulaTarget; readonly hidden: boolean } | Failure>;
     /**
-     * Mỗi khoảng của `job.ranges` một phần tử. Dãy tín hiệu không ra khỏi worker. Có phần ẩn thì trả
-     * `unsupported`, đọc nến cuối thì trả `replay`.
+     * Mỗi khoảng của `job.ranges` một phần tử. Dãy tín hiệu không ra khỏi worker. Có phần ẩn thì
+     * trả `unsupported`, đọc nến cuối thì trả `replay`.
      */
     testRun(defId: UserDefId, job: TestJob): Promise<readonly TestPart[] | Failure>;
 }
