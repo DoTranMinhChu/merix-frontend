@@ -1,11 +1,3 @@
-// Step debugging on an author's own, non-protected formula.
-//
-// There is no separate "debug build" of the interpreter: a DebugSession
-// walks the exact same instruction stream `execute()` runs, just paused
-// between the groups of instructions one source statement produced. A
-// DebugSession is built from a LoweredProgram, which only exists for a
-// formula this caller compiled from its own source; an imported indicator
-// arrives as an opaque ImportedProgram with no source to step through.
 import { describe, expect, it } from 'vitest';
 import { parse } from '../src/parser.js';
 import { check } from '../src/checker.js';
@@ -74,7 +66,7 @@ describe('stepping through a formula', () => {
     it("lets a caller read a named variable's value once its step has run", () => {
         const { session: dbg } = session('fast = close + 1\nplot(fast)');
         dbg.step();
-        // close[0] is 100 in the fixture, so fast[0] is 101.
+        // `close[0]` là 100 nên `fast[0]` là 101.
         expect(dbg.valueOf('fast', 0)).toBeCloseTo(101, 6);
     });
 
@@ -152,9 +144,7 @@ plot(total)`,
         const dbg = createDebugSession(lowered, optionsFor(source));
         dbg.finish();
 
-        // The session has no direct "give me the output" accessor — this proves
-        // the stepping walk really is the same walk `execute()` runs, not a
-        // second interpretation that happens to agree on simple cases.
+        // So với kết quả của `execute()`.
         expect(dbg.valueOf('fast', 9)).toBeCloseTo(expected.plots[0]!.values[9] as number, 6);
         expect(dbg.valueOf('slow', 9)).toBeCloseTo(expected.plots[1]!.values[9] as number, 6);
     });

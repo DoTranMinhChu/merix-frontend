@@ -7,7 +7,6 @@ import { bodyOf, longHistory, stored } from './fixtures/programs';
 afterEach(() => vi.restoreAllMocks());
 
 const run = (over: Partial<RunBody>) => runJob(bodyOf(over));
-/** Chạy một phiên bản đã đăng, một mình. */
 const runStored = (source: string, over: Partial<RunBody> = {}, sealed = false) =>
     run({ programs: [stored(1, source, { sealed })], ...over });
 const draft = (source: string, imports: { alias: string; id: number }[] = []) => ({
@@ -32,7 +31,7 @@ input n = int(5, min = 1, max = 50)
 input on = bool(true)
 plot(iif(on, sma(src, n) * 0.7391, 0), title = "Line")`;
 const hidden = (id: number, over = {}) => stored(id, HIDDEN, { sealed: true, ...over });
-/** Một lượt gọi `HIDDEN`, đếm theo cả bộ tham số: chỗ không gửi là mặc định. */
+/** Đếm theo cả bộ tham số: chỗ không gửi là mặc định. */
 const tried = (given: object, id = 7) => ({
     id,
     args: JSON.stringify(Object.entries({ n: 5, on: 1, src: 'close', ...given })),
@@ -167,7 +166,7 @@ plot(src * n * k)`;
             { n: 2 },
             { n: 50, k: -2 },
             { k: 0.25, on: false, label: 'Chữ' },
-            // Mặc định của tác giả nằm ngoài giới hạn của chính nó: gửi lại nó không phải là dò.
+            // Mặc định của tác giả nằm ngoài giới hạn của chính nó.
             { zero: 0 },
         ])
             expect(reasons(good), JSON.stringify(good)).toBe('ok');
@@ -243,7 +242,6 @@ describe('errors', () => {
         ];
         const own = (body: string) => run({ ...draft(CALLER + body, BIND), programs });
         expect(own('plot(h(close + 1))')).toEqual(refused('ARGUMENT', at('FL5001', 3, 1)));
-        // Lần thử nào đã chạy tới chỉ báo ẩn cũng phải được báo, để nơi gọi đếm.
         expect(own('plot(h(close, 1))\nplot(h(close + 1))')).toEqual(
             refused('ARGUMENT', { ...at('FL5001', 4, 1), sealedCalls: called(1) }),
         );
@@ -293,7 +291,6 @@ describe('errors', () => {
         expect(calling(faulty, true)).toEqual(
             refused('FAILED', { sealedCalls: [{ id: 7, args: '[["src","close"]]' }] }),
         );
-        // Gốc là một phiên bản đã đăng: người gọi không có dòng nào để chỉ vào.
         const programs = [stored(7, length), stored(9, caller, { imports: BIND })];
         expect(run({ root: { programId: 9 }, programs })).toEqual(refused('FAILED'));
     });

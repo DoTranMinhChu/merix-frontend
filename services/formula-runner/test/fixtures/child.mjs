@@ -15,7 +15,7 @@ serve({
     hang: () => {
         for (;;);
     },
-    // Một mảng phình to: trần của V8 giết cả tiến trình.
+    // Quá trần heap của V8.
     array: () => {
         for (const huge = []; ;) huge.push(huge.length + 0.5);
     },

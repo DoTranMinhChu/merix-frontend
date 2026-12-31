@@ -75,7 +75,7 @@ describe('a test', () => {
     );
 
     it('keeps the flags of filled sessions, which a formula never sees', () => {
-        // Phiên nào cũng thiếu giá mở cửa: mọi lần khớp là ở giá đóng cửa, và được đếm.
+        // Phiên nào cũng thiếu giá mở cửa: mọi lần khớp là ở giá đóng cửa.
         const bars = {
             ...CHART_BARS,
             bars: CHART_BARS.bars.map((bar) => ({ ...bar, open: bar.close, ohlcFilled: true })),
@@ -161,7 +161,6 @@ describe('a sweep', () => {
             check: plain(part(split, last).report),
             failure: null,
         });
-        // Bộ đứng đầu đã được xếp sẵn, theo phần dò.
         expect(reply.cells).toHaveLength(3);
         expect(reply.cells).toEqual(rankCells([...reply.cells].reverse()));
     });
@@ -276,7 +275,7 @@ describe('hidden strategies', () => {
             own(7),
         ]);
 
-        // Một công thức mở gọi chỉ báo ẩn: tổ hợp hỏng sau khi đã gọi vẫn được đếm.
+        // Tổ hợp hỏng sau khi đã gọi chỉ báo ẩn vẫn được đếm.
         const source = `indicator("W")
 import h@1.0.0 as h
 input n = int(5, min = 1, max = 90)

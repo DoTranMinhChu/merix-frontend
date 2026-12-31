@@ -21,8 +21,7 @@ function bars(count: number): Record<BarField, number[]> {
         close: field((i) => 100 + i),
         volume: field(() => 1000),
         barIndex: field((i) => i),
-        // Monday 2026-01-05, one bar a day, so the time group has something real
-        // to read even in tests that are not about it.
+        // Thứ Hai 05/01/2026, mỗi ngày một nến.
         time: field((i) => Date.UTC(2026, 0, 5, 2, 15) + i * 86_400_000),
     };
 }
@@ -49,7 +48,6 @@ function run(body: string, options: Partial<RunOptions> = {}) {
     });
 }
 
-/** The contract already uses null for a gap, so this is just a copy. */
 function plain(values: readonly (number | null)[]): (number | null)[] {
     return [...values];
 }
@@ -422,13 +420,7 @@ describe('the package itself', () => {
 
     const files = sources(join(import.meta.dirname, '..', 'src'));
 
-    /**
-     * A file with its comments stripped.
-     *
-     * The prose explains what the code refuses to do, and naming a thing is not
-     * doing it — a scan that reads comments reports the explanation as the
-     * offence.
-     */
+    /** Bỏ chú thích: nhắc tên một thứ trong chú thích không phải là dùng nó. */
     function strip(text: string): string {
         return text.replaceAll(/\/\*[\s\S]*?\*\//g, ' ').replaceAll(/\/\/.*$/gm, ' ');
     }

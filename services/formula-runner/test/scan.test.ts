@@ -23,7 +23,6 @@ function accepted(reply: ScanReply) {
     if (!reply.ok) throw new Error(JSON.stringify(reply));
     return reply;
 }
-/** `count` phiên cuối của mã mẫu, có thể sửa. */
 const last = (
     count: number,
     change: (bar: DailyBarsPayload['bars'][number]) => object = () => ({}),
@@ -147,8 +146,8 @@ describe('a scan', () => {
     });
 
     it('slow symbols are counted, and too many of them stop the batch', () => {
-        // 50 đường trên 12.000 phiên quá trần điểm vẽ, trên 2 phiên thì không: chắc hơn là đua với
-        // đồng hồ của một máy bận. Phần giờ thì xem hạn đã gửi đi.
+        // 50 đường trên 12.000 phiên quá trần điểm vẽ, trên 2 phiên thì không: không phụ thuộc đồng
+        // hồ của một máy bận.
         const lines = Array.from({ length: 50 }, (_, i) => `plot(close + ${i})`);
         const source = `indicator("S")\n${lines.join('\n')}\ncolumn("C", close)`;
         const slow = longHistory(12_000);
@@ -333,13 +332,12 @@ column("Gap", close - bimat_71c0)`;
                 'values',
                 'volume',
             ]);
-        // Cùng bộ tham số ở mọi mã là một lần thử, không phải một lần mỗi mã.
         expect(reply.sealedCalls).toEqual([{ id: 7, args: '[["n",5],["src","close"]]' }]);
         expect(JSON.stringify(reply)).not.toMatch(/bimat|0\.7391|stats|elapsed|filter|plots/);
     });
 
     it('an argument refused on the prices of one symbol costs that symbol only', () => {
-        // Mã mới niêm yết chưa có trung bình 200 phiên: đối số thứ hai trống. Lượt đầu của nó đã chạy.
+        // Mã `NEW` chưa có trung bình 200 phiên: đối số thứ hai trống. Lượt đầu của nó đã chạy.
         const source = `${CALLER}count = lastValue(barIndex % 50) + 1
 filter(h(close, count) + h(close, lastValue(floor(sma(close, 200) / 10))) > 0)`;
         const symbols = { OLD: last(300), NEW: last(20), ALSO: last(310) };
@@ -349,7 +347,7 @@ filter(h(close, count) + h(close, lastValue(floor(sma(close, 200) / 10))) > 0)`;
         expect(reply).toMatchObject({ failed: 1, heavy: 0 });
         expect(reply.sealedCalls).toContainEqual({ id: 7, args: '[["n",20],["src","close"]]' });
 
-        // Không mã nào chạy được thì mới là lỗi của công thức; mã chưa có nến không tính.
+        // Mã chưa có nến không tính.
         const empty: DailyBarsPayload = { unit: 'VND', bars: [] };
         expect(scan(body, { NIL: empty, NEW: last(20), NEWER: last(10) })).toMatchObject({
             ok: false,

@@ -63,7 +63,6 @@ describe('toDailyBars', () => {
         for (const { date } of payload.bars) expect(sessionDate(sessionTime(date))).toBe(date);
     });
 
-    // Mã băm lấy từ `toEngineBars`/`dayOf` của trang biểu đồ trước khi chuyển mã sang đây.
     it('gives the same numbers as the former chart page conversion', () => {
         const vnd = toDailyBars(payload);
         expect(vnd).toHaveLength(700);

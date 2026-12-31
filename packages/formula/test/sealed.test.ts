@@ -57,7 +57,7 @@ const WRAPPER = library(
     { h: HIDDEN },
 );
 
-/** Bộ tham số `HIDDEN` được đếm: thứ người gọi gửi, còn lại là mặc định. */
+/** Thứ người gọi gửi, còn lại là mặc định. */
 const counted = (given: object = {}) =>
     JSON.stringify(Object.entries({ k: 1, label: 'x', n: 1, on: 1, src: 'close', ...given }));
 
@@ -76,7 +76,7 @@ function call(body: string, request: Partial<RunRequest> = {}) {
     return { ...outcome, calls, codes: outcome.diagnostics.map((item) => item.code) };
 }
 
-/** Dừng hẳn: có mã, không có đường nào, và chương trình ẩn chưa hề được gọi. */
+/** Có mã lỗi, không có đường nào, và chương trình ẩn chưa hề được gọi. */
 function expectRefused(body: string, request: Partial<RunRequest> = {}): void {
     const { codes, plots, calls } = call(body, request);
     expect({ codes, plots, calls }, body).toEqual({ codes: ['FL5001'], plots: [], calls: [] });
@@ -119,7 +119,7 @@ describe('what a hidden indicator accepts as a series', () => {
             'fn g(ind, x) = ind.raw(x)\nplot(g(h, close + 0))',
             'fn g(x) = x * 1\nplot(h(g(close)))',
             'fn g(x) {\n  y = x[0]\n  y\n}\nplot(h(g(close)))',
-            // Cái cuối cùng thắng, nên phải kiểm cái được buộc vào chứ không phải cái đầu.
+            // Cái cuối cùng thắng, nên phải kiểm giá trị được gắn chứ không phải cái đầu.
             'plot(h(src = close, src = close + 0))',
             'input on = bool(true)\nif on {\n  plot(h(close + 0))\n}',
             // Kết quả của một chỉ báo ẩn không phải dãy giá, kể cả khi nó vẽ lại đúng `close`.
@@ -191,8 +191,8 @@ describe('what a hidden indicator accepts as a series', () => {
 });
 
 /**
- * Luật dãy giá nhận theo chính mảng, nên nó chỉ đúng khi không hàm dựng sẵn nào trả lại mảng
- * đầu vào (dãy tính ra sẽ lọt) hay ghi vào đó (dãy giá sẽ mang thứ khác).
+ * Dãy giá được nhận ra theo chính mảng: hàm nào trả lại mảng đầu vào thì dãy tính ra sẽ lọt, hàm
+ * nào ghi vào đó thì dãy giá mang thứ khác.
  */
 describe('no built-in hands back or writes into a series it was given', () => {
     it.each([...IMPLEMENTATIONS.keys()])('%s', (name) => {
@@ -282,13 +282,13 @@ describe('how often a run may call hidden indicators', () => {
 });
 
 /**
- * Đốt sẵn một lượng ngân sách rồi gọi `h()`: chạy được hay không cho biết `h` tốn bao nhiêu, và
- * dò nhị phân ra đúng số lệnh, từ đó ra độ dài cửa sổ. Nên người gọi chỉ trả cho dãy nó nhận.
+ * Đốt sẵn một lượng ngân sách rồi gọi `h()`: chạy được hay không cho biết `h` tốn bao nhiêu, và dò
+ * nhị phân ra độ dài cửa sổ. Nên người gọi chỉ trả cho dãy nó nhận.
  */
 describe('what a hidden indicator costs its caller', () => {
     const hidden = (body: string, imports: Imports = {}) =>
         library(`indicator("H")\n${body}`, imports, true);
-    /** Đường đầu tiên luôn bằng 0 ở mọi nến, nên kết quả không phân biệt được chúng. */
+    /** Luôn bằng 0 ở mọi nến, nên kết quả không phân biệt được chúng. */
     const window = (n: number) => `plot(nz(iif(sma(close, ${n}) > 1000000, 1, 0)))`;
     const busy = `${window(9)}
 ${Array.from({ length: 6 }, (_v, i) => `plot(ema(close, ${i + 2}), title = "p${i}")`).join('\n')}

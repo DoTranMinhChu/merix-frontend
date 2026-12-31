@@ -17,7 +17,7 @@ function bars(): Record<string, number[]> {
     };
 }
 
-/** VNINDEX, missing the third bar — a halt, or a different calendar. */
+/** Thiếu nến thứ ba. */
 const FOREIGN = {
     VNINDEX: {
         time: [1_000, 2_000, 4_000],
@@ -39,12 +39,6 @@ function output(source: string, foreign = FOREIGN) {
     return run(compiled.program!, { bars: bars(), foreign });
 }
 
-/**
- * Reading another instrument.
- *
- * Relative strength against VNINDEX is a core Vietnamese-market workflow.
- * The hard part is alignment: the other instrument has its own calendar.
- */
 describe('foreign symbols', () => {
     it('reads a series from another instrument', () => {
         const result = output('plot(foreign("VNINDEX", close))');
@@ -53,17 +47,11 @@ describe('foreign symbols', () => {
     });
 
     it('aligns by timestamp, not by index', () => {
-        // The foreign series has three bars to this one's four. Aligning by
-        // index would put the wrong day's index beside today's price, which is
-        // a relative-strength line that is quietly wrong.
         const result = output('plot(foreign("VNINDEX", close))');
         expect(result.plots[0]!.values[3]).toBe(1_300);
     });
 
     it('is absent where the other instrument did not trade', () => {
-        // Never the previous value carried forward: carrying forward silently
-        // invents data, and an indicator built on it reports a move that did
-        // not happen.
         expect(output('plot(foreign("VNINDEX", close))').plots[0]!.values[2]).toBeNull();
     });
 
@@ -73,8 +61,6 @@ describe('foreign symbols', () => {
     });
 
     it('is absent throughout for an instrument the host did not supply', () => {
-        // Absent rather than an error: a user who cannot read an instrument
-        // cannot read it through `foreign` either, and the formula still runs.
         const result = output('plot(foreign("NOPE", close))');
         expect(result.plots[0]!.values.every((value) => value === null)).toBe(true);
     });
@@ -87,8 +73,6 @@ describe('foreign symbols', () => {
     });
 
     it('refuses a symbol that is not a literal', () => {
-        // The authorization check happens before the run, against the symbols
-        // the formula names. A computed symbol could not be checked.
         expect(compile(HEADER + 'plot(foreign(close, close))').diagnostics.length).toBeGreaterThan(
             0,
         );
@@ -113,7 +97,7 @@ describe('foreign symbols', () => {
         ['a commented-out call', '// foreign("VNINDEX", close)\nplot(close)', false],
         ['a string', 'plot(close, title = "foreign(1)")', false],
         ['a member of an import', 'import m@1.0.0 as m\nplot(m.foreign(close))', false],
-        // Không ai đọc kết quả thì bộ biên dịch bỏ lời gọi: chương trình không chạy nó.
+        // Không ai đọc kết quả thì bộ biên dịch bỏ lời gọi.
         ['a result nobody reads', 'x = foreign("VNINDEX", close)\nplot(close)', false],
     ])('usesForeign: %s', (_, source, expected) => {
         const { program } = compile(HEADER + source);

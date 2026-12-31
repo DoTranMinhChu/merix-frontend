@@ -25,17 +25,6 @@ function output(source: string, length = 4) {
     return run(compiled.program!, { bars: bars(length) });
 }
 
-/**
- * A plot whose colour changes with the bar.
- *
- * "Green above the average, red below" is the first thing an author wants
- * after the line itself, and without it they draw two plots and hide one —
- * twice the work for the runtime and a legend row nobody wants.
- *
- * `colorWhen` rather than `iif`, because `iif` is numeric: the IR carries
- * numbers and nothing else, and a colour series is a different kind of thing
- * rather than a number that happens to look like one.
- */
 describe('dynamic colour', () => {
     it('takes a colour per bar', () => {
         const result = output('plot(close, colors = colorWhen(close > 150, "#0f0", "#f00"))');
@@ -43,14 +32,10 @@ describe('dynamic colour', () => {
     });
 
     it('has no per-bar colours unless asked', () => {
-        // Null rather than an array of the plot's own colour: a renderer that
-        // can tell the difference does not allocate per bar for every plot.
         expect(output('plot(close)').plots[0]!.colors).toBeNull();
     });
 
     it('leaves a bar uncoloured where the condition is absent', () => {
-        // A bar the formula could not decide about keeps the plot's own colour,
-        // which is the honest answer and the one that does not flash.
         const result = output(
             'plot(close, colors = colorWhen(sma(close, 3) > 150, "#0f0", "#f00"))',
         );

@@ -66,7 +66,7 @@ describe('compileSource', () => {
         expect(dressed.tokenCount).toBe(plain.tokenCount);
         const changed = accepted('indicator("A")\nplot(sma(close, 21))');
         expect(changed.sourceDigest).not.toBe(plain.sourceDigest);
-        // Cùng chữ, khác loại token: "20" không phải 20.
+        // Cùng chữ, khác loại token.
         const digest = (value: string) =>
             accepted(`indicator("A")\nx = ${value}\nplot(close)`).sourceDigest;
         expect(digest('"20"')).not.toBe(digest('20'));
@@ -112,7 +112,7 @@ describe('compileSource', () => {
                 diagnostics: [{ code: 'FL2003', line: 3, column: 3 }],
             });
         }
-        // Thiếu hẳn phiên bản thì bộ phân tích đã báo, không báo lần hai.
+        // Thiếu hẳn phiên bản thì bộ phân tích đã báo.
         expect(refused('indicator("A")\nimport rsi as r').diagnostics).toHaveLength(1);
     });
 

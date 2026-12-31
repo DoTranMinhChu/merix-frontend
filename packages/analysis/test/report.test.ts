@@ -53,7 +53,6 @@ function sim(equity: readonly number[], trades: readonly Trade[]): Simulation {
     };
 }
 
-/** Báo cáo của một đường vốn, trên nến cách nhau `spacing`. */
 function of(
     equity: readonly number[],
     trades: readonly Trade[] = [trade(1)],
@@ -80,7 +79,6 @@ describe('report', () => {
     it('an open trade is not a win', () => {
         const one = of([1_000, 1_500], [trade(-100), trade(600, true)]);
         expect(one).toMatchObject({ trades: 1, winRate: 0, profitFactor: 0 });
-        // Khoản đang lãi vẫn nằm trong tổng lãi.
         expect(one.totalReturn).toBeCloseTo(0.5, 12);
         expect(of([1_000, 1_500], [trade(500, true)])).toMatchObject({ trades: 0, winRate: null });
     });
@@ -131,7 +129,7 @@ describe('report', () => {
         const perBar = 1 / 15 / Math.sqrt(7 / 300);
         const years = { '1D': 250, '1W': 52, '1M': 12 } as const;
         for (const timeframe of ['1D', '1W', '1M'] as const)
-            // Nến giả cách nhau 130 ngày để bốn nến dài hơn một năm.
+            // Nến cách nhau 130 ngày để bốn nến dài hơn một năm.
             expect(of(equity, [trade(1)], 130 * DAY, timeframe).sharpe).toBeCloseTo(
                 perBar * Math.sqrt(years[timeframe]),
                 9,
@@ -145,7 +143,7 @@ describe('report', () => {
     });
 
     it('a perfectly even curve has no sharpe', () => {
-        // Cùng 1% mỗi nến: độ lệch chỉ còn sai số làm tròn, chia vào thì ra số khổng lồ.
+        // Cùng 1% mỗi nến: độ lệch chỉ còn sai số làm tròn.
         const even = Array.from({ length: 20 }, (_, i) => 1_000 * 1.01 ** i);
         expect(of(even, [trade(1)], 30 * DAY).sharpe).toBeNull();
         expect(of([1_000, 1_100], [trade(1)], 400 * DAY).sharpe).toBeNull();
@@ -168,7 +166,6 @@ describe('report', () => {
 
     it('holding starts where the strategy could first buy', () => {
         const bars = barsOf([10, 11, 12, 13, 15]);
-        /** Mua và giữ từ nến 1, với vài nến bị sửa. */
         const hold = (changes: Record<number, Partial<TestBar>>, to = 4) => {
             const changed = bars.map((bar, index) => ({ ...bar, ...changes[index] }));
             const equity = Array.from({ length: to }, () => 1_000);
@@ -179,7 +176,6 @@ describe('report', () => {
         for (const blocked of [halted, { high: 12, low: 12 }, { open: NaN, close: NaN }])
             expect(hold({ 2: blocked })).toBeCloseTo(15 / 13 - 1, 12);
         expect(hold({ 2: halted, 3: halted, 4: halted })).toBeNull();
-        // Khoảng một nến: chiến lược không mua được gì, giữ cũng vậy.
         expect(hold({}, 1)).toBeNull();
     });
 
@@ -202,7 +198,6 @@ describe('report', () => {
         const open = always(barsOf([20, 12, 9, 15]));
         expect(open.totalReturn).toBeCloseTo(15 / 12 - 1, 12);
         expect(open.holdReturn).toBeCloseTo(open.totalReturn, 12);
-        // Mua và giữ cũng không khớp ở phiên chưa đủ một lô.
         for (const volume of [0, 99]) {
             const halted = always(
                 barsOf([20, 12, 10, 15]).map((b, i) => (i === 1 ? { ...b, volume } : b)),

@@ -1,4 +1,4 @@
-// Worker giả: nói cùng giao thức với `src/worker.ts`, và hỏng theo đúng chữ nhận được.
+// Worker giả: cùng giao thức với `src/worker.ts`, và hỏng theo đúng chữ nhận được.
 import { parentPort } from 'node:worker_threads';
 
 parentPort.on('message', (source) => {

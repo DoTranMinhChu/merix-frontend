@@ -1,12 +1,7 @@
 import type { BinaryOperator, Span, UnaryOperator } from './ast.js';
 import type { InputDeclaration } from './types.js';
 
-/**
- * A place to put a value.
- *
- * Plain numbers, allocated in reading order. Nothing a formula writes names a
- * register, so there is no way for source to address one it was not given.
- */
+/** Cấp phát theo thứ tự đọc. Công thức không gọi tên được thanh ghi nào. */
 export type Register = number;
 
 export const OPCODES = {
@@ -25,13 +20,7 @@ export const OPCODES = {
 
 export type Opcode = (typeof OPCODES)[keyof typeof OPCODES];
 
-/**
- * The per-bar series a program may be given.
- *
- * `time` is carried but is not a name a formula can write: the time group
- * reads it, and exposing a raw `time` series as well would be two ways to ask
- * the same question with no rule for which one an author should reach for.
- */
+/** `time` có trong dữ liệu nhưng không phải tên công thức viết được. */
 export const BAR_FIELDS = ['open', 'high', 'low', 'close', 'volume', 'barIndex', 'time'] as const;
 
 export type BarField = (typeof BAR_FIELDS)[number];
@@ -41,23 +30,7 @@ export const EMIT_FORMS = [
     'hline',
     'fill',
     'plotShape',
-    /**
-     * What a formula produces when it is run as a scan rather than drawn.
-     *
-     * In the language rather than beside it: one formula is one of four run
-     * modes, and bolting these on later would have meant changing the
-     * evaluation model.
-     */
     'filter',
-    /**
-     * What a formula produces when it is run as a strategy.
-     *
-     * Beside `filter` for the same reason `filter` is in the language at
-     * all: one formula, four run modes. A strategy split across two sources
-     * would be two formulas that cannot see each other's values, and every
-     * real rule — "sell at the same average that said buy" — needs them in
-     * one place.
-     */
     'buy',
     'sell',
     'column',
@@ -65,15 +38,7 @@ export const EMIT_FORMS = [
 
 export type EmitForm = (typeof EMIT_FORMS)[number];
 
-/**
- * Where in the source this instruction's statement came from, for a
- * debugger to pause on and an editor to highlight.
- *
- * Optional because lowering is the only place that sets it, and a few
- * internal constructions (a materialised constant with no statement of its
- * own, say) simply have none — a debugger groups those with whichever
- * statement actually caused them to run.
- */
+/** Câu lệnh sinh ra lệnh này. Lệnh do `lower` tự thêm thì không có. */
 interface Debuggable {
     readonly span?: Span;
 }
@@ -100,12 +65,7 @@ export interface InputInstruction extends Debuggable {
     readonly op: typeof OPCODES.Input;
     readonly dest: Register;
     readonly name: string;
-    /**
-     * The value to use when the host supplies none.
-     *
-     * A register, not a literal: `input src = source(close)` defaults to a
-     * series as readily as `input n = int(14)` defaults to a number.
-     */
+    /** Là thanh ghi chứ không phải giá trị, vì mặc định có thể là một dãy. */
     readonly fallback: Register;
 }
 
@@ -124,7 +84,6 @@ export interface BinaryInstruction extends Debuggable {
     readonly right: Register;
 }
 
-/** `close[n]`, however it was spelled. */
 export interface RefInstruction extends Debuggable {
     readonly op: typeof OPCODES.Ref;
     readonly dest: Register;
@@ -136,25 +95,14 @@ export interface CallInstruction extends Debuggable {
     readonly op: typeof OPCODES.Call;
     readonly dest: Register;
     readonly name: string;
-    /** One slot per parameter, in signature order; `null` where nothing was given. */
+    /** Mỗi tham số một ô, theo thứ tự khai báo; `null` khi không được truyền. */
     readonly args: readonly (Register | null)[];
     /**
-     * The name each argument was written with, for a call into an import.
-     *
-     * A built-in has a signature the lowering can order against. An import does
-     * not — its parameters are whatever that program declared — so the names
-     * travel with the call and the interpreter binds them at run time. Without
-     * this, a caller would have to know the declaration order of a program they
-     * are not allowed to read.
+     * Tên viết ở mỗi đối số khi gọi một import. `lower` không biết tham số của import nên tên được
+     * nối lúc chạy.
      */
     readonly argNames?: readonly (string | null)[];
-    /**
-     * Whether dropping this call would change nothing.
-     *
-     * Built-ins are pure by construction. A call into an imported indicator is
-     * not assumed to be: its body is not ours to see, so its effects are not
-     * ours to reason about, and it is kept even when nobody reads the result.
-     */
+    /** Bỏ lời gọi này có vô hại không. Lời gọi vào import luôn là `false`. */
     readonly pure: boolean;
 }
 
@@ -192,27 +140,11 @@ export type Instruction =
     | BranchInstruction;
 
 export interface LoweredProgram {
-    /**
-     * The statement at which the program went past what is worth compiling.
-     * Có mặt thì các lệnh là một chương trình dở dang, không được chạy.
-     *
-     * Reported rather than thrown: the rest of the formula is still worth
-     * checking, and the author needs to be told which of their helpers to
-     * unpick rather than handed a stack trace.
-     */
+    /** Có mặt thì các lệnh là một chương trình dở dang, không được chạy. */
     readonly tooDeep?: Span;
     readonly instructions: readonly Instruction[];
     readonly registerCount: number;
     readonly inputs: readonly InputDeclaration[];
-    /**
-     * Which register holds which declared name, for a debugger to show a
-     * reader `fast = 63.2` instead of `r7 = 63.2`.
-     *
-     * Only names bound directly to a register at the point they are declared
-     * — an `input` or an assignment whose value already required one, which
-     * covers every ordinary `name = expr`. A name bound to a constant that is
-     * never otherwise used stays unnamed here: nothing ever materialises a
-     * register for it, so there is no step where it would appear anyway.
-     */
+    /** Tên gắn với thanh ghi ở chỗ khai báo. Tên của một hằng số không ai dùng thì không có ở đây. */
     readonly debugNames: readonly { readonly register: Register; readonly name: string }[];
 }

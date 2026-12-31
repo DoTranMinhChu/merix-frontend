@@ -40,12 +40,6 @@ export type { DebugSession, DebugStepInfo } from './runtime/interpreter.js';
 export type { Span } from './ast.js';
 export { positionAt } from './diagnostics.js';
 
-/**
- * Every function a formula may call, for an editor to list.
- *
- * Signatures only. A reference is a list of shapes, and a shape was never the
- * part protecting an indicator hides.
- */
 export const REFERENCE: readonly FunctionSignature[] = [...FUNCTIONS.values()].filter(
     (signature) => signature.inputConstructor !== true,
 );
@@ -78,13 +72,6 @@ export type {
     ShapeStyle,
 } from './output.js';
 
-/**
- * A formula ready to run.
- *
- * Holds its own source so a runtime diagnostic can still point at a line. That
- * makes this a server-side artefact: a protected indicator compiles where its
- * source already lives, and only plots and codes travel to a client.
- */
 export interface CompiledProgram {
     readonly lowered: LoweredProgram;
     readonly inputs: readonly InputDeclaration[];
@@ -93,68 +80,40 @@ export interface CompiledProgram {
 }
 
 export interface CompileResult {
-    /** `null` when the formula has errors — there is nothing safe to run. */
+    /** `null` khi công thức có lỗi. */
     readonly program: CompiledProgram | null;
     readonly diagnostics: readonly Diagnostic[];
     readonly inputs: readonly InputDeclaration[];
     readonly imports: readonly ImportDeclaration[];
-    /**
-     * The header, when the formula has one.
-     *
-     * Reported even for a formula whose body does not compile: it is what an
-     * editor puts in its title bar, and going blank at the first typo in the
-     * body is exactly when a title is worth most.
-     */
+    /** Có cả khi thân công thức không biên dịch được. */
     readonly declaration: IndicatorDeclaration | null;
-    /**
-     * Functions the author declared in this formula.
-     *
-     * Reported for the editor, which offers them for completion beside the
-     * built-ins — a helper nobody can find is a helper written twice.
-     */
     readonly functions: readonly FunctionDeclaration[];
 }
 
-/** Marks a name as a host-supplied series, so it can never collide with a bar field. */
+/** Tên bắt đầu bằng ký tự này là dãy do nơi chạy cung cấp, không trùng được với tên dãy giá. */
 export const HOST_SERIES_PREFIX = '@';
 
 export interface RunRequest {
     readonly bars: Readonly<Partial<Record<BarField, readonly number[]>>>;
     /**
-     * Series other layers computed, keyed by a name starting with
-     * `HOST_SERIES_PREFIX`; a `source` input whose param is that name reads it.
+     * Dãy do lớp khác tính, khoá bắt đầu bằng `HOST_SERIES_PREFIX`; một input `source` có giá trị
+     * là tên ấy thì đọc nó.
      */
     readonly series?: Readonly<Record<string, readonly (number | null)[]>>;
     readonly params?: Readonly<Record<string, ParameterValue>>;
-    /** Overrides on top of the defaults; anything omitted keeps its default. */
+    /** Đè lên mặc định. */
     readonly budget?: Partial<BudgetLimits>;
-    /** The exchange's timezone, for the time group. Never the viewer's. */
+    /** Múi giờ của sàn, không phải của người xem. */
     readonly timeZone?: string;
-    /**
-     * Other instruments this formula may read, by symbol.
-     *
-     * Supplied by the host, because the host is the only party that knows
-     * which instruments this caller is entitled to. An absent one reads as
-     * absent, which is also what a refused one looks like — so a formula that
-     * names an instrument it may not read still runs, and simply gets nothing.
-     */
+    /** Mã khác mà công thức được đọc, theo tên mã. Thiếu mã nào thì công thức đọc ra khoảng trống. */
     readonly foreign?: Readonly<Record<string, Readonly<Record<string, readonly number[]>>>>;
-    /** Minutes per bar, when the host knows it. */
     readonly intervalMinutes?: number;
-    /** Injected so a test can hold time still and a worker can use its own clock. */
     readonly now?: () => number;
-    /**
-     * Programs this one may call, by alias.
-     *
-     * Already resolved and already authorised: the permission check happens
-     * before a run starts, so every entry here is something the caller may call.
-     */
+    /** Theo bí danh. Quyền đã được kiểm trước khi chạy. */
     readonly imports?: ReadonlyMap<string, ImportedProgram>;
     /**
-     * Nghe mỗi lời gọi vào một chỉ báo ẩn, ở mọi độ sâu, ngay trước khi nó chạy.
-     *
-     * `args` là {@link fullArguments}: cùng một bộ đối số thì luôn cùng một chuỗi, để nơi chạy
-     * đếm số bộ khác nhau.
+     * Gọi ngay trước mỗi lượt chạy một chỉ báo ẩn, ở mọi độ sâu. `args` là {@link fullArguments}:
+     * cùng một bộ đối số luôn ra cùng một chuỗi.
      */
     readonly onSealedCall?: (program: ImportedProgram, args: string) => void;
 }
@@ -162,23 +121,13 @@ export interface RunRequest {
 export interface RunOutcome extends FormulaOutput {
     readonly diagnostics: readonly Diagnostic[];
     readonly stats: BudgetStats;
-    /**
-     * How long the run took, in milliseconds.
-     *
-     * An author whose formula feels slow has nothing to go on otherwise, and
-     * the usual guess — the indicator with the most lines — is usually wrong.
-     * Measured here because this is the only place that sees both ends.
-     */
     readonly elapsedMs: number;
 }
 
 /**
- * Chương trình này có đọc mã khác qua `foreign` không.
- *
- * Máy chủ và trình duyệt cùng hỏi ở đây để không trả lời khác nhau. Đọc lệnh đã biên dịch chứ
- * không đọc chữ: ngoặc hay chú thích quanh tên không giấu được lời gọi, thân hàm đã được thay vào
- * chỗ gọi, còn lời gọi không ai dùng kết quả thì không còn ở đây. Lời gọi vào import mang tên
- * `bí_danh.foreign`, và không hàm hay bí danh nào được đặt tên `foreign`, nên không thể lẫn.
+ * Đọc lệnh đã biên dịch chứ không đọc chữ: ngoặc hay chú thích quanh tên không giấu được lời gọi,
+ * và thân hàm đã được thay vào chỗ gọi. Lời gọi vào import mang tên `bí_danh.foreign` nên không
+ * lẫn.
  */
 export function usesForeign(program: LoweredProgram): boolean {
     return someInstruction(
@@ -204,11 +153,8 @@ export type Signal = 'FILTER' | 'COLUMN' | 'BUY' | 'SELL';
 const SIGNALS: readonly Signal[] = ['FILTER', 'COLUMN', 'BUY', 'SELL'];
 
 /**
- * Công thức khai báo những gì cho lọc mã và kiểm thử, theo thứ tự trên, mỗi thứ một lần.
- *
- * Đọc lệnh đã biên dịch như `usesForeign`. Chỉ tính lời gọi của chính nó: `filter()` trong một
- * chỉ báo được import không ra khỏi chỉ báo ấy. Lời gọi trong khối `if` vẫn tính, nên một lần chạy
- * có thể trả `null` cho thứ có tên ở đây.
+ * Theo thứ tự trên, mỗi thứ một lần. Chỉ tính lời gọi của chính công thức, không tính trong import.
+ * Lời gọi trong khối `if` vẫn tính, nên một lần chạy có thể trả `null` cho thứ có tên ở đây.
  */
 export function signalsOf(program: LoweredProgram): readonly Signal[] {
     return SIGNALS.filter((signal) =>
@@ -219,14 +165,7 @@ export function signalsOf(program: LoweredProgram): readonly Signal[] {
     );
 }
 
-/**
- * Source to a runnable program.
- *
- * Reports everything it found in one pass — lexing, parsing and checking
- * together — because a broker fixing one mistake at a time pays a round trip
- * per mistake. Never throws: a formula that cannot compile is an answer, not
- * an exception.
- */
+/** Không ném lỗi; mọi lỗi tìm được đều nằm trong `diagnostics`. */
 export function compile(source: string): CompileResult {
     const parsed = parse(source);
     const checked = check(parsed, source);
@@ -235,11 +174,7 @@ export function compile(source: string): CompileResult {
 
     const lowered = failed ? null : lower(parsed, checked);
 
-    // A nest of helpers too deep to substitute is found during lowering, not
-    // during checking: the checker sees names, and only the substitution knows
-    // how far they actually go. Reported like any other error, so the author is
-    // told which helper to unpick rather than handed a program that compiles
-    // into a million instructions.
+    // Độ sâu thật của các hàm lồng nhau chỉ lộ ra ở `lower`, khi thân hàm được thay vào chỗ gọi.
     if (lowered?.tooDeep !== undefined) {
         const { start, end } = lowered.tooDeep;
         const tooDeep = diagnostic(DIAGNOSTIC_CODES.nestingTooDeep, source, start, end);
@@ -272,13 +207,6 @@ export function compile(source: string): CompileResult {
     };
 }
 
-/**
- * Run a compiled program over a set of bars.
- *
- * Never throws, for the same reason the compiler does not: this runs inside a
- * worker serving many formulas, and one bad program must cost that program's
- * result and nothing else.
- */
 function optionsFrom(
     program: CompiledProgram,
     request: RunRequest,
@@ -301,14 +229,13 @@ function optionsFrom(
     };
 }
 
+/** Vượt ngân sách thì kết quả rỗng và lý do nằm trong `diagnostics`, không ném lỗi. */
 export function run(program: CompiledProgram, request: RunRequest): RunOutcome {
     const startedAt = (request.now ?? Date.now)();
     const declared = new Set(program.inputs.map((input) => input.name));
     const params = request.params ?? {};
 
-    // A host passing a setting the formula no longer has is out of date, not
-    // broken. Saying so lets whoever saved it clean it up; refusing to run would
-    // break every saved chart the day an author renames an input.
+    // Tham số thừa chỉ là cảnh báo; công thức vẫn chạy.
     const stale = Object.keys(params)
         .filter((name) => !declared.has(name))
         .map((name) => diagnostic(DIAGNOSTIC_CODES.unknownParameter, program.source, 0, 0, name));
@@ -317,9 +244,6 @@ export function run(program: CompiledProgram, request: RunRequest): RunOutcome {
 
     const outcome = execute(program.lowered, options);
 
-    // Nothing is reshaped here any more: the interpreter already produces the
-    // right contract, and a second shape in the middle is a second place for
-    // the two to drift apart.
     return {
         plots: outcome.plots,
         levels: outcome.levels,
@@ -335,27 +259,11 @@ export function run(program: CompiledProgram, request: RunRequest): RunOutcome {
     };
 }
 
-/**
- * Step through one's own compiled formula.
- *
- * Takes the same `CompiledProgram` and `RunRequest` shape `run()` does —
- * compiling is one pipeline regardless of how the result gets executed —
- * and hands back a session the caller advances one statement at a time.
- * There is no equivalent entry point for an `ImportedProgram`: a program
- * this caller did not compile has no source to pause on, so "own code
- * only" is simply what this function can be given.
- */
 export function debug(program: CompiledProgram, request: RunRequest): DebugSession {
     return createDebugSession(program.lowered, optionsFrom(program, request, request.params ?? {}));
 }
 
-/**
- * Every variable a debugger can show a value for, in declaration order.
- *
- * A name, not a register: the register a name is bound to is an
- * implementation detail of how the formula was compiled, and nothing a
- * reader of the editor should ever see.
- */
+/** Theo thứ tự khai báo, mỗi tên một lần. */
 export function debugNames(program: CompiledProgram): readonly string[] {
     const seen = new Set<string>();
     const names: string[] = [];

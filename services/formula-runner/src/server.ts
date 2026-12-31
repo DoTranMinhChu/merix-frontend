@@ -5,9 +5,8 @@ import { LostError } from './pool';
 import type { RunReply } from './run';
 import type { ScanReply } from './scan';
 
-/** Mã nguồn tối đa 64 kB; viết thành JSON có thể dài gấp đôi. */
+/** Dư gấp đôi `MAX_SOURCE_BYTES`, vì viết thành JSON thì dài ra. */
 const MAX_COMPILE_BYTES = 200_000;
-/** Chương trình của cả bao đóng cùng toàn bộ nến ngày của một mã. */
 export const MAX_RUN_BYTES = 12_000_000;
 
 /** Một lô 32 mã × 1.500 phiên là 2,3 MB; còn lại cho chương trình. */
@@ -21,7 +20,7 @@ type Job = (body: Buffer, signal: AbortSignal) => Promise<unknown>;
 interface Route {
     readonly max: number;
     readonly job: Job;
-    /** Khi tiến trình bị giết giữa chừng: các lượt gọi chỉ báo ẩn của nó mất theo, không đếm được. */
+    /** Câu trả lời khi tiến trình bị giết giữa chừng. */
     readonly lost: readonly [status: number, body: object];
 }
 
@@ -44,15 +43,15 @@ export function createServer(opts: {
 }): http.Server {
     const expected = digest(opts.key);
     const killed: RunReply = { ok: false, reason: 'HEAVY', sealedCalls: [] };
-    // Khác `/run`: có thể chỉ một mã làm sập, nên nơi gọi thử lại lô một lần rồi mới kết luận.
+    // Khác `/run`: có thể chỉ một mã làm sập, nên nơi gọi thử lại lô một lần.
     const crashed: ScanReply = { ok: false, reason: 'CRASHED', sealedCalls: [] };
     const routes = new Map<string | undefined, Route>([
         ['/run', { max: MAX_RUN_BYTES, job: opts.run, lost: [200, killed] }],
         ['/scan', { max: MAX_FRAME_BYTES, job: opts.scan, lost: [200, crashed] }],
-        // Không biết cảnh báo nào làm sập nên không trả lời được cho cái nào; 503 thì lẫn với đang bận.
+        // Không biết cảnh báo nào làm sập nên không trả lời riêng được; 503 thì lẫn với đang bận.
         ['/alerts', { max: MAX_FRAME_BYTES, job: opts.alerts, lost: [500, { code: 'CRASHED' }] }],
     ]);
-    // Node mặc định 30 giây mới soi các kết nối một lần, nên hạn 10 giây thành 10 tới 40.
+    // Node mặc định 30 giây mới soi các kết nối một lần, nên `requestTimeout` trễ tới 30 giây.
     const timing = { requestTimeout: 10_000, connectionsCheckingInterval: 1_000 };
 
     return http.createServer(timing, (req, res) => {
@@ -78,7 +77,7 @@ export function createServer(opts: {
             }
             opts.compile(source, gone.signal).then((reply) => send(200, reply), busy);
         };
-        // Tiến trình con tự đọc JSON: thân 12 MB đọc ở đây thì mọi yêu cầu khác phải đứng chờ.
+        // Tiến trình con tự đọc JSON, để thân lớn không chặn vòng lặp sự kiện ở đây.
         const inChild = ({ job, lost }: Route, body: Buffer) =>
             void job(body, gone.signal).then(
                 (reply) =>

@@ -1,12 +1,5 @@
 import { DIAGNOSTIC_CODES, MAX_DIAGNOSTICS, diagnostic, type Diagnostic } from './diagnostics.js';
 
-/**
- * Token kinds.
- *
- * A const object rather than an enum: the project compiles with
- * erasableSyntaxOnly, which forbids constructs that emit runtime code of their
- * own. The usage is identical and the type is narrower.
- */
 export const TokenKind = {
     Number: 'number',
     String: 'string',
@@ -34,13 +27,6 @@ export interface LexResult {
     readonly diagnostics: readonly Diagnostic[];
 }
 
-/**
- * Words the grammar reserves.
- *
- * `plot`, `hline` and `plotShape` are deliberately absent: they are ordinary
- * calls into the built-in registry, so a future library can add its own
- * plotting helpers without the lexer needing to know about them.
- */
 export const KEYWORDS: ReadonlySet<string> = new Set([
     'indicator',
     'strategy',
@@ -55,7 +41,7 @@ export const KEYWORDS: ReadonlySet<string> = new Set([
     'fn',
 ]);
 
-/** Two-character operators are matched before their one-character prefixes. */
+/** Phải thử trước toán tử một ký tự. */
 const TWO_CHAR_OPERATORS = ['==', '!=', '<=', '>='];
 const ONE_CHAR_OPERATORS = '+-*/%<>=';
 const PUNCTUATION = '(){}[],.@:';
@@ -72,13 +58,7 @@ function isIdentifierPart(code: number): boolean {
     return isIdentifierStart(code) || isDigit(code);
 }
 
-/**
- * Source to tokens.
- *
- * Never throws and never stops at the first problem: an editor showing one
- * error at a time makes a broker fix a formula one round trip per mistake, so
- * lexing records a diagnostic, skips the offending character and carries on.
- */
+/** Không ném lỗi và không dừng ở lỗi đầu tiên. */
 export function tokenize(source: string): LexResult {
     const tokens: Token[] = [];
     const diagnostics: Diagnostic[] = [];
@@ -102,14 +82,12 @@ export function tokenize(source: string): LexResult {
         const char = source[index]!;
         const code = source.charCodeAt(index);
 
-        // Spaces and tabs carry no meaning.
         if (char === ' ' || char === '\t') {
             index += 1;
             continue;
         }
 
-        // Newlines separate statements. A run of them is still one separator —
-        // blank lines between statements are formatting, not structure.
+        // Nhiều dòng trống liền nhau chỉ là một dấu ngăn câu lệnh.
         if (char === '\n' || char === '\r') {
             while (index < source.length && (source[index] === '\n' || source[index] === '\r')) {
                 index += 1;
@@ -141,9 +119,7 @@ export function tokenize(source: string): LexResult {
             continue;
         }
 
-        // A version pin: `@1.2.0`. Read whole, as text, because a version is a
-        // sequence of numbers and not a number — 1.10 and 1.1 are different
-        // versions, and anything that parses them numerically conflates them.
+        // Phiên bản đọc thành chữ: 1.10 và 1.1 là hai phiên bản khác nhau.
         if (char === '@' && isDigit(source.charCodeAt(index + 1))) {
             index += 1;
             const digitsStart = index;
@@ -153,8 +129,7 @@ export function tokenize(source: string): LexResult {
                     index += 1;
                     continue;
                 }
-                // A dot belongs to the version only when another digit follows it,
-                // so `ta@1.` ends the version rather than eating what comes next.
+                // Dấu chấm chỉ thuộc phiên bản khi có chữ số theo sau: `ta@1.` kết thúc ở `1`.
                 if (source[index] === '.' && isDigit(source.charCodeAt(index + 1))) {
                     index += 1;
                     continue;
@@ -177,7 +152,6 @@ export function tokenize(source: string): LexResult {
                     index += 1;
                     continue;
                 }
-                // Underscores group digits for readability and carry no value.
                 if (next === '_') {
                     index += 1;
                     continue;
@@ -211,8 +185,8 @@ export function tokenize(source: string): LexResult {
 
             while (index < source.length) {
                 const next = source[index]!;
-                // A newline ends the attempt: letting an unterminated string run to the
-                // end of the file turns one typo into a file-wide cascade of errors.
+                // Dừng ở cuối dòng, để một chuỗi quên đóng không nuốt cả phần còn lại.
+                // `\` ở cuối dòng thì đi tiếp.
                 if (next === '\n') break;
                 if (next === '"') {
                     index += 1;

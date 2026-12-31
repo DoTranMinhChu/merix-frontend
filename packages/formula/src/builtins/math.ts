@@ -1,13 +1,7 @@
 import { isNA, normalize } from '../runtime/values.js';
 import { at, map1, map2, type Implementation } from './context.js';
 
-/**
- * Arithmetic, bar by bar.
- *
- * Every one of these goes through `map1`/`map2`, which propagate gaps and
- * normalise the result — so `sqrt(-1)` and `log(0)` come back as nothing
- * rather than as `NaN` and `-Infinity` leaking down the chart.
- */
+/** `map1`/`map2` giữ khoảng trống và chuẩn hoá kết quả: `sqrt(-1)`, `log(0)` ra khoảng trống. */
 export const MATH_BUILTINS: Readonly<Record<string, Implementation>> = {
     abs: (context, args) => map1(context, args[0] ?? null, Math.abs),
     sqrt: (context, args) => map1(context, args[0] ?? null, Math.sqrt),

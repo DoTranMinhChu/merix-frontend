@@ -11,7 +11,6 @@ const BARS = {
     barIndex: Array.from({ length: 20 }, (_value, i) => i),
 };
 
-/** Compile a program and present it as something another may import. */
 function published(source: string): ImportedProgram {
     const result = compile(source);
     if (result.program === null) {
@@ -40,7 +39,6 @@ function callWith(
     });
 }
 
-/** A protected indicator: averages the close, plots it, and nothing else. */
 const THEIRS = published(`indicator("Trend Momentum")
 input src = source(close)
 input length = int(3)
@@ -93,7 +91,7 @@ plot(iif(kind == "EMA", 1, 0))`);
             { trend: THEIRS },
         );
 
-        // length 2 over open: (100 + 101) / 2 at bar 1.
+        // `length` 2 trên `open`: (100 + 101) / 2 ở nến 1.
         expect(outcome.plots[0]!.values[1]).toBe(100.5);
     });
 
@@ -105,14 +103,13 @@ plot(iif(kind == "EMA", 1, 0))`);
             },
         );
 
-        // Its own default length of 3 over its own default source of close.
+        // `length` mặc định 3 trên `close` mặc định.
         expect(outcome.plots[0]!.values[2]).toBe(101);
     });
 });
 
 describe('what does not cross the boundary', () => {
     it("never passes the caller's parameters to the callee", () => {
-        // Both declare `length`. The caller setting its own must not reach inside.
         const outcome = callWith(
             `indicator("Mine")
 import team.trend@1.0.0 as trend
@@ -122,8 +119,7 @@ plot(trend(close))`,
             { length: 9 },
         );
 
-        // The callee used its own default of 3, not the caller's 9: at bar 2 a
-        // 3-period average exists and a 9-period one does not.
+        // Ở nến 2, trung bình 3 nến có giá trị còn trung bình 9 nến thì không.
         expect(outcome.plots[0]!.values[2]).toBe(101);
     });
 
@@ -273,8 +269,6 @@ describe('the budget across a call', () => {
     });
 
     it("charges each call's series to the caller's allocations", () => {
-        // Mỗi lần gọi giữ lại một dãy dài bằng số nến: không tính thì hàng nghìn
-        // lời gọi giữ hàng trăm MB mà trần bộ nhớ không hay biết.
         const outcome = run(
             caller(
                 `indicator("Mine")\nimport t@1.0.0 as t\nplot(${Array(5).fill('t()').join(' + ')})`,
@@ -290,8 +284,8 @@ describe('the budget across a call', () => {
     });
 
     it('stops a chain of imports rather than recursing until the worker dies', () => {
-        // A program that calls itself through its own alias — only a resolver bug
-        // or corrupt data can produce this, and both exist.
+        // Chương trình tự gọi mình qua bí danh của chính nó: chỉ có khi bước nối sai hay dữ liệu
+        // hỏng.
         const own = new Map<string, ImportedProgram>();
         const recursive: ImportedProgram = {
             ...published(
@@ -309,7 +303,6 @@ describe('the budget across a call', () => {
             },
         );
 
-        // It terminates, and says nothing rather than something wrong.
         expect(outcome.plots[0]!.values.every((value) => value === null)).toBe(true);
     });
 });
@@ -368,7 +361,6 @@ plot(trend(src = close, nosuchinput = 5))`,
             { trend: THEIRS },
         );
 
-        // Still ran, on its own default length.
         expect(outcome.plots[0]!.values[2]).toBe(101);
     });
 });

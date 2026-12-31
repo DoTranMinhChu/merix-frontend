@@ -29,9 +29,9 @@ export interface FunctionSignature {
     readonly name: string;
     readonly parameters: readonly ParameterSignature[];
     readonly returns: Type;
-    /** Marks `plot`, `hline` and `plotShape`: what a formula exists to produce. */
+    /** Lời gọi tạo ra kết quả của công thức. */
     readonly emitsOutput?: boolean;
-    /** Marks `int`, `float`, `bool`, `text` and `source`: only legal in `input`. */
+    /** Chỉ hợp lệ trong `input`. */
     readonly inputConstructor?: boolean;
 }
 
@@ -42,17 +42,7 @@ const optional = (name: string, type: Type): ParameterSignature => ({
     optional: true,
 });
 
-/**
- * Where names come from.
- *
- * Signatures live apart from implementations so the checker can be complete
- * before a single built-in is written, and so the platform can present
- * exactly this table to a formula that imports a protected indicator — the
- * shape of a function is not the secret; its body is.
- */
 const SIGNATURES: readonly FunctionSignature[] = [
-    // time — every one resolves in the exchange's timezone, and every one is a
-    // series because a formula is evaluated at every bar.
     { name: 'year', parameters: [], returns: SERIES },
     { name: 'month', parameters: [], returns: SERIES },
     { name: 'day', parameters: [], returns: SERIES },
@@ -64,7 +54,6 @@ const SIGNATURES: readonly FunctionSignature[] = [
     { name: 'isFirstBarOfSession', parameters: [], returns: SERIES },
     { name: 'isLastBarOfSession', parameters: [], returns: SERIES },
 
-    // averages and oscillators
     {
         name: 'sma',
         parameters: [required('source', SERIES), required('length', INT)],
@@ -153,7 +142,6 @@ const SIGNATURES: readonly FunctionSignature[] = [
         returns: record({ macd: SERIES, signal: SERIES, histogram: SERIES }),
     },
 
-    // series shaping
     {
         name: 'ref',
         parameters: [required('source', SERIES), required('offset', INT)],
@@ -201,7 +189,7 @@ const SIGNATURES: readonly FunctionSignature[] = [
         returns: SERIES,
     },
     { name: 'cum', parameters: [required('source', SERIES)], returns: SERIES },
-    // Restart on every bar the condition holds: a session's running total, high, low.
+    // Tính lại từ đầu ở mọi nến mà điều kiện đúng.
     {
         name: 'sumSince',
         parameters: [required('condition', SERIES), required('source', SERIES)],
@@ -227,7 +215,6 @@ const SIGNATURES: readonly FunctionSignature[] = [
         returns: SERIES,
     },
     { name: 'barsSince', parameters: [required('condition', SERIES)], returns: SERIES },
-    // A scalar, not a series: the point of it is to collapse one.
     { name: 'lastValue', parameters: [required('source', SERIES)], returns: NUMBER },
     {
         name: 'iif',
@@ -245,7 +232,6 @@ const SIGNATURES: readonly FunctionSignature[] = [
         returns: SERIES,
     },
 
-    // arithmetic
     { name: 'abs', parameters: [required('value', SERIES)], returns: SERIES },
     { name: 'sqrt', parameters: [required('value', SERIES)], returns: SERIES },
     { name: 'log', parameters: [required('value', SERIES)], returns: SERIES },
@@ -272,8 +258,6 @@ const SIGNATURES: readonly FunctionSignature[] = [
         returns: SERIES,
     },
 
-    // output — the series comes first, with optional display modifiers after,
-    // the same order used across every reference product.
     {
         name: 'plot',
         parameters: [
@@ -294,13 +278,6 @@ const SIGNATURES: readonly FunctionSignature[] = [
         emitsOutput: true,
     },
     {
-        /**
-         * A colour per bar.
-         *
-         * Its own form rather than `iif`, because `iif` is numeric: the IR
-         * carries numbers and nothing else, and a colour series is a different
-         * kind of thing rather than a number that happens to look like one.
-         */
         name: 'colorWhen',
         parameters: [
             required('condition', SERIES),
@@ -310,55 +287,30 @@ const SIGNATURES: readonly FunctionSignature[] = [
         returns: COLOR_SERIES,
     },
     {
-        /**
-         * A series from another instrument.
-         *
-         * The symbol is a string literal so the host can authorize it before the
-         * run: a computed symbol could not be checked, and authorization after
-         * the fact is authorization that already leaked.
-         */
+        /** Mã phải là chuỗi cố định để nơi chạy kiểm quyền được trước khi chạy. */
         name: 'foreign',
         parameters: [required('symbol', STRING), required('field', SERIES)],
         returns: SERIES,
     },
     {
-        /**
-         * The condition a scan is looking for.
-         *
-         * One per formula: two conditions would be two answers with no rule for
-         * which wins.
-         */
         name: 'filter',
         parameters: [required('condition', SERIES)],
         returns: VOID,
         emitsOutput: true,
     },
     {
-        /**
-         * When a strategy is in the market.
-         *
-         * One per formula: two entry conditions are two answers with no rule
-         * for which wins.
-         */
         name: 'buy',
         parameters: [required('condition', SERIES)],
         returns: VOID,
         emitsOutput: true,
     },
     {
-        /** When it leaves. Optional: a strategy may exit on a stop. */
         name: 'sell',
         parameters: [required('condition', SERIES)],
         returns: VOID,
         emitsOutput: true,
     },
     {
-        /**
-         * One column of a research table.
-         *
-         * The name comes first here, unlike `plot`: a column is read as a
-         * spreadsheet heading, and the heading is what the author is naming.
-         */
         name: 'column',
         parameters: [
             required('name', STRING),
@@ -385,10 +337,7 @@ const SIGNATURES: readonly FunctionSignature[] = [
         emitsOutput: true,
     },
     {
-        // One signature covers both forms. A level is a constant, and a constant
-        // broadcasts into a series — so filling between two levels and filling
-        // between two plots are the same call, and filling between two arbitrary
-        // series (which Bollinger needs) comes free rather than third.
+        // Hằng số cũng là một dãy, nên tô giữa hai mức và giữa hai đường là cùng một lời gọi.
         name: 'fill',
         parameters: [
             required('lower', SERIES),
@@ -419,7 +368,6 @@ const SIGNATURES: readonly FunctionSignature[] = [
         emitsOutput: true,
     },
 
-    // input constructors
     {
         name: 'int',
         parameters: [
@@ -468,13 +416,6 @@ export const FUNCTIONS: ReadonlyMap<string, FunctionSignature> = new Map(
     SIGNATURES.map((signature) => [signature.name, signature]),
 );
 
-/**
- * The bars themselves.
- *
- * These are the only values a formula gets for free, and every one of them is
- * a series: there is no syntax for "the current price" as a scalar, because a
- * formula is evaluated at every bar and a scalar would quietly mean the last.
- */
 export const VARIABLES: ReadonlyMap<string, Type> = new Map<string, Type>([
     ['open', SERIES],
     ['high', SERIES],
@@ -484,14 +425,6 @@ export const VARIABLES: ReadonlyMap<string, Type> = new Map<string, Type>([
     ['barIndex', SERIES],
 ]);
 
-/**
- * Name to behaviour.
- *
- * Separate from the signatures above because they answer different questions
- * at different times: the checker asks what a call means before anything runs,
- * the interpreter asks what it does. A test holds the two sets equal, so a
- * function can never be callable with nothing behind it.
- */
 export const IMPLEMENTATIONS: ReadonlyMap<string, Implementation> = new Map(
     Object.entries({
         ...MATH_BUILTINS,
@@ -505,12 +438,8 @@ export const IMPLEMENTATIONS: ReadonlyMap<string, Implementation> = new Map(
 );
 
 /**
- * The expression an `input` falls back to.
- *
- * `input n = int(14, min = 1)` describes a control and carries its default in
- * the first slot; `input n = 14` is the default itself. Lives here because
- * the checker and the lowering both need the same answer, and two answers
- * would mean a control opening on a value the formula does not use.
+ * Biểu thức mặc định của một `input`: ô đầu của `int(14, min = 1)`, hay chính nó khi viết
+ * `input n = 14`.
  */
 export function inputDefaultExpression(value: Expression): Expression {
     if (value.kind !== 'call' || value.callee.kind !== 'identifier') return value;

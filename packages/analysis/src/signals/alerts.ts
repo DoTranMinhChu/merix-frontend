@@ -6,16 +6,13 @@ export interface LineGeometry {
     /** Đường ngang chỉ cần một điểm; đường xiên cần hai, điểm sớm hơn đứng trước. */
     readonly anchors: readonly { readonly time: number; readonly price: number }[];
     readonly flat: boolean;
-    /** Thang giá của biểu đồ lúc đặt là logarit: đường thẳng trên màn hình là thẳng theo log giá. */
+    /** Đường thẳng theo log giá. */
     readonly log: boolean;
 }
 
 /**
  * Số thứ tự nến (có phần lẻ) của một mốc giờ, cùng phép tính với `timeToIndex` của biểu đồ: giữa
  * hai nến thì nội suy, ngoài hai đầu thì theo bước trung bình.
- *
- * Nến gộp được tính theo `time`, tức phiên đầu của nó, vì biểu đồ đặt nến ở đó: điểm neo ở thứ Năm
- * nằm giữa nến tuần ấy và nến tuần sau, dù giá đóng cửa của nến là của thứ Sáu.
  */
 function positionOf(time: number, bars: readonly Bar[]): number {
     const found = bars.findIndex((bar) => bar.time >= time);
@@ -35,10 +32,10 @@ function positionOf(time: number, bars: readonly Bar[]): number {
 }
 
 /**
- * Giá của đường tại từng nến, đúng chỗ biểu đồ vẽ nó khi có cùng các nến ấy.
+ * Giá của đường tại từng nến, đúng chỗ biểu đồ vẽ nó.
  *
  * Đường xiên kéo dài sang phải của điểm neo sau và là `null` trước điểm neo đầu; đường thẳng đứng
- * hay có điểm sau nằm bên trái là `null` ở mọi nến. Đường ngang có một mức ở mọi nến.
+ * hay có điểm sau nằm bên trái là `null` ở mọi nến.
  */
 export function lineLevels(geometry: LineGeometry, bars: readonly Bar[]): (number | null)[] {
     const [from, to] = geometry.anchors;
@@ -74,8 +71,7 @@ function isPlaced(anchor: Anchor | undefined): anchor is Anchor {
 }
 
 /**
- * Đường mà cảnh báo trên một hình vẽ theo dõi, hoặc `null` khi hình không có đúng một mức giá ở
- * các phiên sau này: cảnh báo trên nó sẽ nằm đó mà không bao giờ báo.
+ * `null` khi hình không có đúng một mức giá ở các phiên sau này.
  *
  * `log`: thang giá đang thật sự vẽ theo logarit (`effectiveMode()`), không phải chế độ được chọn.
  */
@@ -83,28 +79,28 @@ export function alertGeometry(
     drawing: { readonly kind: string; readonly anchors: LineGeometry['anchors'] },
     log: boolean,
 ): LineGeometry | null {
-    // Điểm đặt giữa hai nến có giờ lẻ tới phần nghìn mili giây; máy chủ chỉ nhận mili giây nguyên.
+    // Điểm đặt giữa hai nến có giờ lẻ dưới mili giây; máy chủ chỉ nhận mili giây nguyên.
     const [from, to] = drawing.anchors.map((each) => ({ ...each, time: Math.round(each.time) }));
     if (!isPlaced(from)) return null;
     if (drawing.kind === 'horizontal' || drawing.kind === 'horizontalRay') {
         if (!(from.price > 0)) return null;
         if (drawing.kind === 'horizontal') return { anchors: [from], flat: true, log };
-        // Đường xiên có độ dốc 0, để không có mức trước chỗ tia bắt đầu. Điểm thứ hai chỉ cách một
-        // mili giây: cùng phiên thì hai điểm luôn được điều chỉnh giá cùng hệ số.
+        // Đường xiên có độ dốc 0, để không có mức trước chỗ tia bắt đầu. Hai điểm cách một mili
+        // giây nên cùng phiên, luôn được điều chỉnh giá cùng hệ số.
         return { anchors: [from, { ...from, time: from.time + 1 }], flat: false, log: false };
     }
     if (!SLOPED_KINDS.has(drawing.kind) || !isPlaced(to) || from.time === to.time) return null;
     if (log && !(from.price > 0 && to.price > 0)) return null;
 
     if (from.time < to.time) return { anchors: [from, to], flat: false, log };
-    // Tia đi mãi về phía điểm thứ hai. Các đường khác vẽ từ đầu nào cũng ra cùng một đường.
+    // Tia chỉ đi về phía điểm thứ hai; các đường khác vẽ từ đầu nào cũng ra cùng một đường.
     return drawing.kind === 'ray' ? null : { anchors: [to, from], flat: false, log };
 }
 
-/** Lệch ít hơn thế là sai số làm tròn, không phải giá khác mức; bước giá nhỏ nhất lớn hơn nhiều. */
+/** Lệch tương đối ít hơn thế là sai số làm tròn, không phải khác mức. */
 const ROUNDING = 1e-9;
 
-/** 1 khi giá trị trên mức, −1 khi dưới, 0 khi đúng bằng, `null` khi thiếu một trong hai. */
+/** 1 khi trên mức, −1 khi dưới, 0 khi đúng bằng, `null` khi thiếu một trong hai. */
 function sideOf(value: number | null, level: number | null): number | null {
     if (value === null || level === null) return null;
     const gap = value - level;
@@ -113,20 +109,15 @@ function sideOf(value: number | null, level: number | null): number | null {
 }
 
 /**
- * Chỉ số của mọi phiên mà điều kiện xảy ra, theo thứ tự; chỉ gồm phiên sau cả `after` (phiên cuối
- * đã xét) lẫn `armed` (phiên cuối đã đóng lúc đặt cảnh báo). Phiên nào đã báo thì suy ra từ các nến
- * kể từ `armed`, nên xét từng phiên một hay cả đoạn cùng lúc đều ra cùng kết quả.
+ * Chỉ số tăng dần của mọi phiên mà điều kiện xảy ra, chỉ gồm phiên sau cả `after` (phiên cuối đã
+ * xét) lẫn `armed` (phiên cuối đã đóng lúc đặt cảnh báo). Trạng thái dựng lại từ các nến kể từ
+ * `armed`, nên xét từng phiên hay cả đoạn cùng lúc đều ra cùng kết quả.
  *
- * - Mỗi phiên so với phiên gần nhất trước đó **có số**: khoảng trống không báo gì.
- * - `ABOVE`, `BELOW` báo khi bắt đầu đúng; đang đúng ở phiên đầu tiên sau khi đặt cũng báo.
- * - `CROSS*` cần một phiên trước đó. Chạm mức là cắt, theo hướng giá đi tới, và chỉ báo một lần: đi
- *   tiếp sang bên kia hay quay lại bên cũ sau khi chạm đều không báo. Đã quay lại rồi chạm nữa thì
- *   là một lần cắt mới.
- * - Đặt đúng ở mức thì đứng yên không báo; phiên đầu tiên rời mức là cắt, theo hướng nó rời, bất kể
- *   trước khi đặt giá ở phía nào.
- * - `armed` là −1 khi phiên đặt nằm trước các nến được gửi: nến đầu tiên coi như phiên đầu tiên sau
- *   khi đặt. Với `CROSS*` nó chỉ cho biết giá ở phía nào; với `ABOVE`, `BELOW` thì đang đúng ở đó là
- *   đã báo ở đó.
+ * - Mỗi phiên so với phiên gần nhất trước đó có số.
+ * - `ABOVE`, `BELOW` báo khi bắt đầu đúng, kể cả ở phiên đầu tiên sau `armed`.
+ * - `CROSS*`: chạm mức là cắt và chỉ báo một lần; đi tiếp hay quay lại sau khi chạm không báo nữa.
+ * - Đặt đúng ở mức: phiên đầu tiên rời mức là cắt, theo hướng nó rời.
+ * - `armed` là −1 khi phiên đặt nằm trước các nến được gửi.
  */
 export function firedAt(
     value: readonly (number | null)[],
@@ -141,9 +132,8 @@ export function firedAt(
     const fires: number[] = [];
     /** Phía của phiên có số gần nhất. */
     let before: number | null = null;
-    /** Giá đang ở mức sau một lần chạm kể từ lúc đặt: lần cắt ấy đã được báo. */
+    /** Giá đang ở mức sau một lần chạm đã được báo. */
     let touched = false;
-    /** `ABOVE`, `BELOW` đang đúng kể từ lúc đặt. */
     let held = false;
     for (let index = 0; index < value.length; index += 1) {
         const now = sideOf(value[index]!, level[index]!);
@@ -167,11 +157,8 @@ function crossed(condition: AlertCondition, before: number, now: number): boolea
 }
 
 /**
- * Chỉ số của mọi phiên mà điều kiện của công thức xảy ra, cùng luật với `ABOVE`: báo khi bắt đầu
- * đúng, và đang đúng ở phiên đầu tiên sau khi đặt cũng báo.
- *
- * Công thức trả `false` khi không có giá trị, nên khác với `ABOVE` trên một đường: đúng, một phiên
- * không có giá trị, rồi lại đúng thì báo lần nữa.
+ * Cùng luật với `ABOVE`, nhưng công thức trả `false` khi không có giá trị: đúng, một phiên không có
+ * giá trị, rồi lại đúng thì báo lần nữa.
  */
 export function conditionFiredAt(
     filter: readonly boolean[],

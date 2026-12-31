@@ -6,7 +6,6 @@ import type { RunBody } from '../../src/run';
 
 export const CHART_BARS = chartBars as DailyBarsPayload;
 
-/** Một phiên bản đã đăng, đúng dạng `main-service` gửi. */
 export function stored(
     id: number,
     source: string,
@@ -17,7 +16,7 @@ export function stored(
     return { id, ir: encodeProgram(program.lowered), sealed: false, imports: [], ...over };
 }
 
-/** Qua JSON như thật: thứ gì JSON không chở được thì test cũng không thấy. */
+/** Qua JSON như thật, để thứ JSON không chở được lộ ra ở test. */
 export const bodyOf = (over: Partial<RunBody>): RunBody =>
     JSON.parse(
         JSON.stringify({
@@ -30,7 +29,6 @@ export const bodyOf = (over: Partial<RunBody>): RunBody =>
         }),
     );
 
-/** `count` phiên bịa, dài hơn mọi mã có thật nếu cần. */
 export const longHistory = (count: number): DailyBarsPayload => ({
     unit: 'VND',
     bars: Array.from({ length: count }, (_, i) => {
@@ -47,7 +45,7 @@ export const longHistory = (count: number): DailyBarsPayload => ({
     }),
 });
 
-/** Thân `/scan`, `/alerts`: đầu mục rồi sáu cột của từng mã. Giá API đã lấp thì thành `NaN` như trong DB. */
+/** Thân `/scan`, `/alerts`: đầu mục rồi sáu cột của từng mã. Giá API đã lấp thì thành `NaN`. */
 export function frame(head: object, symbols: Readonly<Record<string, DailyBarsPayload>>): Buffer {
     const blank = Number.NaN;
     const listed = Object.entries(symbols).map(([symbol, { unit, bars }]) => ({

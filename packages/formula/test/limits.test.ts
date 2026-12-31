@@ -7,7 +7,7 @@ import { parse } from '../src/parser.js';
 
 const HEADER = 'indicator("T")\ninput n = int(1)\n';
 const SWITCH = 'input b = bool(true)\n';
-/** Bằng trần mã nguồn của hộp cát: mọi đầu vào ác ý dưới đây dài cỡ này. */
+/** Bằng trần mã nguồn của hộp cát. */
 const SOURCE_BYTES = 65_536;
 const LONG = 'a'.repeat(30_000);
 
@@ -30,7 +30,7 @@ function fill(unit: string, before = '', after = ''): string {
     return HEADER + before + unit.repeat(Math.floor(room / unit.length)) + after;
 }
 
-/** Số lần bước hạ mã đọc nút trong cùng của `f1`: đo công mà không cần đồng hồ. */
+/** Số lần `lower` đọc nút trong cùng của `f1`: đo công mà không cần đồng hồ. */
 function innermostReads(source: string): number {
     const program = parse(source);
     const checked = check(program, source);
@@ -98,7 +98,6 @@ describe('inlined helpers', () => {
         expect(codes(fill(unit, before))).toEqual([DIAGNOSTIC_CODES.nestingTooDeep]);
     });
 
-    // Hai loại lệnh không chiếm thanh ghi nào: vài kB mã nguồn từng ra hơn 8 MB.
     it.each([
         ['plots', `fn f() {\nif n > 0 {\n${'plot(n)\n'.repeat(300)}}\n1\n}\n`, 300],
         ['branches', `${SWITCH}fn f() {\n${'if b {}\n'.repeat(1_000)}1\n}\n`, 95],
@@ -111,7 +110,7 @@ describe('inlined helpers', () => {
     it.each([
         ['plots', fill('plot(n)\n')],
         ['empty branches', fill('if b {}\n', SWITCH)],
-        // Ngay dưới trần công: chương trình to nhất vẫn được nhận.
+        // Ngay dưới trần công.
         [
             'copied branches',
             `${HEADER}${SWITCH}fn f() {\n${'if b {}\n'.repeat(100)}1\n}\n${'f()\n'.repeat(240)}`,
@@ -195,7 +194,7 @@ describe('ids of plots and columns', () => {
         const program = compile(source).program!;
         const started = performance.now();
         const { plots } = run(program, { bars: { close: [1] } });
-        // Tính lại từ đầu cho từng đường thì mất nhiều giây; bây giờ là vài trăm mili giây.
+        // Tính lại từ đầu cho từng đường thì mất nhiều giây.
         expect(performance.now() - started).toBeLessThan(2_000);
         expect(plots).toHaveLength(count);
         expect(plots.at(-1)!.plotId.endsWith(`a-${count}`)).toBe(true);
@@ -216,7 +215,7 @@ describe('ids of plots and columns', () => {
             'plot',
             '★',
         ];
-        // Cách chậm mà ai cũng đọc ra được: thử lần lượt từ `-2`.
+        // Thử lần lượt từ `-2`.
         const naive = (all: readonly string[]) => {
             const taken = new Set<string>();
             for (const title of all) {
@@ -235,7 +234,7 @@ describe('ids of plots and columns', () => {
                 state = (state * 48_271) % 2_147_483_647;
                 return titles[state % titles.length]!;
             });
-            // Tên trống thì công cụ tự đặt "plot N", nên ở đây thay bằng tên chỉ có ký hiệu.
+            // Tên trống được thay bằng "plot N", nên ở đây dùng tên chỉ có ký hiệu.
             const named = all.map((title) => title || '!');
             const expected = naive(named);
             expect(ids(named.map((title) => `plot(1, "${title}")`).join('\n')).plots).toEqual(

@@ -2,12 +2,7 @@ import { NA, isNA, normalize } from '../runtime/values.js';
 import { asLength, type Context, type Implementation } from './context.js';
 import { wilder } from './smoothing.js';
 
-/**
- * True range, bar by bar.
- *
- * The first bar has no bar before it, so its range is its own high less its
- * own low — the two gap-aware terms need a previous close and there isn't one.
- */
+/** Nến đầu không có giá đóng cửa trước đó nên chỉ là cao trừ thấp. */
 export function trueRange(context: Context): Float64Array {
     const { high, low, close } = context.bars;
     const out = context.allocate();
@@ -30,12 +25,8 @@ export function trueRange(context: Context): Float64Array {
 }
 
 /**
- * Wilder's directional movement.
- *
- * On any bar only one direction counts: whichever of the two moves is larger,
- * and only if it is positive. An inside bar — higher low and lower high —
- * contributes nothing to either, which is the point. A bar cannot be evidence
- * of both directions at once.
+ * Directional movement của Wilder: mỗi nến chỉ tính chiều có bước lớn hơn, và chỉ khi bước ấy
+ * dương.
  */
 function directionalMovement(context: Context): { plus: Float64Array; minus: Float64Array } {
     const { high, low } = context.bars;
@@ -52,8 +43,7 @@ function directionalMovement(context: Context): { plus: Float64Array; minus: Flo
         minus[i] = downMove > upMove && downMove > 0 ? downMove : 0;
     }
 
-    // Bar zero has no previous bar to have moved from, so it is a gap rather
-    // than a zero — zero would say "no movement", which is a different claim.
+    // Nến 0 không có nến trước nên là khoảng trống, không phải 0.
     return { plus, minus };
 }
 

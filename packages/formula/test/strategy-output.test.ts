@@ -36,15 +36,6 @@ function codes(source: string): string[] {
     return compile(HEADER + source).diagnostics.map((item) => item.code);
 }
 
-/**
- * `buy` and `sell` — what a formula produces when it is run as a strategy.
- *
- * In the language rather than beside it, for the same reason `filter` is:
- * one formula and four run modes. A strategy expressed as two separate
- * sources would be two formulas that cannot see each other's values, and
- * every real rule — "sell at the same average that said buy" — needs them
- * in one place.
- */
 describe('strategy output', () => {
     it('reports the bars the entry condition held on', () => {
         expect(output('buy(close > 102)').buy).toEqual([false, false, false, true, true]);
@@ -58,8 +49,6 @@ describe('strategy output', () => {
     });
 
     it('says nothing when the formula never asked the question', () => {
-        // Null rather than an array of false: a formula with no `buy` is not a
-        // strategy that never enters, it is not a strategy.
         const outcome = output('plot(close)');
 
         expect(outcome.buy).toBeNull();
@@ -67,14 +56,11 @@ describe('strategy output', () => {
     });
 
     it('reads an absent bar as no signal', () => {
-        // A bar the formula could not decide about is how a backtest takes
-        // trades nobody asked for.
-        // `ref` past the start of the series is absent on the first bars.
+        // `ref` lùi quá đầu dãy là khoảng trống.
         expect(output('buy(ref(close, 10) > 0)').buy).toEqual([false, false, false, false, false]);
     });
 
     it('refuses two entry conditions', () => {
-        // Two conditions are two answers with no rule for which wins.
         expect(codes('buy(close > 1)\nbuy(close > 2)')).toContain(
             DIAGNOSTIC_CODES.duplicateDeclaration,
         );
@@ -87,8 +73,6 @@ describe('strategy output', () => {
     });
 
     it('lets a strategy plot what it is trading on', () => {
-        // The same formula, drawn and traded: an author checking a rule wants
-        // to see the line it is made of.
         const outcome = output('buy(close > ema(close, 2))\nplot(ema(close, 2))');
 
         expect(outcome.plots.length).toBe(1);

@@ -49,8 +49,6 @@ describe('source input binding', () => {
     });
 
     it("never reads an object's own machinery as a series", () => {
-        // A name that every object answers to must still be an unknown name:
-        // reading the prototype's value would hand the formula a function.
         for (const name of ['constructor', '__proto__', 'toString', 'hasOwnProperty']) {
             const result = exec('indicator("t")\ninput src = source(close)\nplot(src)', {
                 params: { src: name },
@@ -84,7 +82,7 @@ describe('source input binding', () => {
     });
 
     it('reads only series the host gave, never one inherited from a prototype', () => {
-        // Array-shaped, so an inherited lookup would read real numbers.
+        // Có dạng mảng, nên tra nhầm sang prototype sẽ đọc ra số thật.
         Object.defineProperty(Object.prototype, '@inherited', {
             value: [1, 2, 3, 4, 5],
             configurable: true,
