@@ -1,6 +1,6 @@
 /**
- * Nối API nến của MERIX với engine biểu đồ: đổi đơn vị, đổi ngày sang `Bar.time`, và tải lùi
- * từng trang theo con trỏ `before` vào một lịch sử ngày dùng chung cho mọi khung.
+ * Nối API nến với engine: đổi đơn vị, đổi ngày sang `Bar.time`, và tải lùi từng trang theo con trỏ
+ * `before` vào một lịch sử ngày dùng chung cho mọi khung.
  */
 import type { Bar, ChartDataSource, HistoryRequest } from '@merix/chart';
 import {
@@ -14,27 +14,26 @@ import {
 } from '@merix/market';
 import type { ChartAdjustments, ChartBars, ChartEventDto, ChartEvents } from '@core/api/types';
 
-/** Số phiên ngày mỗi trang mà trang mã nên xin engine. */
+/** Số phiên ngày mỗi trang. */
 export const PAGE_SIZE = 1500;
-/** Số phiên ngày xấp xỉ trong một nến của mỗi khung, để đổi số nến ra số phiên. */
+/** Xấp xỉ, để đổi số nến ra số phiên. */
 export const sessionsPerBar = (tf: ChartTimeframe): number =>
     timeframeCount(tf) * { D: 1, W: 5, M: 21 }[timeframeUnit(tf)];
-/** Số nến của khung mà kiểu biến đổi nạp sẵn (như BI), rồi không tải dần nữa. */
+/** Số nến của khung mà kiểu biến đổi nạp sẵn, rồi không tải dần nữa. */
 export const TRANSFORMED_BARS = 2000;
 const MIN_LIMIT = 500;
 /** Backend trả 400 khi `limit` vượt mức này. */
 const MAX_LIMIT = 5000;
 
-/** Việc đổi nến nằm ở `@merix/market`; giữ tên cũ cho các nơi gọi của trang biểu đồ. */
 export { dayOf, toEngineBars, type MerixBar };
 
 /** Nến tuần/tháng gộp từ nến ngày không mang giá gốc. */
 const NO_RAW: MerixBar['raw'] = { open: null, high: null, low: null, close: null };
-/** Nến của engine như `MerixBar`: nến gộp (không có `raw`) thì giá gốc rỗng. */
+/** Nến gộp (không có `raw`) thì giá gốc rỗng. */
 export const asMerix = (bar: Bar & Partial<MerixBar>): MerixBar =>
     bar.raw ? (bar as MerixBar) : { ...bar, ohlcFilled: false, raw: NO_RAW };
 
-/** Gọi proxy `/api/market`; lỗi luôn là `Error` mang `code` để tra catalog lỗi. */
+/** Lỗi luôn là `Error` mang `code` để tra catalog lỗi. */
 export async function getMarket<T>(query: URLSearchParams, signal?: AbortSignal): Promise<T> {
     const response = await fetch(`/api/market?${query}`, {
         ...(signal ? { signal } : {}),
@@ -78,12 +77,11 @@ export async function fetchBarsPage(
     };
 }
 
-/** Mọi sự kiện doanh nghiệp của mã (cổ tức, phát hành thêm), cũ trước. */
 export async function fetchEvents(symbol: string): Promise<ChartEventDto[]> {
     return (await getMarket<ChartEvents>(new URLSearchParams({ kind: 'events', symbol }))).items;
 }
 
-/** Các lần tính lại giá điều chỉnh của mã sau mốc `since` (null: mọi lần). */
+/** Sau mốc `since` (null: mọi lần). */
 export async function fetchAdjustments(
     symbol: string,
     since: string | null,
@@ -95,8 +93,8 @@ export async function fetchAdjustments(
 }
 
 /**
- * Mã lỗi khi một trang cũ hơn mang `priceBasis` khác các nến đã có (giá được tính lại giữa hai
- * trang): lịch sử đã bị bỏ, người gọi tải lại từ đầu.
+ * Một trang cũ hơn mang `priceBasis` khác các nến đã có (giá được tính lại giữa hai trang): lịch sử
+ * đã bị bỏ, người gọi tải lại từ đầu.
  */
 export const BASIS_CHANGED = 'BASIS_CHANGED';
 
@@ -105,7 +103,7 @@ export const FIRST_PAGE_SESSIONS = 500;
 /** Số mã giữ lịch sử ngày trong bộ nhớ. */
 const HISTORY_CACHE_SIZE = 16;
 
-/** Nến ngày của một mã, dùng chung cho mọi khung và mọi ô biểu đồ đang mở mã đó. */
+/** Dùng chung cho mọi khung và mọi ô đang mở mã đó. */
 export interface DailyHistory {
     readonly symbol: string;
     /** Tăng dần, liền một khúc từ phiên mới nhất lùi về. */
@@ -114,8 +112,8 @@ export interface DailyHistory {
     /** null khi chưa tải trang nào. */
     readonly unit: 'VND' | 'POINT' | null;
     /**
-     * `priceBasis` của mọi nến đang có (trang theo basis khác không được nối, xem `BASIS_CHANGED`);
-     * null khi chưa tải hoặc mã chưa từng tính lại.
+     * Của mọi nến đang có (trang theo basis khác không được nối, xem `BASIS_CHANGED`); null khi
+     * chưa tải hoặc mã chưa từng tính lại.
      */
     readonly priceBasis: string | null;
     /**
@@ -135,7 +133,6 @@ function abortError(): DOMException {
     return new DOMException('The operation was aborted.', 'AbortError');
 }
 
-/** Lịch sử kèm phép thử cũ, chỉ dùng trong bộ nhớ đệm của file này. */
 interface CachedHistory extends DailyHistory {
     /** Tải lần đầu trước ngày `today` (giờ Việt Nam) và không còn lượt tải nào đang bay. */
     staleOn(today: string): boolean;
@@ -146,7 +143,6 @@ function createDailyHistory(symbol: string): CachedHistory {
     let exhausted = false;
     let unit: 'VND' | 'POINT' | null = null;
     let priceBasis: string | null = null;
-    /** Lượt tải đang bay, dùng chung cho mọi người gọi `ensure`. */
     let inflight: Load | null = null;
     /** Ngày giờ Việt Nam của lượt tải đầu tiên; null khi chưa tải. */
     let loadedOn: string | null = null;
@@ -162,8 +158,8 @@ function createDailyHistory(symbol: string): CachedHistory {
                 .then((page) => {
                     // Lượt đã huỷ có thể đã có lượt mới thay chỗ: ghép vào sẽ trùng phiên.
                     if (controller.signal.aborted) return;
-                    // Giá đã được tính lại giữa hai trang: trang này theo đơn vị khác các nến đang
-                    // có. Không nối; bỏ lịch sử để ô tải lại từ đầu theo basis mới.
+                    // Trang này theo đơn vị giá khác các nến đang có: không nối, bỏ lịch sử để ô
+                    // tải lại từ đầu.
                     if (bars.length > 0 && page.priceBasis !== priceBasis) {
                         forgetDailyHistory(history);
                         throw Object.assign(new Error('Price basis changed'), {
@@ -186,7 +182,7 @@ function createDailyHistory(symbol: string): CachedHistory {
         return load;
     }
 
-    /** Chờ một lượt tải; người gọi huỷ thì chỉ người đó rời đi, lượt tải chỉ huỷ khi không còn ai chờ. */
+    /** Người gọi huỷ thì chỉ người đó rời đi; lượt tải chỉ huỷ khi không còn ai chờ. */
     function wait(load: Load, signal?: AbortSignal): Promise<void> {
         return new Promise<void>((resolve, reject) => {
             let waiting = true;
@@ -251,8 +247,8 @@ function createDailyHistory(symbol: string): CachedHistory {
 const histories = new Map<string, CachedHistory>();
 
 /**
- * Lịch sử ngày của mã, giữ `HISTORY_CACHE_SIZE` mã dùng gần nhất. Bản tải từ ngày trước được thay
- * bằng bản mới, để terminal mở qua đêm không giữ nến của hôm qua làm nến cuối.
+ * Giữ `HISTORY_CACHE_SIZE` mã dùng gần nhất. Bản tải từ ngày trước được thay bằng bản mới, để trang
+ * mở qua đêm không giữ nến của hôm qua làm nến cuối.
  */
 export function dailyHistory(symbol: string): DailyHistory {
     const cached = histories.get(symbol);
@@ -265,23 +261,23 @@ export function dailyHistory(symbol: string): DailyHistory {
 }
 
 /**
- * Bỏ `history` khỏi bộ nhớ đệm để lần `dailyHistory` sau tải lại từ đầu. Bộ nhớ đệm đã giữ bản
- * khác (ô khác vừa tải lại) thì để nguyên: nhiều ô cùng mã tải lại chỉ tốn một lượt.
+ * Để lần `dailyHistory` sau tải lại từ đầu. Bộ nhớ đệm đã giữ bản khác (ô khác vừa tải lại) thì để
+ * nguyên: nhiều ô cùng mã tải lại chỉ tốn một lượt.
  */
 export function forgetDailyHistory(history: DailyHistory): void {
     if (histories.get(history.symbol) === history) histories.delete(history.symbol);
 }
 
-/** Bỏ mọi lịch sử đã tải: test, và tự làm mới sau lần nạp dữ liệu ngày (`Terminal`). */
+/** Dùng trong test, và khi tự làm mới sau lần nạp dữ liệu ngày. */
 export function clearDailyHistory(): void {
     histories.clear();
 }
 
 /**
- * Nguồn lịch sử cho engine ở một khung, đọc từ lịch sử ngày dùng chung rồi gộp theo khung.
+ * Đọc từ lịch sử ngày dùng chung rồi gộp theo khung.
  *
- * Khi chưa hết lịch sử, nhóm cũ nhất có thể còn thiếu phiên ở trang chưa tải nên không trả; lần
- * xin sau (`to` là nến cũ nhất đã trả) sẽ trả nó đủ phiên.
+ * Khi chưa hết lịch sử, nhóm cũ nhất có thể còn thiếu phiên ở trang chưa tải nên không trả; lần xin
+ * sau (`to` là nến cũ nhất đã trả) sẽ trả nó đủ phiên.
  */
 export function createMerixDataSource(
     history: DailyHistory,

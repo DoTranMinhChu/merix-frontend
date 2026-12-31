@@ -1,10 +1,7 @@
-// Dựa trên broker_intelligence `frontend/src/components/palette.ts` (`750b1eb`); đã sửa: thêm khoá
-// tên màu (`colourName`), để ô màu có tên đọc được thay cho mã hex.
 import type { TerminalKey } from '../i18n';
 import '../i18n/vi-panels';
 import { theme } from '../themeSignal';
 
-/** The swatches every colour setting offers on the dark background. */
 export const PALETTE = [
     '#60A5FA',
     '#22C55E',
@@ -28,9 +25,8 @@ const NAMES: Record<string, TerminalKey> = {
     '#182E37': 'colour.black',
 };
 
-/** Ô màu của nền đang mở: trên nền sáng, ô trắng nhường chỗ cho ô đen. */
+/** Trên nền sáng, ô trắng nhường chỗ cho ô đen. */
 export const palette = (): readonly string[] =>
     theme() === 'light' ? [...PALETTE.slice(0, -1), '#182E37'] : PALETTE;
 
-/** Khoá catalog tên của một màu của `palette()`. */
 export const colourName = (colour: string): TerminalKey => NAMES[colour]!;

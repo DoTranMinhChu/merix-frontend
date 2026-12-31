@@ -1,9 +1,7 @@
 /**
- * Tài liệu hình vẽ theo mã trong `localStorage` (`merix.drawings.<MÃ>`), dùng chung cho mọi ô
- * biểu đồ đang mở mã đó và cho các tab khác qua sự kiện `storage`. Tài liệu theo một `priceBasis`;
- * khác `priceBasis` của nến thì tính lại giá neo trước khi cho ô thấy.
- *
- * Không import Solid hay `chartCell.ts`: task 6 nối file này vào ô.
+ * Tài liệu hình vẽ theo mã trong `localStorage`, dùng chung cho mọi ô và cho các tab khác qua sự
+ * kiện `storage`. Tài liệu theo một `priceBasis`; khác `priceBasis` của nến thì tính lại giá neo
+ * trước khi cho ô thấy. Không import Solid hay `chartCell.ts`.
  */
 import { isRecord } from '@core/storage';
 import { readDrawings, type Drawing } from '@merix/chart';
@@ -37,27 +35,26 @@ export interface DocSink {
     apply(drawings: readonly Drawing[]): void;
     state(s: DocState): void;
     /**
-     * `priceBasis` của bản sắp đưa tới, báo trước `apply` và `state('ready')` mỗi lần mục `ready`.
-     * Tài liệu có thể đi trước nến của ô (tab khác ghi basis mới hơn): ô phải biết để không sửa
-     * hình theo đơn vị khác nến của nó.
+     * Báo trước `apply` và `state('ready')`. Tài liệu có thể đi trước nến của ô (tab khác ghi basis
+     * mới hơn): ô phải biết để không sửa hình theo đơn vị khác nến của nó.
      */
     basis?(basis: string | null): void;
 }
 
 export interface DrawingDocs {
-    /** Gắn một ô vào tài liệu của mã; hàm trả về gỡ ô. */
+    /** Hàm trả về gỡ ô. */
     attach(symbol: string, basis: string | null, sink: DocSink): () => void;
-    /** Ô `from` báo hình mới; ghi và đưa tới các ô khác cùng mã. */
+    /** Ghi và đưa tới các ô khác cùng mã với ô `from`. */
     publish(symbol: string, drawings: readonly Drawing[], from: DocSink): void;
-    /** Đưa một thông báo vào vùng thông báo của trang (ô hình vẽ báo lỗi của chính nó). */
+    /** Cho lỗi của chính ô hình vẽ. */
     notify(n: DocNotice, params?: NoticeParams): void;
     dispose(): void;
 }
 
-/** Tham số của thông báo: `drawing.replaced` nêu mã, vì nó có thể đến khi mã ấy không còn trên màn hình. */
+/** `drawing.replaced` nêu mã, vì nó có thể đến khi mã ấy không còn trên màn hình. */
 export type NoticeParams = { readonly symbol: string };
 
-/** Hình ở dạng được ghi: bỏ `symbols`, vì tài liệu đã thuộc về một mã. */
+/** Bỏ `symbols`: tài liệu đã thuộc về một mã. */
 export function storedForm(drawings: readonly Drawing[]): Drawing[] {
     return drawings.map((drawing) => {
         if (drawing.symbols === undefined) return drawing;
@@ -66,12 +63,12 @@ export function storedForm(drawings: readonly Drawing[]): Drawing[] {
     });
 }
 
-/** Chữ ký để so "cùng nội dung": JSON của dạng được ghi. */
+/** Để so "cùng nội dung". */
 export function signature(drawings: readonly Drawing[]): string {
     return JSON.stringify(storedForm(drawings));
 }
 
-/** Nội dung đọc được; `priceBasis` vắng nghĩa là hợp với mọi basis (khoá trống hoặc hỏng). */
+/** `priceBasis` vắng nghĩa là hợp với mọi basis (khoá trống hoặc hỏng). */
 interface Source {
     readonly priceBasis?: string | null;
     readonly drawings: readonly Drawing[];
@@ -94,8 +91,8 @@ interface Entry {
     backup: string | null;
     unread: boolean;
     /**
-     * Thông báo của lần ghi sau cùng không xuống được khoá (null: khoá giữ đúng bản trong bộ nhớ).
-     * Khác null thì bộ nhớ mới hơn khoá: đọc lại khoá sẽ làm mất hình chưa ghi được.
+     * Lý do lần ghi sau cùng không xuống được khoá. Khác null thì bộ nhớ mới hơn khoá: đọc lại khoá
+     * sẽ làm mất hình chưa ghi được.
      */
     unsaved: DocNotice | null;
     /**
@@ -105,11 +102,11 @@ interface Entry {
     raw: string | null | undefined;
     /** Mỗi ô kèm chữ ký của bản nó đã nhận (null: chưa nhận), để không `apply` lại bản y hệt. */
     readonly sinks: Map<DocSink, string | null>;
-    /** Lượt tính lại đang chạy; kết quả của lượt không còn là lượt này thì bị bỏ. */
+    /** Kết quả của lượt không còn là lượt này thì bị bỏ. */
     pass: AbortController | null;
 }
 
-/** Đọc chuỗi của khoá; mọi kiểu hỏng cho tài liệu rỗng kèm chuỗi gốc để sao lưu. */
+/** Mọi kiểu hỏng cho tài liệu rỗng kèm chuỗi gốc để sao lưu. */
 function parse(symbol: string, raw: string | null): Source {
     if (raw === null) return { drawings: [], backup: null };
     const corrupt: Source = { drawings: [], backup: raw };
@@ -139,8 +136,8 @@ function parse(symbol: string, raw: string | null): Source {
 }
 
 /**
- * Giữ chuỗi gốc của một tài liệu có phần không đọc được, trước khi ghi đè khoá chính. Chỉ bản hỏng
- * đầu tiên của mã được giữ. Ném lỗi khi không ghi được, để người gọi không ghi đè.
+ * Giữ chuỗi gốc trước khi ghi đè khoá chính. Chỉ bản hỏng đầu tiên của mã được giữ. Ném lỗi khi
+ * không ghi được, để người gọi không ghi đè.
  */
 export function keepBackup(
     storage: Pick<Storage, 'getItem' | 'setItem'>,
@@ -173,19 +170,18 @@ export function createDrawingDocs(deps: {
         }
     }
 
-    /** Tab khác đã lưu đè: báo kèm mã, vì mục có thể của một mã không còn trên màn hình. */
+    /** Báo kèm mã, vì mục có thể của một mã không còn trên màn hình. */
     const replaced = (entry: Entry) => notify('drawing.replaced', { symbol: entry.symbol });
 
     /**
-     * Khoá của một mục có hình chưa ghi được (bộ nhớ mới hơn khoá), theo chuỗi `raw` vừa đọc hay vừa
-     * nhận qua sự kiện `storage`. Trả bản cần nạp, `'merged'` khi đã gộp vào bộ nhớ, null khi giữ bộ
-     * nhớ như cũ.
+     * Cho một mục có hình chưa ghi được (bộ nhớ mới hơn khoá), theo chuỗi `raw` vừa đọc hay vừa
+     * nhận. Trả bản cần nạp, `'merged'` khi đã gộp vào bộ nhớ, null khi giữ bộ nhớ như cũ.
      *
      * - Khoá y như lần tab này đọc hay ghi được sau cùng: giữ bộ nhớ.
-     * - Khoá trước đây chưa đọc được lần nào: nội dung của nó có thể là bản có sẵn từ đầu, không phải
-     *   tab khác vừa ghi. Gộp theo id (bản của tab này thắng khi trùng id) rồi ghi, không báo gì.
-     * - Khoá đã đổi so với lần đọc hay ghi sau cùng: tab khác đã lưu, bản ấy thắng (giữ bộ nhớ thì
-     *   lần ghi được kế tiếp âm thầm đè lên nó). Hình chưa ghi được của tab này mất, kèm thông báo.
+     * - Khoá chưa đọc được lần nào: nội dung của nó có thể có sẵn từ đầu, không phải tab khác vừa
+     * ghi. Gộp theo id (bản của tab này thắng khi trùng) rồi ghi.
+     * - Khoá đã đổi: tab khác đã lưu, bản ấy thắng (giữ bộ nhớ thì lần ghi được kế tiếp âm thầm đè
+     * lên nó). Hình chưa ghi được của tab này mất, kèm thông báo.
      */
     function storedOver(entry: Entry, raw: string | null): Source | 'merged' | null {
         if (raw === entry.raw) return null;
@@ -193,8 +189,8 @@ export function createDrawingDocs(deps: {
             const stored = parse(entry.symbol, raw);
             if (stored.unread) return null;
             // shortcut: bản đã lưu theo basis khác bộ nhớ thì không gộp được nếu không tính lại,
-            // nên bản đã lưu thắng, với thông báo không đổ cho tab khác (có thể là bản có sẵn từ
-            // đầu); nâng cấp nếu gặp ca này thật.
+            // nên bản đã lưu thắng, với thông báo không đổ cho tab khác; nâng cấp nếu gặp ca này
+            // thật.
             if (stored.priceBasis !== undefined && stored.priceBasis !== entry.basis) {
                 notify('drawing.storedWins', { symbol: entry.symbol });
                 return { ...stored, raw };
@@ -212,7 +208,7 @@ export function createDrawingDocs(deps: {
         return { ...parse(entry.symbol, raw), raw };
     }
 
-    /** `storedOver` theo khoá đọc lại lúc này; khoá không đọc được thì giữ bộ nhớ. */
+    /** Đọc lại khoá lúc này; không đọc được thì giữ bộ nhớ. */
     function changedSince(entry: Entry): Source | 'merged' | null {
         let raw: string | null;
         try {
@@ -224,10 +220,9 @@ export function createDrawingDocs(deps: {
     }
 
     /**
-     * Áp kết quả của `storedOver` cho một mục đang có ô xem. Bản gộp phải tới các ô (ô đã có bản y
-     * hệt thì `deliver` không áp lại). Mục đang tính lại cho basis mới thì tính lại từ bản gộp: lượt
-     * đang chạy đã chụp bản trước khi gộp, để nó xong thì nó ghi đè bản gộp. Mục hỏng chờ lần gắn sau
-     * (gắn lại cũng tính từ bộ nhớ).
+     * Bản gộp phải tới các ô (ô đã có bản y hệt thì `deliver` không áp lại). Mục đang tính lại cho
+     * basis mới thì tính lại từ bản gộp: lượt đang chạy đã chụp bản trước khi gộp, để nó xong thì
+     * nó ghi đè bản gộp. Mục hỏng chờ lần gắn sau.
      */
     function applyStored(entry: Entry, result: Source | 'merged' | null): void {
         if (result === null) return;
@@ -237,8 +232,7 @@ export function createDrawingDocs(deps: {
     }
 
     function write(entry: Entry): void {
-        // Báo một lần mỗi khi việc ghi chuyển sang hỏng (hay đổi lý do), không phải mỗi lần sửa:
-        // khoá chưa đọc được thì mọi lần ghi đều hỏng.
+        // Báo một lần mỗi khi việc ghi chuyển sang hỏng (hay đổi lý do), không phải mỗi lần sửa.
         const unsaved = (n: DocNotice) => {
             if (entry.unsaved !== n) notify(n);
             entry.unsaved = n;
@@ -275,7 +269,7 @@ export function createDrawingDocs(deps: {
         entry.sig = JSON.stringify(entry.drawings);
     }
 
-    /** Đưa bản hiện tại tới ô; ô đã có bản y hệt thì chỉ báo `ready`, giữ lịch sử hoàn tác của nó. */
+    /** Ô đã có bản y hệt thì chỉ báo `ready`, giữ lịch sử hoàn tác của nó. */
     function deliverTo(entry: Entry, sink: DocSink): void {
         sink.basis?.(entry.basis);
         if (entry.sinks.get(sink) !== entry.sig) {
@@ -323,7 +317,7 @@ export function createDrawingDocs(deps: {
                 const drawings = rebaseDrawings(from.drawings, toSegments(result.items));
                 entry.pass = null;
                 settle(entry, result.basis, drawings);
-                // Không có gì đổi (không có đoạn nào, basis như cũ) thì không ghi.
+                // Không có gì đổi thì không ghi.
                 if (entry.sig !== signature(from.drawings) || result.basis !== from.priceBasis)
                     write(entry);
                 deliver(entry);
@@ -356,8 +350,8 @@ export function createDrawingDocs(deps: {
         // `sessionStorage` của một khung cùng nguồn không phải tài liệu dùng chung.
         if (storage && storageArea && storageArea !== storage) return;
         const entry = entries.get(key.slice(KEY_PREFIX.length));
-        // Tab khác vừa ghi: bản đã lưu của nó thắng hình chưa ghi được của tab này (có thông báo),
-        // trừ khi tab này chưa đọc được khoá lần nào: khi ấy gộp, như lúc về từ bfcache.
+        // Bản đã lưu của tab khác thắng hình chưa ghi được của tab này (có thông báo), trừ khi tab
+        // này chưa đọc được khoá lần nào: khi ấy gộp.
         if (!entry) return;
         if (entry.unsaved !== null) applyStored(entry, storedOver(entry, newValue));
         else reread(entry, { ...parse(entry.symbol, newValue), raw: newValue });
@@ -372,7 +366,7 @@ export function createDrawingDocs(deps: {
                 continue;
             }
             const source = readStored(entry.symbol);
-            // Khoá không đọc được: không biết nó chứa gì, giữ bản đang hiện thay vì áp danh sách rỗng.
+            // Khoá không đọc được: giữ bản đang hiện thay vì áp danh sách rỗng.
             if (source.unread) continue;
             reread(entry, source);
         }
@@ -405,9 +399,9 @@ export function createDrawingDocs(deps: {
                 // Basis khác thì tính lại cả mục từ bản trong bộ nhớ.
                 if (entry.basis !== basis) load(entry, basis, null);
             } else if (entry.state === 'failed' || entry.want !== basis) {
-                // Hỏng thì thử lại từ khoá; đang tải cho basis khác thì tải lại cho basis này. Bộ nhớ có
-                // hình chưa ghi được thì tính lại từ bộ nhớ, trừ khi khoá đã đổi (`changedSince`;
-                // khoá trước đây không đọc được cũng được đọc lại ở đó).
+                // Hỏng thì thử lại từ khoá; đang tải cho basis khác thì tải lại cho basis này. Bộ
+                // nhớ có hình chưa ghi được thì tính lại từ bộ nhớ, trừ khi khoá đã đổi
+                // (`changedSince`).
                 const result = entry.unsaved === null ? readStored(symbol) : changedSince(entry);
                 load(entry, basis, result === 'merged' ? null : result);
             }

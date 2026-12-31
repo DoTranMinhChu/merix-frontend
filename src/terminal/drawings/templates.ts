@@ -1,14 +1,3 @@
-/**
- * Dựa trên broker_intelligence `frontend/src/drawings/templates.ts` (`750b1eb`); đã sửa: khoá
- * `merix.drawingTemplates`, giá trị bọc `{ version: 1, templates }` (mảng trần của BI hay phiên bản
- * lạ đọc thành rỗng), kho có thể là null (trình duyệt chặn hẳn). Giới hạn của `readTemplate` giữ
- * như BI.
- *
- * A style set an analyst keeps.
- *
- * Stored in the browser beside the workspace, since it is a preference
- * rather than a record.
- */
 import { isRecord } from '@core/storage';
 import type { DrawingStyle } from '@merix/chart';
 import { saveDoc } from '../workspace/saveDoc';
@@ -21,14 +10,14 @@ export interface DrawingTemplate {
     readonly style: Partial<DrawingStyle>;
 }
 
-/** A number from storage, kept inside what a drawing can take (review M-6). */
+/** Số từ kho, kẹp trong miền mà hình nhận được. */
 function within(value: unknown, low: number, high: number): number | null {
     return typeof value === 'number' && Number.isFinite(value)
         ? Math.min(high, Math.max(low, value))
         : null;
 }
 
-/** One template off storage, or nothing. Narrowed rather than trusted. */
+/** Kiểm từng trường, không tin kho. */
 function readTemplate(value: unknown): DrawingTemplate | null {
     if (!isRecord(value)) return null;
     if (typeof value['id'] !== 'string' || value['id'] === '') return null;
@@ -42,11 +31,10 @@ function readTemplate(value: unknown): DrawingTemplate | null {
     const fontSize = within(raw['fontSize'], 8, 48);
     const backgroundOpacity = within(raw['backgroundOpacity'], 0, 1);
 
-    // Built rather than mutated: `DrawingStyle` is readonly, and a field
-    // dropped here is a field the drawing keeps its own value for.
+    // Trường nào bị bỏ ở đây thì hình giữ giá trị của chính nó.
     const style: Partial<DrawingStyle> = {
         ...(typeof raw['color'] === 'string' ? { color: raw['color'] } : {}),
-        // Up to a highlighter's widest (24px).
+        // Tới nét rộng nhất của bút dạ.
         ...(lineWidth === null ? {} : { lineWidth }),
         ...(lineStyle === 'solid' || lineStyle === 'dashed' || lineStyle === 'dotted'
             ? { lineStyle }
@@ -54,7 +42,6 @@ function readTemplate(value: unknown): DrawingTemplate | null {
         ...(opacity === null ? {} : { opacity }),
         ...(typeof raw['fill'] === 'boolean' ? { fill: raw['fill'] } : {}),
         ...(fontSize === null ? {} : { fontSize }),
-        // A note's lettering and box (K-90).
         ...(typeof raw['bold'] === 'boolean' ? { bold: raw['bold'] } : {}),
         ...(typeof raw['italic'] === 'boolean' ? { italic: raw['italic'] } : {}),
         ...(typeof raw['border'] === 'boolean' ? { border: raw['border'] } : {}),
@@ -74,7 +61,7 @@ export function loadTemplates(storage: Storage | null): readonly DrawingTemplate
     try {
         parsed = JSON.parse(storage?.getItem(TEMPLATES_KEY) ?? 'null');
     } catch {
-        // A private window, site data blocked, or a corrupt value. Not worth an error dialog.
+        // Kho bị chặn hay giá trị hỏng.
         return [];
     }
     if (!isRecord(parsed) || parsed['version'] !== 1 || !Array.isArray(parsed['templates'])) {
@@ -94,7 +81,7 @@ function write(templates: readonly DrawingTemplate[], storage: Storage | null): 
     );
 }
 
-/** An id from the name, so saving twice under one name replaces rather than piles up. */
+/** Id lấy từ tên: lưu hai lần cùng tên là thay, không phải thêm. */
 export function templateIdFor(name: string): string {
     return `template:${name.trim().toLowerCase()}`;
 }
