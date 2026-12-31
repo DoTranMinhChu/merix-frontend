@@ -179,6 +179,8 @@ const TYPES: Record<string, Record<string, string>> = {
         tradingDate: '?string',
         foreignDate: '?string',
         forecastOriginSession: '?string',
+        forecastSession: '?string',
+        staleFrom: '?string',
         refreshedAt: '?string',
         totalAssets: 'number',
         market: 'object',
@@ -230,6 +232,8 @@ const TYPES: Record<string, Record<string, string>> = {
     M0Forecasts: {
         asset: 'object',
         originSession: 'string',
+        forecastSession: 'string',
+        staleFrom: 'string',
         issuedAt: 'string',
         items: 'object[]',
     } satisfies Fields<M0Forecasts>,

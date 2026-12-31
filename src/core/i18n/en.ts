@@ -111,7 +111,7 @@ export const en: Catalog = {
     'symbol.year': '52 weeks',
     'symbol.upWeek': 'Up within 1 week',
     'symbol.upWeekTrial': 'Up within 1 week (experimental)',
-    'symbol.upWeekOld': (date: string) => `Up 1 week after ${date} (experimental)`,
+    'symbol.upWeekOld': (date: string) => `Up 1 week from ${date} (experimental)`,
     'symbol.session': 'Session',
     'symbol.billion': 'bn',
     'symbol.tabs': 'About this symbol',

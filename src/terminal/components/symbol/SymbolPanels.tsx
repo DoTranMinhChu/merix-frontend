@@ -47,7 +47,6 @@ export function SymbolPanels(props: {
         return forecastHtml(t, error === undefined ? forecast.data() : undefined, error, {
             overview: about.overview.current(),
             stopped: about.stoppedOn(),
-            market: about.marketDate(),
         });
     };
     const sessions = () => ofOverview((o) => sessionsHtml(t, o));

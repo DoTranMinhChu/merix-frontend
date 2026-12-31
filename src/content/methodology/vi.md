@@ -11,6 +11,9 @@ MERIX tính khả năng giá **tăng**, **đi ngang** và **giảm** trong 1, 5 
 cộng lại là 100%, nên phần không tăng chưa chắc là giảm. Phiên giao dịch khác ngày lịch: 5 phiên thường là
 một tuần, 21 phiên thường là khoảng một tháng.
 
+Đi ngang nghĩa là giá đóng cửa gần như không đổi, lệch chưa tới nửa bước giá. VN-Index không có kết quả đi
+ngang.
+
 MERIX chỉ dự báo cho từng cổ phiếu và cho VN-Index.
 
 ## Tính từ giá nào
@@ -32,14 +35,17 @@ phiên mới nhất của nó; giá và dự báo có thể được cập nhậ
 Dữ liệu được dùng đúng theo lúc nó có mặt: thông tin chưa công bố ở thời điểm dự báo không được dùng
 như thể đã biết. Khi nhiều nguồn cùng có giá của một phiên, MERIX chọn nguồn được ưu tiên cao hơn; hai
 nguồn ưu tiên ngang nhau thì chọn theo mã nguồn. Nguồn nào tải về trước **không** được tính tới, vì
-điều đó chỉ phản ánh lịch chạy máy, không nói nguồn nào đáng tin hơn. Biểu đồ và mô hình theo cùng một
-quy tắc, nên con số bạn thấy đúng là con số mô hình đã dùng.
+điều đó chỉ phản ánh lịch chạy máy, không nói nguồn nào đáng tin hơn.
+
+Mô hình tự tính mức tăng giảm từ giá gốc và các sự kiện quyền, còn biểu đồ vẽ giá đã điều chỉnh sẵn của nguồn,
+nên hai bên có thể lệch nhau chút ít.
 
 ## Con số đến từ đâu
 
 **Mặc định, con số bạn thấy là mức nền.** Mức nền là tỉ lệ tăng trung bình trong quá khứ của các cổ phiếu, có
-chỉnh theo việc giá của mã ấy hay đứng yên tới đâu. VN-Index thì dùng tỉ lệ của chính nó. Mức nền gần như
-giống nhau ở mọi mã, nên không phải là tín hiệu riêng của mã nào.
+chỉnh theo việc giá của mã ấy hay đứng yên tới đâu. VN-Index thì dùng tỉ lệ của chính nó.
+Mã nào giá hay đứng yên thì khả năng tăng và khả năng giảm đều thấp hơn. Ngoài điều đó, mức nền giống nhau ở
+mọi mã, nên không phải là tín hiệu riêng của mã nào.
 
 MERIX có một mô hình riêng, nhưng chỉ cho hiện con số của nó ở những kỳ hạn đã chứng minh được là đoán tốt
 hơn mức nền. Việc đó được quyết định bằng một lần chấm duy nhất trên số liệu 2015–2024, theo các tiêu chuẩn
@@ -52,21 +58,22 @@ viết ra từ trước. Kỳ hạn nào không đạt, hay chưa được chấ
   mức nền, không có nghĩa là từng dự báo đều đúng.
 
 Từng con số trông như mọi số khác, không bị làm mờ; trang chỉ nói một lần, ngay gần bảng số, rằng đó là số
-thử nghiệm. Khi một bảng có cả hai loại thì số thử nghiệm mang dấu \*. Dự báo đã cũ cũng là số thử nghiệm.
+thử nghiệm. Khi bảng dự báo của một mã có cả hai loại thì số thử nghiệm mang dấu \*. Dự báo đã cũ cũng là số thử nghiệm.
 
 ## Ba trường hợp khi đọc một con số
 
 - **Chưa có dự báo:** MERIX từ chối và nói lý do. Không có con số nào, ô chỉ ghi dấu “–”.
-- **Khác mức nền:** số màu xanh dương. Mô hình đưa ra cả một khoảng cho khả năng tăng, với độ tin 90%, và mức
-  nền nằm ngoài khoảng ấy. Số từ 70% trở lên còn được tô nền.
+- **Khác mức nền:** số màu xanh dương, cao hoặc thấp hơn mức nền một cách rõ rệt. Mô hình đưa ra cả một khoảng
+  cho khả năng tăng, với độ tin 90%, và mức nền nằm ngoài khoảng ấy. Số từ 70% trở lên còn được tô nền.
 - **Không khác mức nền:** số đã kiểm chứng nhưng không tô màu. Mức nền vẫn nằm trong khoảng ấy, nên mã này
-  chưa có gì khác những mã còn lại.
+  chưa có gì khác những mã còn lại. Khi khoảng ấy chưa đủ tin cậy, MERIX không hiện nó và cũng không coi con
+  số là khác mức nền.
 
 ## Khi nào không có dự báo
 
 Một mã có thể không có dự báo vì chưa đủ 250 phiên giá, không có giá hay không có giao dịch ở phiên liền
-trước, vừa giao dịch lại sau thời gian dài, thiếu số liệu đầu vào, hoặc giá chưa được điều chỉnh theo sự kiện
-quyền. Nguyên nhân được ghi ngay dưới bảng dự báo ở trang của mã. Ô trống không bao giờ được thay bằng 0% hay
+trước, mới lên sàn hoặc vừa giao dịch lại sau thời gian dài, thiếu số liệu đầu vào, hoặc giá chưa được điều
+chỉnh theo sự kiện quyền. Nguyên nhân được ghi ở phần dự báo của trang mã. Ô trống không bao giờ được thay bằng 0% hay
 50%.
 
 ## Danh sách theo dõi của bạn

@@ -74,25 +74,27 @@ describe('trang Thị trường', () => {
     });
 
     it('an old forecast is dated in the head and in the note, and is never a signal', async () => {
-        const items = [
-            boardItem({ forecastState: 'SIGNAL', probabilityUp: 0.72 }),
-            boardItem({ symbol: 'TCB', forecastState: 'NOT_VALIDATED' }),
-        ];
-        const mixed = (await open([200, marketBoard({ items })])).html;
-        expect(mixed).toMatch(/<table[^>]* data-mixed/);
-        expect(mixed).not.toMatch(/<table[^>]* data-old/);
+        const items = [boardItem({ forecastState: 'SIGNAL', probabilityUp: 0.72 })];
+        const fresh = (await open([200, marketBoard({ items })])).html;
+        expect(fresh).not.toMatch(/<table[^>]* data-old/);
+        expect(text(fresh)).toContain('Dự báo phát trước phiên 30/12/2026.');
+        // Từ 09:00 hôm sau mà chưa có lượt phát mới; giá của phiên cũ cũng chưa về.
+        for (const tradingDate of ['2026-12-30', '2026-12-29']) {
+            clearApiCache();
+            vi.setSystemTime(new Date('2026-12-31T02:00:00Z'));
+            const { html } = await open([200, marketBoard({ items, tradingDate })]);
+            expect(html).toMatch(/<table[^>]* data-old/);
+            expect(text(html)).toContain('Khả năng tăng 1 tuần từ 30/12');
+            expect(text(html)).toContain(
+                'Hôm nay không phát dự báo. Khả năng tăng đang hiện tính từ giá mở cửa phiên 30/12/2026.',
+            );
+        }
+        // Chỉ số không tải được thì dự báo của sáng nay vẫn là của sáng nay.
         clearApiCache();
-        const board = marketBoard({ items, forecastOriginSession: '2026-12-22' });
-        const { html } = await open([200, board]);
-        expect(html).toMatch(/<table[^>]* data-old/);
-        expect(html).not.toMatch(/<table[^>]* data-mixed/);
-        expect(text(html)).toContain('Khả năng tăng 1 tuần sau 22/12');
-        expect(text(html)).toContain('đang hiện tính từ phiên 22/12/2026.');
-        // Từ 09:00 hôm sau mà chưa có lượt phát mới.
-        clearApiCache();
-        vi.setSystemTime(new Date('2026-12-31T02:00:00Z'));
-        expect(text((await open([200, marketBoard()])).html)).toContain(
-            'Hôm nay không phát dự báo. Khả năng tăng đang hiện tính từ phiên 29/12/2026.',
+        vi.setSystemTime(new Date('2026-12-30T11:00:00Z'));
+        backend({ '/api/v1/market-snapshot': null, '/api/v1/market-board': [200, marketBoard()] });
+        expect((await openPage(HomePage, '/', {}, 'vi')).html).not.toMatch(
+            /data-old|Hôm nay không/,
         );
     });
 

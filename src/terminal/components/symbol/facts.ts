@@ -124,7 +124,7 @@ export function factsHtml(t: Translate, { overview: o, ...x }: FactsInput): stri
         ]);
     }
     const week = x.forecast && weekOf(x.forecast);
-    const fresh = !!x.forecast && ageOf(x.forecast, x.marketDate) === 'fresh';
+    const fresh = !!x.forecast && ageOf(x.forecast.staleFrom) === 'fresh';
     groups.push([
         item('year', e(t('symbol.year')), `${price(q.yearLow)} – ${price(q.yearHigh)}`),
         ...(week && week.up !== null
@@ -135,7 +135,7 @@ export function factsHtml(t: Translate, { overview: o, ...x }: FactsInput): stri
                           !fresh
                               ? t(
                                     'symbol.upWeekOld',
-                                    formatBoardDate(t.locale, x.forecast!.originSession),
+                                    formatBoardDate(t.locale, x.forecast!.forecastSession),
                                 )
                               : week.state === 'NOT_VALIDATED'
                                 ? t('symbol.upWeekTrial')

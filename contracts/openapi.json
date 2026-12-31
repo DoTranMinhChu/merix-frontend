@@ -3016,26 +3016,6 @@
         }
       }
     },
-    "/api/v1/market-breadth": {
-      "get": {
-        "tags": [
-          "public"
-        ],
-        "operationId": "breadth",
-        "responses": {
-          "200": {
-            "description": "",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/MarketBreadth"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/api/v1/market-series": {
       "get": {
         "tags": [
@@ -8085,55 +8065,6 @@
           }
         }
       },
-      "ExchangeBreadth": {
-        "type": "object",
-        "description": "Market breadth of one exchange for its latest session.",
-        "required": [
-          "exchange",
-          "tradingDate",
-          "prevTradingDate",
-          "advancers",
-          "decliners",
-          "unchanged",
-          "gainers",
-          "losers"
-        ],
-        "properties": {
-          "advancers": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "decliners": {
-            "type": "integer",
-            "format": "int32"
-          },
-          "exchange": {
-            "type": "string"
-          },
-          "gainers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Mover"
-            }
-          },
-          "losers": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/Mover"
-            }
-          },
-          "prevTradingDate": {
-            "type": "string"
-          },
-          "tradingDate": {
-            "type": "string"
-          },
-          "unchanged": {
-            "type": "integer",
-            "format": "int32"
-          }
-        }
-      },
       "FollowerCount": {
         "type": "object",
         "required": [
@@ -9285,6 +9216,8 @@
         "required": [
           "asset",
           "originSession",
+          "forecastSession",
+          "staleFrom",
           "issuedAt",
           "items"
         ],
@@ -9292,9 +9225,13 @@
           "asset": {
             "$ref": "#/components/schemas/AssetRef"
           },
+          "forecastSession": {
+            "type": "string",
+            "description": "First session after the origin, the one the forecasts were published for."
+          },
           "issuedAt": {
             "type": "string",
-            "description": "Before 09:00 ICT of the first session after the origin."
+            "description": "Before 09:00 ICT of `forecastSession`."
           },
           "items": {
             "type": "array",
@@ -9305,6 +9242,10 @@
           "originSession": {
             "type": "string",
             "description": "Last closed session the forecasts were made from."
+          },
+          "staleFrom": {
+            "type": "string",
+            "description": "09:00 ICT of the first working day after `forecastSession`; weekends and announced holidays do not count.\nUntil then no newer publication is due; from then on, this one is old."
           }
         }
       },
@@ -9410,7 +9351,14 @@
               "string",
               "null"
             ],
-            "description": "Last session known to the M0 publication behind every `forecastState`; null without a\npublication or a board. More than one session behind `tradingDate`, the forecasts are old."
+            "description": "Last session known to the M0 publication behind every `forecastState`; null without a\npublication or a board. `staleFrom` says when the forecasts are old."
+          },
+          "forecastSession": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "First session after `forecastOriginSession`, the one the forecasts were published for. Null as above."
           },
           "foreignDate": {
             "type": [
@@ -9442,6 +9390,13 @@
             },
             "description": "Largest traded value first."
           },
+          "staleFrom": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "description": "09:00 ICT of the first working day after `forecastSession`; weekends and announced holidays do not count.\nUntil then no newer publication is due; from then on, this one is old. Null as above."
+          },
           "totalAssets": {
             "type": "integer",
             "format": "int32",
@@ -9453,28 +9408,6 @@
               "null"
             ],
             "description": "Latest session with prices for at least half as many stocks as the board before it; null while\nnothing has been computed."
-          }
-        }
-      },
-      "MarketBreadth": {
-        "type": "object",
-        "required": [
-          "items"
-        ],
-        "properties": {
-          "items": {
-            "type": "array",
-            "items": {
-              "$ref": "#/components/schemas/ExchangeBreadth"
-            },
-            "description": "Ordered HSX, HNX, UPCOM; an exchange without data is absent."
-          },
-          "refreshedAt": {
-            "type": [
-              "string",
-              "null"
-            ],
-            "description": "Latest refresh time (RFC 3339); null when the table is empty."
           }
         }
       },
@@ -9699,35 +9632,6 @@
                 ]
               }
             }
-          }
-        }
-      },
-      "Mover": {
-        "type": "object",
-        "description": "One of the top gainers or losers of an exchange.",
-        "required": [
-          "symbol",
-          "close",
-          "changePct",
-          "volume"
-        ],
-        "properties": {
-          "changePct": {
-            "type": "number",
-            "format": "double",
-            "description": "Change against the previous session, in percentage points."
-          },
-          "close": {
-            "type": "number",
-            "format": "double",
-            "description": "Closing price in dong."
-          },
-          "symbol": {
-            "type": "string"
-          },
-          "volume": {
-            "type": "number",
-            "format": "double"
           }
         }
       },
@@ -11175,6 +11079,8 @@
           "targetDate",
           "targetDateProjected",
           "originSession",
+          "forecastSession",
+          "staleFrom",
           "issuedAt"
         ],
         "properties": {
@@ -11187,6 +11093,10 @@
                 "$ref": "#/components/schemas/M0AbstainReason"
               }
             ]
+          },
+          "forecastSession": {
+            "type": "string",
+            "description": "`forecastSession` and `staleFrom` of `/api/v1/m0-forecasts`."
           },
           "issuedAt": {
             "type": "string"
@@ -11218,6 +11128,9 @@
           },
           "shown": {
             "$ref": "#/components/schemas/M0Shown"
+          },
+          "staleFrom": {
+            "type": "string"
           },
           "state": {
             "$ref": "#/components/schemas/M0State"

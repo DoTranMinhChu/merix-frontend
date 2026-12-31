@@ -61,6 +61,8 @@ export function forecasts(
     return {
         asset: { level: 'STOCK', symbol: 'FPT', name: 'Công ty Cổ phần FPT', exchange: 'HSX' },
         originSession: '2026-12-29',
+        forecastSession: '2026-12-30',
+        staleFrom: '2026-12-31T02:00:00Z',
         issuedAt: '2026-12-30T01:41:00Z',
         items: (['T1', 'T2'] as const).flatMap((target) =>
             ([1, 5, 21] as const).map((h) => {

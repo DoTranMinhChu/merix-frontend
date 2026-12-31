@@ -10,6 +10,7 @@ export type CodeGroup =
     | 'severity'
     | 'jobType'
     | 'jobStat'
+    | 'jobReason'
     | 'jobStatus'
     | 'driftVariant'
     | 'driftResult'

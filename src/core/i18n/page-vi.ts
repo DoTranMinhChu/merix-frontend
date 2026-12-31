@@ -337,13 +337,13 @@ export const pageVi = {
     'alertHelp.MAIL_REFUSED':
         'Máy chủ gửi thư của hệ thống không nhận thư này (địa chỉ sai, địa chỉ có dấu, hay nội dung bị chặn) nên thư đã bị bỏ. Đọc câu trả lời trong từng dòng.',
     'alertHelp.MODEL_DRIFT':
-        'Hai tháng liền, lượt kiểm thấy dự báo M0 đã phát trong 250 phiên gần nhất kém hẳn mức nền, hoặc xác suất lệch hẳn so với kết quả thật. Dự báo vẫn được phát và trạng thái của mô hình không đổi. Nội dung cảnh báo nói quý này còn được khớp lại sớm hay không. Nếu còn, lấy ngày kết thúc dữ liệu trong đó rồi chạy "Khớp lại mô hình M0" với ngày ấy.',
+        'Hai tháng liền, lượt kiểm thấy dự báo M0 đã phát trong 250 phiên gần nhất kém hẳn mức nền, hoặc xác suất lệch hẳn so với kết quả thật. Dự báo vẫn được phát và trạng thái của mô hình không đổi. Nội dung cảnh báo nói quý này còn được khớp lại sớm hay không. Nếu còn, gửi lệnh REFIT_M0 với đúng tham số ghi trong nội dung cảnh báo qua API quản trị; trang này chưa nhập được tham số.',
     'alertHelp.M0_FROZEN_MISSING':
         'Không đọc được các giá trị đóng băng của M0, nên tháng này chưa được chấm. Việc phát dự báo không bị ảnh hưởng. Kiểm tra thư mục trong biến M0_FROZEN_DIR; sửa xong, lượt kiểm sáng hôm sau tự chấm bù.',
     'alertHelp.M0_INPUT_MISSING':
         'Tới 08:55 vẫn thiếu dữ liệu đầu vào nên phiên này không có dự báo, và không phát bù được. Cần kiểm tra việc nạp dữ liệu trước phiên sau.',
     'alertHelp.M0_NOT_PUBLISHED':
-        'Lượt phát hỏng hoặc không chạy trước giờ mở cửa nên phiên này không có dự báo, và không phát bù được. Đọc lý do trong từng dòng.',
+        'Lượt phát hỏng hoặc không chạy. Trước 09:00 thì sửa lỗi rồi chạy lại "Phát dự báo M0 trước giờ mở cửa"; sau 09:00 thì phiên này không có dự báo và không phát bù được. Đọc lý do trong từng dòng.',
     'alertCode.MODEL_DRIFT': 'Mô hình dự báo đang kém đi',
     'alertCode.M0_FROZEN_MISSING': 'Chưa kiểm tra được độ trôi của mô hình M0',
     'alertCode.M0_INPUT_MISSING': 'Không phát dự báo vì thiếu dữ liệu',
@@ -402,13 +402,19 @@ export const pageVi = {
     'jobStat.evaluated': 'đã chấm',
     'jobStat.symbols': 'số mã',
     'jobStat.rows': 'số dòng',
+    'jobStat.published': 'số dòng đã phát',
+    'jobReason.NO_SESSION_TODAY': 'Hôm nay không có phiên',
+    'jobReason.BEFORE_CUTOFF': 'Chưa tới giờ phát',
+    'jobReason.ALREADY_PUBLISHED': 'Dự báo của phiên này đã phát từ trước',
     'driftResult.BAD': 'Xấu',
     'driftResult.NOT_BAD': 'Không xấu',
     'driftResult.NOT_SCORED': 'Không chấm được',
     'driftResult.NO_NEW_FORECAST': 'Tháng này không có dự báo mới',
+    'driftResult.NO_OUTCOMES': 'Có dự báo mới nhưng không có kết cục để chấm',
     'driftResult.TOO_FEW_SESSIONS': 'Chưa đủ 120 phiên',
     'driftResult.NO_DIFFERENCE_FROM_B2': 'Không lệch gì so với mức nền',
     'driftVariant.BASE': 'Bản chính',
+    'driftVariant.BASE_HIDDEN': 'Bản chính (chưa hiện cho người dùng)',
     'driftVariant.ADAPTIVE': 'Bản thích ứng (chỉ báo cáo)',
     'driftCell.stock-h1-T1': 'cổ phiếu từ giá đóng cửa trước',
     'driftCell.stock-h1-T2': 'cổ phiếu từ giá mở cửa',

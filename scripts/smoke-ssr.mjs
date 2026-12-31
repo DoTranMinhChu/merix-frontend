@@ -35,6 +35,8 @@ const stub = http.createServer((req, res) => {
             tradingDate: null,
             foreignDate: null,
             forecastOriginSession: null,
+            forecastSession: null,
+            staleFrom: null,
             refreshedAt: null,
             totalAssets: 0,
             market: {
@@ -55,19 +57,16 @@ const stub = http.createServer((req, res) => {
         return send(200, overview('VCB', 'Vietcombank'));
     if (url.startsWith('/api/v1/symbol-overview/NOPE123'))
         return send(404, { code: 'NOT_FOUND', message: 'stub' });
-    // Một kỳ có số, một kỳ bị từ chối.
     if (url.startsWith('/api/v1/m0-forecasts?symbol=VCB'))
         return send(200, {
             asset: { level: 'STOCK', symbol: 'VCB', name: 'Vietcombank', exchange: 'HSX' },
             originSession: '2026-12-17',
+            forecastSession: '2026-12-18',
+            staleFrom: '2026-12-21T02:00:00Z',
             issuedAt: '2026-12-18T01:41:00Z',
             items: [
                 forecast(5, { up: 0.46, flat: 0.08, down: 0.46 }),
-                forecast(21, {
-                    state: 'ABSTAIN',
-                    shown: 'M0',
-                    abstainReason: 'INSUFFICIENT_HISTORY',
-                }),
+                forecast(21, { up: 0.49, flat: 0.02, down: 0.49 }),
             ],
         });
     if (req.method === 'POST' && url.startsWith('/api/v1/auth/') && !url.endsWith('/logout')) {

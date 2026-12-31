@@ -1,7 +1,7 @@
 /** Trang mã máy chủ dựng: đọc được khi không có JavaScript, và nói thật khi thiếu giá hay dự báo. */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { clearApiCache } from '@core/api/cache';
-import { forecasts } from '@modules/forecast/fixture';
+import { ABSTAIN, forecasts } from '@modules/forecast/fixture';
 import type { SymbolOverview } from '@core/api/symbolOverview';
 import { INDEX, STOCK } from '../../terminal/components/symbol/fixture';
 import { backend, openPage } from '../_openPage';
@@ -71,6 +71,9 @@ describe('trang mã', () => {
         expect(html).not.toMatch(NOINDEX);
         // Kết quả tìm kiếm không hứa xác suất mà trang không có.
         expect(html).toContain('lịch sử giá của FPT; hiện không có dự báo.');
+        clearApiCache();
+        backend(routes(STOCK, [200, forecasts(ABSTAIN)]));
+        expect((await open('FPT')).html).toContain('hiện không có dự báo.');
     });
 
     it('a stock that stopped trading says when its last price is, and promises nothing', async () => {

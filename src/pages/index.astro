@@ -54,9 +54,7 @@ const board = result.kind === 'ok' ? result.data : null;
 const session = board?.tradingDate ?? null;
 const state = stateFromUrl(Astro.url.searchParams);
 const indices = markets.kind === 'ok' ? markets.data.items : [];
-/** Chỉ số có mặt ở mọi phiên, nên ngày của nó là lịch phiên. */
-const sessions = indices.flatMap((i) => i.prices.map((p) => p.date));
-const forecast = board && boardForecast(t.locale, board, sessions);
+const forecast = board && boardForecast(t.locale, board);
 const rows = board ? visibleRows(board.items, state).length : 0;
 const total = board?.items.length ?? 0;
 const priced = new Set(board?.items.map((i) => i.symbol));

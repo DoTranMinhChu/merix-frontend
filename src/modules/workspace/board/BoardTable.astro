@@ -26,10 +26,7 @@ const columns: [key: SortKey | null, title: string][] = [
     [
         'probabilityUp',
         forecast.old
-            ? m0T(t.locale)(
-                  'board.headOld',
-                  formatBoardDate(t.locale, board.forecastOriginSession!),
-              )
+            ? m0T(t.locale)('board.headOld', formatBoardDate(t.locale, board.forecastSession!))
             : t('board.head.chance'),
     ],
     ['weekPct', t('board.head.week')],
@@ -59,9 +56,9 @@ const rows = board.items
     data-late={foreignDate ? '' : undefined}
     data-session={board.tradingDate ?? ''}
     data-foreign={board.foreignDate ?? ''}
-    data-origin={board.forecastOriginSession ?? ''}
+    data-forecast={board.forecastSession ?? ''}
+    data-stale-from={board.staleFrom ?? undefined}
     data-old={forecast.old ? '' : undefined}
-    data-mixed={forecast.mixed ? '' : undefined}
 >
     <caption class="sr-only">{t('home.board')}</caption>
     <thead>

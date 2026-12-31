@@ -5,6 +5,8 @@ import { codeName } from './labels';
 interface Cell {
     cell: string;
     variant: string;
+    /** Ô đang hiện số của mô hình cho người dùng; chỉ ô ấy mới gây cảnh báo. */
+    decides: boolean;
     status: string;
     notScoredReason: string | null;
 }
@@ -19,7 +21,8 @@ export function driftLines(locale: Locale, stats: Record<string, unknown> | null
             const reason = c.notScoredReason
                 ? ` (${codeName(locale, 'driftResult', c.notScoredReason)})`
                 : '';
-            const head = `${codeName(locale, 'driftVariant', c.variant)}: ${codeName(locale, 'driftResult', c.status)}${reason}`;
+            const variant = c.variant === 'BASE' && !c.decides ? 'BASE_HIDDEN' : c.variant;
+            const head = `${codeName(locale, 'driftVariant', variant)}: ${codeName(locale, 'driftResult', c.status)}${reason}`;
             groups.set(head, [...(groups.get(head) ?? []), codeName(locale, 'driftCell', c.cell)]);
         }
         const month = `${m.month.slice(5, 7)}/${m.month.slice(0, 4)}`;

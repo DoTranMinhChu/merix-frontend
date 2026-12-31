@@ -11,6 +11,9 @@ MERIX computes the chance that a price will **rise**, stay **flat** or **fall** 
 sessions. The three add up to 100%, so a price that does not rise need not fall. Trading sessions are not
 calendar days: 5 sessions is usually a week, and 21 sessions about one month.
 
+Flat means a closing price that has practically not changed: less than half a price step. The VN-Index has no
+flat outcome.
+
 MERIX only forecasts single stocks and the VN-Index.
 
 ## Measured from which price
@@ -33,14 +36,17 @@ latest session; prices and forecasts can be updated at different times.
 Data is used only from the moment it became available: information not yet published when a forecast
 is made is never used as though it were known. When several sources carry the same session, MERIX
 takes the higher-priority source, breaking ties on the source code. Which source was loaded first is
-**not** considered: that reflects the job schedule, not which source is more trustworthy. The chart
-and the model follow the same rule, so the number you see is exactly the number the model used.
+**not** considered: that reflects the job schedule, not which source is more trustworthy.
+
+The model works out price changes itself, from unadjusted prices and corporate actions, while the chart draws
+prices the source has already adjusted, so the two can differ slightly.
 
 ## Where the number comes from
 
 **By default, the number you see is the base rate.** The base rate is the average rate of rises of all stocks
 in the past, adjusted for how often the price of that stock stays flat. The
-VN-Index uses its own rate. The base rate is nearly the same for every stock, so it is not a signal about any one of them.
+VN-Index uses its own rate. A stock whose price often stays flat has a lower chance of a rise and of a fall.
+Apart from that the base rate is the same for every stock, so it is not a signal about any one of them.
 
 MERIX has a model of its own, but shows its numbers only at the horizons where it was shown to guess better
 than the base rate. That is decided by one single scoring on the data of 2015–2024, against criteria written
@@ -53,23 +59,23 @@ down beforehand. A horizon that did not pass, or was not scored yet, keeps showi
   than the base rate on average, not that each forecast is right.
 
 Each number looks like any other and is not dimmed; the page says once, close to the table, that the figures
-are experimental. When a table holds both kinds, the experimental ones carry a \*. An old forecast is
+are experimental. When the forecast table of a symbol holds both kinds, the experimental ones carry a \*. An old forecast is
 experimental too.
 
 ## Three cases when reading a number
 
 - **No forecast yet:** MERIX declines and says why. There is no number, only “–” in the cell.
-- **Different from the base rate:** the number is blue. The model gives a whole range for the chance of a rise,
-  with 90% confidence, and the base rate lies outside it. Numbers of 70% or more are also shaded.
+- **Different from the base rate:** the number is blue, clearly above or below the base rate. The model gives a whole
+  range for the chance of a rise, with 90% confidence, and the base rate lies outside it. Numbers of 70% or more are also shaded.
 - **No different from the base rate:** the number is validated but has no colour. The base rate lies inside
-  that range, so nothing sets this stock apart from the others.
+  that range, so nothing sets this stock apart from the others. When that range is not reliable enough, MERIX does
+  not show it and does not treat the number as different.
 
 ## When there is no forecast
 
 A symbol can lack a forecast because it has fewer than 250 sessions of prices, had no price or no trade in the
-session just before, has only just resumed trading after a long break, lacks some input data, or has a price
-not yet adjusted for a corporate action. The cause is stated right under the forecast table on the symbol's
-page. An empty cell is never replaced by 0% or 50%.
+session just before, is newly listed or has only just resumed trading after a long break, lacks some input data, or has a price
+not yet adjusted for a corporate action. The cause is stated in the forecast part of the symbol's page. An empty cell is never replaced by 0% or 50%.
 
 ## Your watchlist
 

@@ -8,7 +8,7 @@ import {
     untrack,
     type Accessor,
 } from 'solid-js';
-import type { M0Forecasts } from '@core/api/m0';
+import { ASK_MS, awaited, type M0Forecasts } from '@core/api/m0';
 import { stale } from '@core/api/market';
 import type { SymbolOverview } from '@core/api/symbolOverview';
 import { getMarket } from '../../data/merixBars';
@@ -88,6 +88,8 @@ export interface SymbolAbout {
     /** Mã không còn giao dịch: phiên cuối có giá. */
     stoppedOn: Accessor<string | null>;
     reload(): void;
+    /** Gọi ở mỗi lượt hỏi của trang: tới giờ có dự báo mới hơn thì tải lại dự báo. */
+    checkForecast(): void;
     /** Tăng ở mỗi `reload`: phần tự tải số riêng (cùng ngành) nạp lại theo. */
     reloads: Accessor<number>;
 }
@@ -134,6 +136,14 @@ export function createSymbolAbout(
         forecast.reload();
         setReloads((n) => n + 1);
     };
+    let askedAt = Date.now();
+    const checkForecast = () => {
+        const f = forecast.data();
+        if (!f || !awaited(f.staleFrom) || Date.now() - askedAt < ASK_MS) return;
+        askedAt = Date.now();
+        // Bản tải về luôn là đối tượng mới, nên tuổi của dự báo cũng được tính lại.
+        forecast.reload();
+    };
     // Giá còn của phiên trước ngay sau lần nạp ngày mới có thể là câu trả lời máy chủ đang giữ: hỏi lại
     // khi nó đã hết hạn. Vẫn cũ thì mã không giao dịch phiên này, mỗi phiên chỉ hỏi lại một lần.
     let asked = '';
@@ -157,6 +167,7 @@ export function createSymbolAbout(
         lacks: (page) => lacks(overview.data()?.level, page),
         stoppedOn: () => stoppedOn(overview.current(), marketDate()),
         reload,
+        checkForecast,
         reloads,
     };
 }

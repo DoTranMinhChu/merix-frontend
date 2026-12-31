@@ -14,6 +14,8 @@ const vi = {
     'horizon.5': '1 tuần',
     'horizon.21': '1 tháng',
     'horizon.until': (sessions: number, date: string) => `${sessions} phiên, tới ${date}`,
+    'horizon.expected': (sessions: number, date: string) =>
+        `${sessions} phiên, dự kiến tới ${date}`,
     'from.open': (date: string) => `Từ giá mở cửa phiên ${date} tới giá đóng cửa`,
     'from.close': (date: string) => `So với giá đóng cửa phiên ${date}`,
     'from.gap': 'Gồm cả khoảng trống qua đêm, không mua kịp sau khi phiên mở.',
@@ -28,18 +30,18 @@ const vi = {
     // ── Con số đáng tin tới đâu ────────────────────────────────────────────────────────────
     trial: 'Thử nghiệm.',
     base: 'Mức nền, chưa kiểm chứng: tỉ lệ tăng trung bình trong quá khứ, không phải tín hiệu riêng của mã này.',
-    mixed: 'Số có dấu * là số thử nghiệm: mức nền, chưa kiểm chứng, tức tỉ lệ tăng trung bình trong quá khứ.',
+    low: 'Số thấp thường chỉ vì giá mã này hay đứng yên.',
+    mixed: 'Số có dấu * là số thử nghiệm: mức nền, tức tỉ lệ tăng trung bình trong quá khứ.',
     notPassed: (period: string) =>
         `Khi chấm trên số liệu ${period}, mô hình chưa chứng minh được là đoán tốt hơn mức nền.`,
     expired: 'Dự báo đã cũ nên không còn được coi là tín hiệu.',
-    signal: 'Số màu xanh dương khác mức nền rõ rệt, nhưng vẫn có thể sai.',
-    hot: 'Số tô nền: khả năng tăng từ 70%.',
-    noSignal: 'Số đã kiểm chứng mà không tô màu thì không khác mức nền rõ rệt.',
-    range: 'Số nhỏ là khoảng mà khả năng tăng nằm trong đó với độ tin 90%.',
+    signal: 'Số xanh dương cao hoặc thấp hơn mức nền rõ rệt, nhưng vẫn có thể sai.',
+    hot: 'Số tô nền là từ 70%.',
+    noSignal: 'Số không tô màu thì không khác mức nền rõ rệt.',
+    range: 'Số nhỏ là khoảng chứa khả năng tăng, với độ tin 90%.',
 
     // ── Chưa có dự báo ─────────────────────────────────────────────────────────────────────
-    refused: (reasons: string) => `Ô “–” chưa có dự báo: ${reasons}.`,
-    none: (reasons: string) => `Không có dự báo cho mã này: ${reasons}.`,
+    none: (reason: string) => `Không có dự báo cho mã này: ${reason}.`,
     notReady:
         'Chưa có dự báo cho mã này. Dự báo được phát trước giờ mở cửa mỗi phiên, cho mã có giá trong 30 ngày gần nhất.',
     stopped: 'Không có dự báo cho mã này: mã không có giá ở các phiên gần đây.',
@@ -55,13 +57,15 @@ const vi = {
     'abstain.MISSING_INPUT': 'thiếu số liệu đầu vào',
 
     // ── Bảng giá ───────────────────────────────────────────────────────────────────────────
-    'board.headOld': (date: string) => `Khả năng tăng\n1 tuần sau ${date}`,
-    'board.old': (date: string) => `Khả năng tăng đang hiện tính từ phiên ${date}.`,
+    'board.headOld': (date: string) => `Khả năng tăng\n1 tuần từ ${date}`,
+    'board.issued': (date: string) => `Dự báo phát trước phiên ${date}.`,
+    'board.old': (date: string) => `Khả năng tăng đang hiện tính từ giá mở cửa phiên ${date}.`,
     'board.phone': 'Số nhỏ bên phải là khả năng tăng 1 tuần tới.',
-    'board.phoneOld': (date: string) => `Số nhỏ bên phải là khả năng tăng 1 tuần sau ${date}.`,
+    'board.phoneOld': (date: string) =>
+        `Số nhỏ bên phải là khả năng tăng 1 tuần từ giá mở cửa phiên ${date}.`,
     'board.none': 'Chưa có dự báo cho các mã này.',
     'board.trial':
-        'Khả năng tăng là số thử nghiệm: mức nền, chưa kiểm chứng, tức tỉ lệ tăng trung bình trong quá khứ, không phải tín hiệu riêng của từng mã.',
+        'Đây là số thử nghiệm: mức nền, chưa kiểm chứng, tức tỉ lệ tăng trung bình trong quá khứ, không phải tín hiệu riêng của từng mã. Số thấp thường chỉ vì giá mã ấy hay đứng yên.',
     'board.expired': 'Đây là số thử nghiệm: dự báo đã cũ nên không còn được coi là tín hiệu.',
 };
 
@@ -76,6 +80,8 @@ const en: typeof vi = {
     'horizon.21': '1 month',
     'horizon.until': (sessions, date) =>
         `${sessions} ${sessions === 1 ? 'session' : 'sessions'}, until ${date}`,
+    'horizon.expected': (sessions, date) =>
+        `${sessions} ${sessions === 1 ? 'session' : 'sessions'}, expected to end on ${date}`,
     'from.open': (date) => `From the open of ${date} to the close`,
     'from.close': (date) => `Against the close of ${date}`,
     'from.gap':
@@ -89,17 +95,17 @@ const en: typeof vi = {
 
     trial: 'Experimental.',
     base: 'Base rate, not validated: the average rate of rises in the past, not a signal about this symbol.',
-    mixed: 'Figures with * are experimental: the base rate, not validated, which is the average rate of rises in the past.',
+    low: 'A low figure usually only means that the price often stays flat.',
+    mixed: 'Figures with * are experimental: the base rate, which is the average rate of rises in the past.',
     notPassed: (period) =>
         `Scored on the data of ${period}, the model was not shown to guess better than the base rate.`,
     expired: 'This forecast is old, so it no longer counts as a signal.',
-    signal: 'Figures in blue differ clearly from the base rate, but can still be wrong.',
-    hot: 'Shaded figures: a chance of a rise of 70% or more.',
-    noSignal: 'Validated figures without colour do not differ clearly from the base rate.',
-    range: 'The small figures are the range that holds the chance of a rise with 90% confidence.',
+    signal: 'Figures in blue are clearly above or below the base rate, but can still be wrong.',
+    hot: 'Shaded figures are 70% or more.',
+    noSignal: 'Figures without colour do not differ clearly from the base rate.',
+    range: 'The small figures are the range that holds the chance of a rise, with 90% confidence.',
 
-    refused: (reasons) => `“–” means no forecast: ${reasons}.`,
-    none: (reasons) => `No forecast for this symbol: ${reasons}.`,
+    none: (reason) => `No forecast for this symbol: ${reason}.`,
     notReady:
         'No forecast for this symbol yet. Forecasts are issued before the open of each session, for symbols with a price in the last 30 days.',
     stopped: 'No forecast for this symbol: it has had no price in recent sessions.',
@@ -113,14 +119,15 @@ const en: typeof vi = {
     'abstain.RESUMED_AFTER_SUSPENSION': 'newly listed, or just back after a long break',
     'abstain.MISSING_INPUT': 'some input data is missing',
 
-    'board.headOld': (date) => `Chance of a rise\nweek after ${date}`,
-    'board.old': (date) => `The chance of a rise shown here starts from the session of ${date}.`,
+    'board.headOld': (date) => `Chance of a rise\nweek from ${date}`,
+    'board.issued': (date) => `Forecast issued before the session of ${date}.`,
+    'board.old': (date) => `The chance of a rise shown here starts from the open of ${date}.`,
     'board.phone': 'The small figure on the right is the chance of a rise over the next week.',
     'board.phoneOld': (date) =>
-        `The small figure on the right is the chance of a rise 1 week after ${date}.`,
+        `The small figure on the right is the chance of a rise 1 week from the open of ${date}.`,
     'board.none': 'There is no forecast for these stocks yet.',
     'board.trial':
-        'The chance of a rise is an experimental figure: the base rate, not validated, which is the average rate of rises in the past and not a signal about any one stock.',
+        'These figures are experimental: the base rate, not validated, which is the average rate of rises in the past and not a signal about any one stock. A low figure usually only means that the price often stays flat.',
     'board.expired':
         'These figures are experimental: the forecast is old, so it no longer counts as a signal.',
 };

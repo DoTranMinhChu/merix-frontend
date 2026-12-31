@@ -486,6 +486,7 @@ export function Terminal(props: TerminalProps): JSX.Element {
     const cells = new Map<number, ChartCell>();
     const freshness = createFreshnessWatch({
         fetchStatus: async () => {
+            about.checkForecast();
             const status = await getMarket<{
                 refreshedAt: string | null;
                 latestTradingDate: string | null;

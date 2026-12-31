@@ -59,7 +59,7 @@ const marketDate = status?.kind === 'ok' ? status.data.latestTradingDate : null;
 const stopped = stoppedOn(o, marketDate);
 const nothing = notReady && o?.quote === null;
 if (unknown || nothing) Astro.response.status = 404;
-const about = { overview: o, stopped, market: marketDate };
+const about = { overview: o, stopped };
 const tabs = [
     ['chart', 'symbol.chart'],
     ['forecast', 'symbol.forecast'],
@@ -71,7 +71,10 @@ const tabs = [
 
 <ChartLayout
     title={unknown ? t('chart.unknownSymbol', symbol) : o ? pageTitle(o) : symbol}
-    description={t(given ? 'asset.metaDescription' : 'asset.metaNoForecast', symbol)}
+    description={t(
+        given?.items.some((i) => i.up !== null) ? 'asset.metaDescription' : 'asset.metaNoForecast',
+        symbol,
+    )}
     dataThrough={marketDate ?? o?.quote?.tradingDate ?? null}
     noindex={unknown || nothing || (notReady && (!o || stopped !== null))}
 >

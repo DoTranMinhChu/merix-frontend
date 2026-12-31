@@ -49,9 +49,14 @@ function duration(j: JobRun): string {
  */
 function statsSummary(j: JobRun): { raw: string; text: string } | null {
     if (!j.stats) return null;
+    // Lượt phát không có gì để phát thì nói lý do, không nói "0 dòng".
+    const { reason } = j.stats;
+    if (j.jobType === 'PUBLISH_M0' && typeof reason === 'string')
+        return { raw: `reason=${reason}`, text: codeName(locale, 'jobReason', reason) };
     const interesting = [
         'inserted',
         'updated',
+        'published',
         'live',
         'abstained',
         'evaluated',

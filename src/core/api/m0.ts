@@ -41,7 +41,10 @@ export interface M0Forecast {
 export interface M0Forecasts {
     asset: AssetRef;
     originSession: string;
-    /** Luôn trong ngày của phiên đầu tiên sau `originSession`, trước 09:00. */
+    /** Phiên đầu tiên sau `originSession`; dự báo được phát trong ngày này, trước 09:00. */
+    forecastSession: string;
+    /** 09:00 của phiên kế tiếp theo lịch nghỉ: từ lúc này phải có dự báo mới hơn. */
+    staleFrom: string;
     issuedAt: string;
     items: M0Forecast[];
 }
@@ -51,29 +54,32 @@ export const weekOf = (f: M0Forecasts): M0Forecast | undefined =>
     f.items.find((i) => i.target === 'T2' && i.horizonSessions === 5);
 
 /**
- * Lớp của một khả năng tăng: `sig` khác mức nền (`hot` từ 70%), `ok` đã kiểm chứng mà không khác mức nền.
+ * Lớp của một khả năng tăng: `sig` khác mức nền (`hot` khi số viết ra từ 70%), `ok` đã kiểm chứng mà không khác mức nền.
  * Mức nền không có lớp nào, nên không bao giờ trông như một tín hiệu.
  */
 export const chanceClass = (state: M0State | null, up: number | null): string =>
-    state === 'SIGNAL' ? ((up ?? 0) >= 0.7 ? 'sig hot' : 'sig') : state === 'NO_SIGNAL' ? 'ok' : '';
+    state === 'SIGNAL'
+        ? Math.round((up ?? 0) * 100) >= 70
+            ? 'sig hot'
+            : 'sig'
+        : state === 'NO_SIGNAL'
+          ? 'ok'
+          : '';
 
-const vietnam = (at: number) => new Date(at + 7 * 3_600_000);
-
-/** Ngày hôm nay khi thị trường đã mở cửa (từ 09:00, thứ Hai tới thứ Sáu), không thì `null`. */
-export function openedToday(now: number): string | null {
-    const vn = vietnam(now);
-    return vn.getUTCDay() % 6 && vn.getUTCHours() >= 9 ? vn.toISOString().slice(0, 10) : null;
-}
-
-/** Phiên mà dự báo được phát ngay trước giờ mở cửa của nó. */
-export const sessionOf = (f: M0Forecasts): string =>
-    vietnam(Date.parse(f.issuedAt)).toISOString().slice(0, 10);
-
-/** `missed`: hôm nay đã mở cửa mà không có lượt phát nào. `old`: đã có phiên mới hơn phiên của dự báo. */
+/** `missed`: phiên hôm nay đã mở mà không có lượt phát nào. `old`: đã qua ngày ấy mà vẫn chưa có. */
 export type M0Age = 'fresh' | 'old' | 'missed';
 
-export function ageOf(f: M0Forecasts, marketDate: string | null, now = Date.now()): M0Age {
-    const session = sessionOf(f);
-    if (session < (openedToday(now) ?? '')) return 'missed';
-    return session < (marketDate ?? '') ? 'old' : 'fresh';
+const HOUR = 3_600_000;
+
+export function ageOf(staleFrom: string, now = Date.now()): M0Age {
+    const late = now - Date.parse(staleFrom);
+    // Từ 09:00 tới hết ngày là 15 giờ.
+    return late < 0 ? 'fresh' : late < 15 * HOUR ? 'missed' : 'old';
 }
+
+/** Đã tới 08:40 của phiên kế tiếp, nên máy chủ có thể đang có dự báo mới hơn. Cuối tuần thì không. */
+export const awaited = (staleFrom: string, now = Date.now()): boolean =>
+    now >= Date.parse(staleFrom) - HOUR / 3 && new Date(now + 7 * HOUR).getUTCDay() % 6 > 0;
+
+/** Trang đang mở hỏi dự báo mới nhiều nhất năm phút một lần; bớt một giây cho đồng hồ của trình duyệt. */
+export const ASK_MS = 299_000;

@@ -135,7 +135,7 @@ export const vi = {
     'symbol.year': '52 tuần',
     'symbol.upWeek': 'Tăng 1 tuần tới',
     'symbol.upWeekTrial': 'Tăng 1 tuần tới (thử nghiệm)',
-    'symbol.upWeekOld': (date: string) => `Tăng 1 tuần sau ${date} (thử nghiệm)`,
+    'symbol.upWeekOld': (date: string) => `Tăng 1 tuần từ ${date} (thử nghiệm)`,
     'symbol.session': 'Phiên',
     'symbol.billion': 'tỷ',
     'symbol.tabs': 'Thông tin về mã',

@@ -327,13 +327,13 @@ export const pageEn: PageCatalog = {
     'alertHelp.MAIL_REFUSED':
         'Our mail server will not take this message (wrong or non-ASCII address, or blocked content), so it was dropped. Read the answer in each line.',
     'alertHelp.MODEL_DRIFT':
-        'Two monthly checks in a row found that the M0 forecasts published in the last 250 sessions were clearly worse than the baseline, or that their probabilities were clearly off from what happened. Forecasts are still published and the status of the model has not changed. The alert message says whether an early refit is still allowed this quarter. If it is, take the training end date from the message and run "Refit the M0 model" with it.',
+        'Two monthly checks in a row found that the M0 forecasts published in the last 250 sessions were clearly worse than the baseline, or that their probabilities were clearly off from what happened. Forecasts are still published and the status of the model has not changed. The alert message says whether an early refit is still allowed this quarter. If it is, send REFIT_M0 with exactly the parameters in the alert message through the admin API; this page cannot enter parameters yet.',
     'alertHelp.M0_FROZEN_MISSING':
         'The frozen values of M0 cannot be read, so this month has not been scored. Publishing forecasts is not affected. Check the folder in the M0_FROZEN_DIR variable; once it is fixed, the check of the next morning catches up.',
     'alertHelp.M0_INPUT_MISSING':
         'Input data was still missing at 08:55, so this session has no forecast and none can be issued later. Check the data jobs before the next session.',
     'alertHelp.M0_NOT_PUBLISHED':
-        'The publication failed or did not run before the open, so this session has no forecast and none can be issued later. Read the reason in each line.',
+        'The publication failed or did not run. Before 09:00, fix the cause and run "Publish the M0 forecasts before the open" again; after 09:00 this session has no forecast and none can be issued later. Read the reason in each line.',
     'alertCode.MODEL_DRIFT': 'The forecast model is getting worse',
     'alertCode.M0_FROZEN_MISSING': 'The M0 drift check cannot run',
     'alertCode.M0_INPUT_MISSING': 'No forecast issued: input data missing',
@@ -391,13 +391,19 @@ export const pageEn: PageCatalog = {
     'jobStat.evaluated': 'scored',
     'jobStat.symbols': 'symbols',
     'jobStat.rows': 'rows',
+    'jobStat.published': 'rows published',
+    'jobReason.NO_SESSION_TODAY': 'No session today',
+    'jobReason.BEFORE_CUTOFF': 'Too early to publish',
+    'jobReason.ALREADY_PUBLISHED': 'The forecasts of this session were already published',
     'driftResult.BAD': 'Bad',
     'driftResult.NOT_BAD': 'Not bad',
     'driftResult.NOT_SCORED': 'Not scored',
     'driftResult.NO_NEW_FORECAST': 'No new forecast this month',
+    'driftResult.NO_OUTCOMES': 'New forecasts, but no outcomes to score',
     'driftResult.TOO_FEW_SESSIONS': 'Fewer than 120 sessions',
     'driftResult.NO_DIFFERENCE_FROM_B2': 'No difference from the baseline',
     'driftVariant.BASE': 'Main model',
+    'driftVariant.BASE_HIDDEN': 'Main model (not shown to users)',
     'driftVariant.ADAPTIVE': 'Adaptive model (report only)',
     'driftCell.stock-h1-T1': 'stocks from the close before',
     'driftCell.stock-h1-T2': 'stocks from the open',

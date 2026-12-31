@@ -37,6 +37,8 @@ import AlertList from '@modules/admin/AlertList.astro';
 
 const locale = Astro.locals.locale;
 const t = usePageTranslations(locale);
+/** `REFIT_M0` cần tham số mà form này không có ô nhập, nên gửi từ đây luôn hỏng. */
+const OFFERED = JOB_TYPES.filter((jobType) => jobType !== 'REFIT_M0');
 
 const token = readToken(Astro.cookies);
 if (!token) return Astro.redirect(loginUrl(Astro.url, Astro.locals.locale), 303);
@@ -96,7 +98,7 @@ if (Astro.request.method === 'POST') {
 
         // Kiem ca o day du backend cung kiem: gui mot gia tri khong co trong danh sach nghia la
         // form bi sua tay, va tu choi ngay o SSR thi khong ton mot vong goi API.
-        if (!(JOB_TYPES as readonly string[]).includes(jobType)) {
+        if (!(OFFERED as readonly string[]).includes(jobType)) {
             notice = { ok: false, text: t('admin.jobs.invalidType', jobType) };
         } else if (jobType === 'ARCHIVE_RAW_PAYLOADS' && form.get('confirm') !== 'yes') {
             pending = jobType;
@@ -434,7 +436,7 @@ Astro.response.headers.set('Cache-Control', 'no-store');
                     <label class="admin-field">
                         <span class="sr-only">{t('admin.jobs.jobType')}</span>
                         <select name="jobType" required class="sel">
-                            {JOB_TYPES.map((jobType) => (
+                            {OFFERED.map((jobType) => (
                                 <option value={jobType} title={jobType}>
                                     {jobTypeDescription(t, jobType)}
                                 </option>

@@ -85,9 +85,7 @@
     background: color-mix(in srgb, var(--color-accent) 18%, transparent);
 }
 /* Số chưa kiểm chứng đứng chung bảng với số đã kiểm chứng (`chanceClass` của `core/api/m0.ts`). */
-[data-mixed]
-    tbody
-    td:not([class]):is([data-table] :nth-child(2), .board-table :nth-child(6))::before {
+[data-mixed] tbody td:not([class]):nth-child(2)::before {
     content: '*';
 }
 

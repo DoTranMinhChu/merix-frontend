@@ -5,7 +5,7 @@ import { useTranslations } from '@core/i18n';
 import { ABSTAIN, forecasts, NO_SIGNAL, SIGNAL } from '@modules/forecast/fixture';
 import { factsHtml, headingText } from './facts';
 import { INDEX, STOCK } from './fixture';
-import { createLoader, stoppedOn } from './overview';
+import { createLoader, createSymbolAbout, stoppedOn } from './overview';
 import { forecastHtml, newsHtml, peersHtml, sessionsHtml } from './panels';
 
 const t = useTranslations('vi');
@@ -75,7 +75,7 @@ describe('dãy số', () => {
         // Sáng hôm sau, đã mở cửa mà chưa có lượt phát mới: số cũ kèm ngày của nó, không còn là tín hiệu.
         vi.setSystemTime(new Date('2026-12-31T03:00:00Z'));
         expect(facts(STOCK, { forecast: forecasts(SIGNAL) })).toMatch(
-            /Tăng 1 tuần sau 29\/12 \(thử nghiệm\)<\/dt><dd>72%/,
+            /Tăng 1 tuần từ 30\/12 \(thử nghiệm\)<\/dt><dd>72%/,
         );
         vi.useRealTimers();
     });
@@ -147,7 +147,7 @@ describe('các ngăn', () => {
     });
     it('chưa có dự báo: lý do khác nhau khi mã còn giá, và lỗi mạng không bao giờ là "không có dự báo"', () => {
         const show = (error: string, stopped: string | null = null, overview = STOCK) =>
-            text(forecastHtml(t, undefined, error, { overview, stopped, market: null }));
+            text(forecastHtml(t, undefined, error, { overview, stopped }));
         expect(show('FORECAST_NOT_READY')).toMatch(/^Chưa có dự báo cho mã này\. Dự báo được phát/);
         expect(show('FORECAST_NOT_READY', null, INDEX)).toMatch(/^Chưa có dự báo cho mã này\./);
         expect(show('FORECAST_NOT_READY', null, { ...INDEX, symbol: 'UPCOMINDEX' })).toBe(
@@ -157,6 +157,58 @@ describe('các ngăn', () => {
             'Không có dự báo cho mã này: mã không có giá ở các phiên gần đây.',
         );
         expect(show('BACKEND_UNREACHABLE')).toMatch(/^Không lấy được dự báo\. .* Thử lại$/);
+    });
+});
+
+describe('trang để mở qua lượt phát sáng', () => {
+    afterEach(() => {
+        vi.useRealTimers();
+        vi.unstubAllGlobals();
+    });
+    const at = (time: string) => vi.setSystemTime(new Date(time));
+    /** Mở trang với dự báo của phiên 30/12, máy chủ trả `latest`. */
+    function setup(opened: string, latest: () => unknown) {
+        vi.useFakeTimers({ toFake: ['Date'] });
+        at(opened);
+        const fetched = vi.fn(async () => Response.json(latest()));
+        vi.stubGlobal('fetch', fetched);
+        const seed = { overview: STOCK, forecast: forecasts(SIGNAL), marketDate: '2026-12-30' };
+        const about = createRoot(() =>
+            createSymbolAbout(() => 'FPT', { overview: () => true, forecast: () => true }, seed),
+        );
+        const check = async (time: string) => {
+            at(time);
+            about.checkForecast();
+            await new Promise((r) => setTimeout(r));
+        };
+        return { about, fetched, check };
+    }
+    it('mở lúc 08:30, phát lúc 08:41: có dự báo mới ở lượt hỏi kế tiếp, rồi thôi hỏi', async () => {
+        const next = forecasts(SIGNAL, {
+            originSession: '2026-12-30',
+            forecastSession: '2026-12-31',
+            staleFrom: '2027-01-04T02:00:00Z',
+        });
+        const { about, fetched, check } = setup('2026-12-31T01:30:00Z', () => next);
+        await check('2026-12-31T01:35:00Z');
+        expect(fetched).not.toHaveBeenCalled();
+        await check('2026-12-31T01:50:00Z');
+        expect(about.forecast.data()?.forecastSession).toBe('2026-12-31');
+        await check('2026-12-31T03:00:00Z');
+        expect(fetched).toHaveBeenCalledOnce();
+    });
+    it('mở từ hôm qua, 09:05 chưa phát: số cũ được vẽ lại kèm ngày, hỏi năm phút một lần', async () => {
+        const { about, fetched, check } = setup('2026-12-30T10:00:00Z', () => forecasts(SIGNAL));
+        const before = about.forecast.data();
+        await check('2026-12-31T02:05:00Z');
+        expect(about.forecast.data()).not.toBe(before);
+        expect(facts(STOCK, { forecast: about.forecast.data() })).toContain('1 tuần từ 30/12');
+        await check('2026-12-31T02:07:00Z');
+        expect(fetched).toHaveBeenCalledOnce();
+        await check('2026-12-31T02:10:00Z');
+        expect(fetched).toHaveBeenCalledTimes(2);
+        await check('2027-01-02T03:00:00Z');
+        expect(fetched).toHaveBeenCalledTimes(2);
     });
 });
 

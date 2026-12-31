@@ -33,9 +33,9 @@ export function forecastHtml(
     t: Translate,
     forecast: M0Forecasts | undefined,
     error: string | undefined,
-    about: { overview: SymbolOverview | undefined; stopped: string | null; market: string | null },
+    about: { overview: SymbolOverview | undefined; stopped: string | null },
 ): string {
-    if (forecast) return forecastPanelHtml(t.locale, forecast, about.market);
+    if (forecast) return forecastPanelHtml(t.locale, forecast);
     if (error === undefined) return '';
     const m = m0T(t.locale);
     if (error !== 'FORECAST_NOT_READY') return loadErrorHtml(t, error, m('unavailable'));

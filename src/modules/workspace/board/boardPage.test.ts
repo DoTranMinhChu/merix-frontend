@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 /** Script của trang Thị trường: mã đang theo dõi ngoài 250 mã, tên danh mục, và phiên của hai bên. */
-import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useTranslations } from '@core/i18n';
 import type { BoardItem, MarketBoard } from '@core/api/marketBoard';
 import { rowHtml } from './boardTable';
@@ -57,7 +57,7 @@ async function open(items: BoardItem[] = [boardItem()], said = '', count = '') {
         <div id="board" tabindex="0">
             <p id="board-list" hidden></p>
             <p id="board-empty"${said ? '' : ' hidden'}>${said}</p>
-            <table data-session="2026-12-30" data-foreign="2026-12-30" data-origin="2026-12-29"><thead></thead><tbody>${items
+            <table data-session="2026-12-30" data-foreign="2026-12-30" data-forecast="2026-12-30" data-stale-from="2026-12-31T02:00:00Z"><thead></thead><tbody>${items
                 .map((i) => rowHtml(i, t))
                 .join('')}</tbody></table>
             <p id="board-missing" hidden><span></span><button hidden>Thử lại</button></p>
@@ -123,7 +123,7 @@ it('a failed load says so with a button that tries again', async () => {
 it.each([
     { tradingDate: '2026-12-31' },
     { foreignDate: '2026-12-31' },
-    { forecastOriginSession: '2026-12-30' },
+    { forecastSession: '2026-12-31' },
 ])(
     'rows of another session never join the page: %o reloads it, at most once a minute',
     async (newer) => {
@@ -141,6 +141,57 @@ it.each([
         expect(reload).toHaveBeenCalledOnce();
     },
 );
+
+describe('a page left open since before the publication', () => {
+    const at = (time: string) => vi.setSystemTime(new Date(time));
+    const tick = () => vi.advanceTimersByTimeAsync(300_000);
+    const today = (over: Partial<MarketBoard>) => {
+        answer = () => marketBoard(over);
+    };
+    beforeEach(() => {
+        vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    });
+    afterEach(() => vi.useRealTimers());
+
+    it('opened at 08:30: reloads once the forecast of today is out, and asks nothing before 08:40', async () => {
+        at('2026-12-31T01:30:00Z');
+        today({ forecastSession: '2026-12-30' });
+        await open();
+        await tick();
+        expect(asked).toEqual([]);
+        await tick();
+        expect(asked).toHaveLength(1);
+        expect(reload).not.toHaveBeenCalled();
+        today({ forecastSession: '2026-12-31' });
+        await tick();
+        expect(asked).toHaveLength(2);
+        expect(reload).toHaveBeenCalledOnce();
+    });
+
+    it('nothing published by 09:00: reloads once to date the figures; coming back does not ask twice', async () => {
+        at('2026-12-30T10:00:00Z');
+        today({ forecastSession: '2026-12-30' });
+        // Chỉ gọi người nghe của trang này: trang của các ca trước vẫn còn gắn vào `document`.
+        const listen = vi.spyOn(document, 'addEventListener');
+        await open();
+        const heard = listen.mock.calls.find(([type]) => type === 'visibilitychange')![1];
+        const back = async () => {
+            (heard as () => void)();
+            await vi.advanceTimersByTimeAsync(0);
+        };
+        at('2026-12-31T02:05:00Z');
+        await back();
+        expect(reload).toHaveBeenCalledOnce();
+        await back();
+        expect(asked).toHaveLength(1);
+        // Trang tải lại đã ghi ngày của số cũ: còn hỏi, không tải lại nữa.
+        $('table').dataset.old = '';
+        at('2026-12-31T02:30:00Z');
+        await back();
+        expect(asked).toHaveLength(2);
+        expect(reload).toHaveBeenCalledOnce();
+    });
+});
 
 it('names the open list when there is more than one', async () => {
     watch({ symbols: ['VIC'] }, { name: 'Riêng', symbols: [] });

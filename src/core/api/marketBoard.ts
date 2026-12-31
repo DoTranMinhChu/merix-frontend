@@ -54,6 +54,9 @@ export interface MarketBoard {
     foreignDate: string | null;
     /** Phiên gốc của mọi `probabilityUp`; null khi chưa có lượt phát nào. */
     forecastOriginSession: string | null;
+    /** Như ở `M0Forecasts`; null cùng lúc với phiên gốc. */
+    forecastSession: string | null;
+    staleFrom: string | null;
     refreshedAt: string | null;
     /** Số mã có giá ở `tradingDate`. */
     totalAssets: number;

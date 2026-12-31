@@ -3,6 +3,7 @@
  * máy chủ đã dựng được dùng lại; chỉ mã đang theo dõi nằm ngoài 250 mã mới phải tải thêm.
  */
 import { clientTranslations } from '@core/i18n';
+import { ageOf, ASK_MS, awaited } from '@core/api/m0';
 import type { MarketBoard } from '@core/api/marketBoard';
 import {
     WATCHLISTS_KEY,
@@ -182,7 +183,7 @@ function start(pane: HTMLElement) {
             if (
                 (board.tradingDate ?? '') !== table.dataset.session ||
                 (board.foreignDate ?? '') !== table.dataset.foreign ||
-                (board.forecastOriginSession ?? '') !== table.dataset.origin
+                (board.forecastSession ?? '') !== table.dataset.forecast
             ) {
                 if (reloadPage()) return;
                 throw new Error('board of another session');
@@ -197,6 +198,25 @@ function start(pane: HTMLElement) {
             failed = true;
         }
         if (state.tab === 'watch') draw();
+    }
+
+    let askedAt = Date.now();
+    /**
+     * Trang mở từ trước lượt phát sáng nay: có dự báo mới thì tải lại. Qua 09:00 mà vẫn chưa có thì cũng tải
+     * lại một lần, để máy chủ ghi ngày của số cũ.
+     */
+    async function checkForecast() {
+        const { staleFrom, forecast, old } = table.dataset;
+        if (document.visibilityState !== 'visible' || !staleFrom || !awaited(staleFrom)) return;
+        if (Date.now() - askedAt < ASK_MS) return;
+        askedAt = Date.now();
+        try {
+            const board = await getData<MarketBoard>('board', { symbols: rows[0]?.symbol ?? '' });
+            const passed = old === undefined && ageOf(staleFrom) !== 'fresh';
+            if (passed || board.forecastSession !== forecast) reloadPage();
+        } catch {
+            /* Lỗi mạng hay máy chủ: chờ lượt sau. */
+        }
     }
 
     function show(next: BoardState) {
@@ -284,6 +304,8 @@ function start(pane: HTMLElement) {
         if (event.persisted) reloadLists();
     });
     window.addEventListener('pagehide', save);
+    setInterval(() => void checkForecast(), 300_000);
+    document.addEventListener('visibilitychange', () => void checkForecast());
 
     // Địa chỉ ghi rõ thẻ hay ngành thì theo địa chỉ, trừ khi đang quay lại hay tải lại trang.
     const [visit] = performance.getEntriesByType('navigation') as PerformanceNavigationTiming[];
