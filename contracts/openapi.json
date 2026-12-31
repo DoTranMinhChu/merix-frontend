@@ -4721,7 +4721,7 @@
               "null"
             ],
             "format": "date-time",
-            "description": "`NULL` means nobody has looked at it yet.\n\n**Must stay filterable.** Without it the admin page can only fetch the newest N rows\nand filter client-side - and measured against real data that lies: the 20 newest rows\nwere all `INFO`, the page reported \"20/20 alerts\", while 137 `WARNING` alerts sat\noutside the window."
+            "description": "`NULL` means nobody has looked at it yet."
           },
           "acknowledgedBy": {
             "type": [
@@ -5510,7 +5510,7 @@
       },
       "AssetClass": {
         "type": "string",
-        "description": "The asset class. `Crypto` and `EquityIntl` exist from day one so that expanding later needs\nonly a new provider, not a migration (ADR-005).",
+        "description": "The asset class. `Crypto` and `EquityIntl` exist from day one so that expanding later needs\nonly a new provider, not a migration.",
         "enum": [
           "EQUITY_VN",
           "CRYPTO",
@@ -6994,7 +6994,7 @@
           },
           "licenceNote": {
             "type": "string",
-            "description": "Licensing status. `NOT NULL` in the database and no default here, so forgetting it is a\nclear deserialization error rather than an opaque `NOT NULL` from Postgres (ADR-011)."
+            "description": "Licensing status. `NOT NULL` in the database and no default here, so forgetting it is a\nclear deserialization error rather than an opaque `NOT NULL` from Postgres."
           },
           "priority": {
             "type": "integer",
@@ -7111,7 +7111,7 @@
           },
           "corporateActionCoverage": {
             "type": "string",
-            "description": "Assets with corporate actions loaded, over the total number of stocks - measured\ncoverage, not an estimate."
+            "description": "Assets with corporate actions loaded, over the total number of stocks."
           },
           "disclaimer": {
             "type": "string"
@@ -7810,7 +7810,7 @@
               },
               {
                 "$ref": "#/components/schemas/Value",
-                "description": "What the job reports about itself. This is where ingest puts `failed` and `empty`;\nsee ADR-026."
+                "description": "What the job reports about itself. This is where ingest puts `failed` and `empty`."
               }
             ]
           },
