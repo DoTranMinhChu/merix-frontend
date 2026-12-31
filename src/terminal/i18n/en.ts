@@ -103,6 +103,10 @@ export const en: Record<TerminalKey, string> = {
     'sync.timeRange': 'Time range',
 
     'notice.reload': 'Reload',
+    'notice.newerData':
+        'This data was saved by a newer version of MERIX, so changes on this page are not saved. Reload the page to update.',
+    'notice.layoutNotSaved':
+        'The chart layout could not be saved: browser storage is full or blocked. Changes are lost when you close the page.',
     'notice.syncNotLoaded':
         'A message about your account could not be loaded. Changes on this page may not be saved. Reload the page.',
 

@@ -127,31 +127,36 @@ export function sessionDate(time: number): string {
     return new Date(time + VN_OFFSET_MS).toISOString().slice(0, 10);
 }
 
-/** Thứ Hai 03/01/2000 (số ngày từ 1970): mốc cố định của nhóm tuần, để `2W` không xê dịch. */
+/** Thứ Hai 03/01/2000 (số ngày từ 1970): mốc cố định của nhóm ngày và nhóm tuần. */
 const MONDAY_2000 = Date.UTC(2000, 0, 3) / DAY_MS;
 
-/** Số thứ tự nhóm `nW`/`nM` theo lịch giờ Việt Nam, đếm từ tuần hay tháng đầu năm 2000. */
+/**
+ * Số thứ tự nhóm của `time` theo lịch giờ Việt Nam. Chỉ phụ thuộc `time`, không phụ thuộc các nến
+ * khác: thêm nến ở cuối hay nối trang cũ vào đầu đều không dời ranh giới nhóm.
+ */
 function groupKey(time: number, tf: ChartTimeframe): number {
     const local = time + VN_OFFSET_MS;
     const n = timeframeCount(tf);
-    if (timeframeUnit(tf) === 'M') {
+    const unit = timeframeUnit(tf);
+    if (unit === 'M') {
         const d = new Date(local);
         return Math.floor(((d.getUTCFullYear() - 2000) * 12 + d.getUTCMonth()) / n);
     }
-    const week = Math.floor((Math.floor(local / DAY_MS) - MONDAY_2000) / 7);
-    return Math.floor(week / n);
+    const day = Math.floor(local / DAY_MS) - MONDAY_2000;
+    const week = Math.floor(day / 7);
+    // `nD` đếm ngày trong tuần (thứ Hai tới thứ Sáu), nên cuối tuần không làm nhóm thiếu phiên.
+    const count = unit === 'W' ? week : week * 5 + Math.min(day - week * 7, 4);
+    return Math.floor(count / n);
 }
 
-/**
- * Nửa đêm giờ Việt Nam của ngày mở đầu nhóm tuần hay tháng chứa `time`. Khung ngày giữ nguyên
- * `time`: nhóm `nD` đếm theo phiên, chỉ `aggregateBars` biết nó bắt đầu ở đâu.
- */
+/** Nửa đêm giờ Việt Nam của ngày mở đầu nhóm chứa `time`; `1D` giữ nguyên `time`. */
 export function periodStart(time: number, tf: ChartTimeframe): number {
-    if (timeframeUnit(tf) === 'D') return time;
+    if (tf === '1D') return time;
     const first = groupKey(time, tf) * timeframeCount(tf);
-    const day =
-        timeframeUnit(tf) === 'M' ? Date.UTC(2000, first, 1) : (MONDAY_2000 + first * 7) * DAY_MS;
-    return day - VN_OFFSET_MS;
+    const unit = timeframeUnit(tf);
+    if (unit === 'M') return Date.UTC(2000, first, 1) - VN_OFFSET_MS;
+    const days = unit === 'W' ? first * 7 : Math.floor(first / 5) * 7 + (first % 5);
+    return (MONDAY_2000 + days) * DAY_MS - VN_OFFSET_MS;
 }
 
 /** `first` là phiên đầu của nến gộp, `sessions` là số phiên của nó; `1D` không có hai trường này. */
@@ -176,20 +181,18 @@ function merge(group: readonly Bar[]): GroupedBar {
 }
 
 /**
- * `bars` đã sắp tăng dần; `1D` trả nguyên mảng. `nD` gộp `n` phiên liền nhau, đếm lùi từ phiên
- * cuối. `time` là phiên đầu có trong nhóm.
+ * Gộp nến ngày (đã sắp tăng dần) theo khung; `1D` trả nguyên mảng. `time` là phiên đầu có trong
+ * nhóm, không phải ngày mở đầu nhóm: nhóm có ngày nghỉ thì ít phiên hơn.
  */
 export function aggregateBars(bars: readonly Bar[], tf: ChartTimeframe): GroupedBar[] {
     if (tf === '1D') return bars as GroupedBar[];
-    const n = timeframeCount(tf);
-    const byDay = timeframeUnit(tf) === 'D';
     const groups: Bar[][] = [];
     let lastKey: number | null = null;
-    bars.forEach((b, i) => {
-        const key = byDay ? Math.floor((bars.length - 1 - i) / n) : groupKey(b.time, tf);
+    for (const b of bars) {
+        const key = groupKey(b.time, tf);
         if (key !== lastKey) groups.push([]);
         groups[groups.length - 1]!.push(b);
         lastKey = key;
-    });
+    }
     return groups.map(merge);
 }

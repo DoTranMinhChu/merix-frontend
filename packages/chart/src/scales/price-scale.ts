@@ -134,12 +134,10 @@ export class PriceScale {
     }
 
     /**
-     * Hand the range back to the data, or take it over. Announced like any
-     * other change: a chart that only learned of it on the next pointer move
-     * left "auto" lit over a scale still squashed by hand (K-33).
+     * Hand the range back to the data, or take it over. A locked scale stays manual.
      */
     setAutoScale(on: boolean): void {
-        if (this.#autoScale === on) return;
+        if (this.#autoScale === on || (on && this.#locked)) return;
         this.#autoScale = on;
         for (const listener of this.#listeners) listener();
     }

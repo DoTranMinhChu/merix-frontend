@@ -80,6 +80,8 @@ export type AddOutcome =
 /** Số mức tối đa của một phiên bản; hộp cài đặt dùng chung để nút "Thêm mức" khớp với kho. */
 export const MAX_LEVELS = 20;
 export const HEX_COLOUR = /^#[0-9a-fA-F]{6}$/;
+/** Dạng chung của mọi `defId`; khác dạng này là mục hỏng, không phải chỉ báo của bản khác. */
+const DEF_ID = /^[A-Za-z][\w:-]*$/;
 const ID_SUFFIX = /^[A-Za-z0-9-]{1,40}$/;
 /**
  * Tên `input` là định danh của công thức. Ngôn ngữ không giới hạn độ dài, nên ở đây cũng không: tên
@@ -218,6 +220,35 @@ export function readIndicators(raw: unknown): IndicatorInstance[] {
         out.push(inst);
     }
     return fitList(out);
+}
+
+/** Mục có `defId` mà bản này không biết, kèm chỗ của nó trong danh sách gốc. */
+export interface UnknownIndicator {
+    readonly at: number;
+    readonly entry: unknown;
+}
+
+/** Các mục `readIndicators` bỏ vì `defId` lạ, để lần ghi sau trả lại (`withUnknown`). */
+export function readUnknown(raw: unknown): { unknownIndicators?: readonly UnknownIndicator[] } {
+    if (!Array.isArray(raw)) return {};
+    const found = raw.flatMap((entry: unknown, at) =>
+        isRecord(entry) && DEF_ID.test(String(entry['defId'])) && !isDefId(entry['defId'])
+            ? [{ at, entry }]
+            : [],
+    );
+    return found.length > 0 ? { unknownIndicators: found } : {};
+}
+
+/** Dạng để ghi: các mục lạ về lại chỗ cũ trong `indicators`. */
+export function withUnknown<
+    T extends {
+        readonly indicators: readonly IndicatorInstance[];
+        readonly unknownIndicators?: readonly UnknownIndicator[] | undefined;
+    },
+>({ unknownIndicators = [], ...rest }: T) {
+    const indicators: unknown[] = [...rest.indicators];
+    for (const { at, entry } of unknownIndicators) indicators.splice(at, 0, entry);
+    return { ...rest, indicators };
 }
 
 export function newInstance(defId: DefId): IndicatorInstance {

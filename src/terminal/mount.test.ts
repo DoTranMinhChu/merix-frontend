@@ -6,8 +6,8 @@ import { mountTerminal } from './mount';
 
 const asked = vi.hoisted(() => [] as string[]);
 const loadShare = vi.hoisted(() => vi.fn());
+vi.mock('./components/pageLinks', () => ({ loadShare }));
 vi.mock('./components/Terminal', () => ({
-    loadShare,
     Terminal(props: TerminalProps) {
         createEffect(() => asked.push(props.symbol));
         return null;

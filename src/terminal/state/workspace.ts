@@ -9,7 +9,7 @@ import { createStore, reconcile, unwrap } from 'solid-js/store';
 import type { ChartTimeframe } from '@merix/market';
 import { PUBLIC_APP_NAME } from 'astro:env/client';
 import { localePath, type Locale } from '@core/i18n';
-import { leftBehind } from '../../account/boot';
+import { leftBehind, reloadPage } from '../../account/boot';
 import {
     addInstance,
     fitList,
@@ -158,6 +158,8 @@ export function createWorkspaceStore(opts: {
     replaying?(index: number): boolean;
     /** Kho không ghi bố cục: gọi một lần, khi người dùng vừa đổi thứ mà nơi khác thì được lưu. */
     onUnsaved?(): void;
+    /** Lần ghi vừa rồi không được; không gọi lại tới khi đã có lần ghi được. */
+    onSaveError?(reason: 'newer' | 'failed'): void;
 }): { ws: TerminalWorkspace; actions: WorkspaceActions } {
     const { storage, locale } = opts;
     const address = opts.address ?? true;
@@ -193,9 +195,13 @@ export function createWorkspaceStore(opts: {
     };
     const kept = (list: readonly IndicatorInstance[]) =>
         list.flatMap((each) => (transient.has(each.id) ? (transient.get(each.id) ?? []) : each));
+    let failing = false;
     const save = (next: TerminalWorkspace) => {
         const slots = next.slots.map((slot) => ({ ...slot, indicators: kept(slot.indicators) }));
-        writeWorkspace({ ...next, slots, sidebar: savedSidebar, panel: savedPanel }, storage);
+        const doc = { ...next, slots, sidebar: savedSidebar, panel: savedPanel };
+        const outcome = writeWorkspace(doc, storage);
+        if (outcome !== 'saved' && !failing) opts.onSaveError?.(outcome);
+        failing = outcome !== 'saved';
     };
     let { onUnsaved } = opts;
     /** Mã, ngăn, ô đang chọn và kiểu con trỏ vẽ thì không ai coi là việc đã làm trên biểu đồ. */
@@ -509,6 +515,10 @@ export function createWorkspaceStore(opts: {
     };
     return { ws, actions };
 }
+
+/** Kho đang giữ dữ liệu của phiên bản mới hơn: chỉ trang đã cập nhật mới ghi được. */
+export const noticeNewer = (notices: Pick<NoticeStore, 'push'>) =>
+    notices.push('notice.newerData', undefined, { labelKey: 'notice.reload', run: reloadPage });
 
 /** Gỡ mã so sánh kèm "Đã bỏ so sánh {symbol}" có nút hoàn tác; dùng chung cho chú giải và cây đối tượng. */
 export function removeComparisonWithUndo(

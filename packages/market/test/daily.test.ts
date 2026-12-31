@@ -147,18 +147,42 @@ describe('custom timeframe groups', () => {
         expect(periodStart(sessionTime('2000-01-16'), '2W')).toBe(sessionTime('2000-01-03'));
     });
 
-    it('3D counts sessions back from the newest', () => {
+    it('3D counts weekdays from the fixed Monday, over the weekend', () => {
         const daily = weekdays('2026-12-07', '2026-12-18');
         const out = aggregateBars(daily, '3D');
         expect(out.map((b) => b.volume)).toEqual([10, 30, 30, 30]);
         expect(times(out)).toEqual([0, 1, 4, 7].map((i) => daily[i]!.time));
-        expect(periodStart(daily[2]!.time, '3D')).toBe(daily[2]!.time);
+        // Thứ Hai 14/12 thuộc nhóm mở đầu thứ Sáu 11/12.
+        expect(periodStart(sessionTime('2026-12-14'), '3D')).toBe(sessionTime('2026-12-11'));
     });
 
-    it('paging older days keeps the newest groups', () => {
-        const newer = weekdays('2026-12-07', '2026-12-18');
-        const all = [...weekdays('2026-11-27', '2026-12-04'), ...newer];
-        expect(aggregateBars(all, '3D').slice(-3)).toEqual(aggregateBars(newer, '3D').slice(-3));
+    it.each(['2D', '3D', '7D'])('%s groups do not move when a session is appended', (tf) => {
+        const all = weekdays('2026-11-02', '2026-12-18');
+        for (let count = 1; count < all.length; count += 1) {
+            const before = aggregateBars(all.slice(0, count), tf);
+            const after = aggregateBars(all.slice(0, count + 1), tf);
+            // Nhóm cuối có thể nhận thêm phiên, nhưng vẫn mở đầu ở phiên cũ.
+            expect(after.slice(0, before.length - 1)).toEqual(before.slice(0, -1));
+            expect(after[before.length - 1]!.time).toBe(before.at(-1)!.time);
+        }
+    });
+
+    it.each(['2D', '3D', '7D'])('%s groups do not move when older days are prepended', (tf) => {
+        const all = weekdays('2026-11-02', '2026-12-18');
+        const whole = aggregateBars(all, tf);
+        for (let from = 1; from < all.length; from += 1) {
+            // Nhóm đầu của phần đang có còn có thể thiếu phiên của trang cũ hơn.
+            const part = aggregateBars(all.slice(from), tf).slice(1);
+            expect(part).toEqual(part.length > 0 ? whole.slice(-part.length) : []);
+        }
+    });
+
+    it('a holiday shortens its own group only', () => {
+        const all = weekdays('2026-12-07', '2026-12-18');
+        const holiday = sessionTime('2026-12-15');
+        const open = all.filter((b) => b.time !== holiday);
+        expect(times(aggregateBars(open, '3D'))).toEqual(times(aggregateBars(all, '3D')));
+        expect(aggregateBars(open, '3D').map((b) => b.volume)).toEqual([10, 30, 20, 30]);
     });
 });
 

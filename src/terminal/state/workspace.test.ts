@@ -610,6 +610,46 @@ describe('createWorkspaceStore', () => {
         );
     });
 
+    it('a layout of a newer version is never overwritten, and that is said once', () => {
+        const storage = memoryStorage();
+        const newer = '{"version":9,"layout":"quad"}';
+        const onSaveError = vi.fn();
+        withStore(
+            ({ actions }) => {
+                actions.setLayout('two');
+                // Tab chạy bản mới hơn ghi sau khi trang này đã mở.
+                storage.data.set(WORKSPACE_KEY, newer);
+                actions.setLayout('quad');
+                actions.setLayout('three');
+            },
+            { storage, onSaveError },
+        );
+        expect(storage.data.get(WORKSPACE_KEY)).toBe(newer);
+        expect(onSaveError.mock.calls).toEqual([['newer']]);
+    });
+
+    it('says once when saving starts to fail, and again after it worked in between', () => {
+        const storage = memoryStorage();
+        const onSaveError = vi.fn();
+        const full = () => {
+            throw new Error('QuotaExceededError');
+        };
+        withStore(
+            ({ actions }) => {
+                storage.setItem.mockImplementation(full);
+                actions.setLayout('two');
+                actions.setLayout('quad');
+                expect(onSaveError.mock.calls).toEqual([['failed']]);
+                storage.setItem.mockImplementation((k, v) => void storage.data.set(k, v));
+                actions.setLayout('three');
+                storage.setItem.mockImplementation(full);
+                actions.setLayout('six');
+                expect(onSaveError).toHaveBeenCalledTimes(2);
+            },
+            { storage, onSaveError },
+        );
+    });
+
     it('a nested change to one slot leaves the other slots alone', () => {
         for (const initial of [DEFAULT_WORKSPACE, readWorkspace('{"version":2}')]) {
             const storage = memoryStorage();
