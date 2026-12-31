@@ -1,12 +1,7 @@
 /**
- * Cache 60 s cho GET công khai ẩn danh (market-snapshot, market-series, m0-forecasts, data-status…).
- *
- * KHÔNG được dùng cho request mang cookie phiên hay Authorization: khoá chỉ là `path`, nên một
- * phản hồi theo người dùng sẽ bị trả cho người khác. Admin dùng `request`, không qua đây.
- * Chỉ lưu `kind: 'ok'`; 2xx mà thân không đọc được (trang bảo trì của proxy) cũng là lỗi: trang nào cũng đọc
- * thẳng vào `data`. Backend hỏng thì trả lại mục đã hết hạn. Các lần miss đồng thời cùng khoá dùng chung một
- * lời gọi (không dồn dập backend); khi đầy thì bỏ mục cũ nhất theo thứ tự chèn của Map.
- * Chỉ giới hạn số mục, không giới hạn cỡ: đừng dùng cho phản hồi lớn như trang nến của biểu đồ.
+ * Cache cho GET ẩn danh. Khoá chỉ là `path`: dùng cho request mang phiên thì câu trả lời của người này tới tay người khác.
+ * Backend hỏng thì trả mục đã hết hạn. Các lần miss đồng thời cùng khoá dùng chung một lời gọi.
+ * Chỉ giới hạn số mục, không giới hạn cỡ: đừng dùng cho phản hồi lớn.
  */
 import { apiGet, checked, type FetchState } from './client';
 
@@ -44,7 +39,6 @@ export async function cachedApiGet<T>(
         timeoutMs: number;
         clientIp?: string;
         ttlMs?: number;
-        /** `path` mang tham số do khách gửi lên. */
         fromVisitor?: true;
     },
 ): Promise<FetchState<T>> {

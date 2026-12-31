@@ -1,4 +1,3 @@
-/** 200 mà thân sai dạng (trang bảo trì của proxy, thân đứt giữa chừng) là lỗi, không phải dữ liệu. */
 import { afterEach, expect, it, vi } from 'vitest';
 
 vi.mock('astro:env/server', () => ({ BACKEND_URL: 'http://backend.test' }));
@@ -65,7 +64,6 @@ it.each(CALLS)('%s', async (_name, call, good, bad) => {
     }
     answer(JSON.stringify(good));
     expect(await call()).toEqual({ kind: 'ok', data: good });
-    // Lỗi thật giữ nguyên mã của nó.
     answer('{"code":"RATE_LIMITED"}', 429);
     expect(await call()).toMatchObject({ kind: 'error', status: 429, code: 'RATE_LIMITED' });
 });

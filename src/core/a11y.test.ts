@@ -1,23 +1,10 @@
-/**
- * Kiểm accessibility bằng cách đọc chính source `.astro`.
- *
- * # Vì sao test tĩnh chứ không dùng axe-core trên trình duyệt
- *
- * axe-core kiểm được nhiều hơn, nhưng nó cần một trang đã render, tức cần server + trình duyệt
- * trong CI. Nhưng lỗi a11y hay quay lại nhất ở dự án này lại là loại **đọc được từ source**:
- * một `<th>` mới không có `scope`, một bảng mới không có `<caption>`, một layout mới không có
- * liên kết bỏ qua. Test này chạy trong 10ms và chặn đúng loại đó.
- *
- * Phần còn lại — thứ tự focus, thông báo của screen reader — vẫn cần kiểm bằng tay, và mục
- * 12.7 của ARCHITECTURE.md nói rõ điều đó thay vì để người đọc tưởng là đã phủ hết.
- */
+/** Kiểm trên mã nguồn `.astro` và CSS, không cần trình duyệt. Thứ tự focus và lời đọc màn hình phải kiểm bằng tay. */
 import { describe, expect, it } from 'vitest';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 
 const SRC = join(import.meta.dirname, '..');
 
-/** Mọi file `.astro` (hay đuôi khác) dưới `src/`. */
 function sourceFiles(ext = '.astro', dir = SRC): string[] {
     const out: string[] = [];
     for (const name of readdirSync(dir)) {
@@ -38,7 +25,6 @@ const load = (p: string) => ({
 const files = sourceFiles().map(load);
 const cssFiles = sourceFiles('.css').map(load);
 
-/** Bỏ các khối chú thích để không bắt ví dụ trong comment. */
 function khongCoChuThich(s: string): string {
     return s
         .replace(/\{\/\*[\s\S]*?\*\/\}/g, ' ')
@@ -48,7 +34,7 @@ function khongCoChuThich(s: string): string {
 
 describe('a11y tĩnh trong source .astro', () => {
     it('tìm thấy các file .astro để kiểm', () => {
-        // Nếu `sourceFiles` hỏng thì mọi test dưới đây xanh vì không có gì để kiểm.
+        // Hàm quét hỏng thì mọi test dưới đây xanh vì không có gì để kiểm.
         expect(files.length).toBeGreaterThanOrEqual(8);
     });
 
@@ -56,7 +42,6 @@ describe('a11y tĩnh trong source .astro', () => {
         const sai: string[] = [];
         for (const f of files) {
             const s = khongCoChuThich(f.src);
-            // `<th` không đi kèm `scope=` trong cùng thẻ.
             const the = s.match(/<th\b[^>]*>/g) ?? [];
             for (const t of the) {
                 if (!t.includes('scope=')) sai.push(`${f.path}: ${t.slice(0, 60)}`);
@@ -85,10 +70,7 @@ describe('a11y tĩnh trong source .astro', () => {
         for (const f of layouts) {
             expect(f.src, `${f.path} thiếu .skip-link`).toContain('skip-link');
 
-            // Kiểm quan hệ, không kiểm một id cụ thể: ràng buộc a11y là "liên kết bỏ qua trỏ
-            // đúng vào landmark main", còn tên id là chuyện của người viết layout. Bản trước gõ
-            // cứng `noi-dung` nên đổi id sang tiếng Anh (ADR-033) làm test đỏ trong khi trang
-            // vẫn đúng y nguyên.
+            // Kiểm quan hệ giữa liên kết và `<main>`, không kiểm một id cụ thể.
             const main = /<main[^>]*\sid="([^"]+)"/.exec(f.src);
             expect(main, `${f.path} thiếu <main id="…">`).not.toBeNull();
             const id = main?.[1] ?? '';
@@ -100,8 +82,6 @@ describe('a11y tĩnh trong source .astro', () => {
 
     it('mọi layout khai lang theo locale của request, không gõ cứng', () => {
         for (const f of files.filter((x) => x.src.includes('<html'))) {
-            // ADR-035: `lang` phải đến từ `Astro.locals.locale`. Một layout gõ cứng `lang="vi"`
-            // sẽ nói dối trình đọc màn hình và công cụ dịch khi trang phục vụ bản tiếng Anh.
             expect(f.src, `${f.path} gõ cứng lang="vi" thay vì dùng locale`).not.toContain(
                 'lang="vi"',
             );
@@ -115,7 +95,6 @@ describe('a11y tĩnh trong source .astro', () => {
             const n = (khongCoChuThich(f.src).match(/<h1\b/g) ?? []).length;
             if (n > 1) sai.push(`${f.path}: ${n} h1`);
         }
-        // Nhiều h1 là một cây tiêu đề sai, và screen reader đọc hết.
         expect(sai).toEqual([]);
     });
 
@@ -133,7 +112,6 @@ describe('a11y tĩnh trong source .astro', () => {
         const field = source('modules/account/Field.astro');
         expect(field).toMatch(/aria-describedby=\{/);
         expect(field).toMatch(/aria-invalid=\{/);
-        // Hai ô nhập, ô nào cũng nhận cờ lỗi và trỏ vào id của thông báo.
         const page = source('pages/account/sign-in.astro');
         expect((page.match(/<Field\b[^>]*?invalid=/gs) ?? []).length).toBe(2);
         expect(page).toMatch(/<Notice\b[^>]*id="form-error"/);
@@ -144,7 +122,6 @@ describe('a11y tĩnh trong source .astro', () => {
         const sai: string[] = [];
         for (const f of files) {
             const s = khongCoChuThich(f.src);
-            // Một `<input>`/`<select>` mang `--color-line` là ranh giới dưới 3:1 (đo được 1,33:1).
             for (const the of s.match(/<(input|select|textarea)\b[^>]*>/g) ?? []) {
                 if (the.includes('--color-line')) sai.push(`${f.path}: ${the.slice(0, 70)}`);
             }
@@ -154,14 +131,7 @@ describe('a11y tĩnh trong source .astro', () => {
 });
 
 describe('biến CSS', () => {
-    /**
-     * Mọi `var(--color-*)` dùng trong `.astro` và `.css` phải được khai trong `global.css`.
-     *
-     * Biến CSS không tồn tại **không gây lỗi** — trình duyệt bỏ qua cả khai báo chứa nó, nên
-     * viền biến mất mà không có cảnh báo nào. Đo được: `--color-accent` được dùng ở hai chỗ
-     * trong `pages/index.astro` mà chưa bao giờ được khai, nên viền nút "Xem" và viền hover của
-     * thẻ tài sản đều không hiện. `astro check` không bắt được loại này.
-     */
+    /** Biến CSS không tồn tại thì trình duyệt lặng lẽ bỏ cả khai báo chứa nó. */
     it('không dùng biến màu nào chưa được khai', () => {
         const css = readFileSync(join(SRC, 'core/styles/global.css'), 'utf8');
         const khai = new Set([...css.matchAll(/--color-([a-z0-9-]+):/g)].map((m) => m[1]));
@@ -169,8 +139,6 @@ describe('biến CSS', () => {
 
         const thieu = new Set<string>();
         for (const f of [...files, ...cssFiles]) {
-            // `\(` phải là dấu ngoặc THẬT. Lần đầu viết test này nó thành một nhóm bắt, nên
-            // regex đi tìm `var--color-up` — không khớp gì, và test xanh mà không kiểm gì.
             for (const m of f.src.matchAll(/var\(--color-([a-z0-9-]+)\)/g)) {
                 if (!khai.has(m[1])) thieu.add(`${f.path}: --color-${m[1]}`);
             }
@@ -178,7 +146,6 @@ describe('biến CSS', () => {
         expect([...thieu]).toEqual([]);
     });
 
-    /** Test trên phải thực sự tìm thấy biến, nếu không nó xanh vì rỗng. */
     it('quét được biến màu trong source', () => {
         let n = 0;
         for (const f of [...files, ...cssFiles])
@@ -190,7 +157,6 @@ describe('biến CSS', () => {
 describe('tương phản màu WCAG, hai nền', () => {
     const read = (path: string) =>
         readFileSync(join(SRC, path), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
-    /** Đọc bảng màu từ chính `global.css` — không chép lại giá trị. */
     const css = read('core/styles/global.css');
     const tokens = (block: string) =>
         Object.fromEntries(

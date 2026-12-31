@@ -1,6 +1,3 @@
-/* Lớp nhỏ dùng ở nhiều trang và trong biểu đồ: màu giá, chữ mờ, dòng cảnh báo. */
-
-/* ── Màu giá theo quy ước bảng giá ───────────────────────────────────────────────────────── */
 .up {
     color: var(--color-up);
 }
@@ -28,7 +25,6 @@
     font-size: 12px;
 }
 
-/* Câu "bằng chứng không nói về mã này": một dòng riêng dưới con số, màu cảnh báo. */
 .evidence-warning {
     display: block;
     color: var(--color-warn);

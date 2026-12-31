@@ -1,7 +1,5 @@
 /**
- * Phần cộng đồng khi SSR: trang tác giả, bình luận, thông báo, kiểm duyệt. Không cache: ẩn, khoá và
- * xoá phải thấy ngay. Trình duyệt ghi qua `/api/community/*`, không qua đây.
- *
+ * Không cache: ẩn, khoá và xoá phải thấy ngay.
  * `data` của các hàm đọc là `null` khi backend trả 2xx mà không đọc được: trang coi đó là lỗi.
  */
 import { isHandle } from './account-types';
@@ -50,7 +48,6 @@ export async function getAuthor(
             [a?.handle, a?.displayName, a?.bio].every((v) => typeof v === 'string') &&
             typeof a?.followerCount === 'number',
     );
-    // Thiếu `viewer` thì coi là khách.
     if (res.kind === 'ok' && res.data) res.data.viewer ??= null;
     return res;
 }
@@ -74,7 +71,7 @@ const isSocialPage = (value: Partial<SocialPage> | null) =>
     value!.comments.every(isThread);
 
 /**
- * Hạn ngắn: trang chỉ báo không chờ phần bình luận. `slug`: thiếu nó thì chỉ báo không niêm yết trả 404.
+ * Hạn ngắn: trang chỉ báo không chờ phần bình luận. Thiếu `slug` thì chỉ báo không niêm yết trả 404.
  * `thread` nhận mã bất kỳ trong chuỗi.
  */
 export async function getSocial(
@@ -107,7 +104,6 @@ const isCase = (value: Partial<CaseView> | null) =>
     ].every((part) => typeof part === 'string') &&
     [value!.reports, value!.decisions, value!.recentLikers, value!.copies].every(Array.isArray);
 
-/** Câu trả lời không đọc được là lỗi 502, không phải danh sách trống hay "đã ghi". */
 export async function getQueue(
     caller: Caller,
     { state, before }: { state: 'open' | 'closed'; before?: string | null },
@@ -119,7 +115,6 @@ export async function getQueue(
     );
 }
 
-/** Trả về vụ sau quyết định. */
 export async function decide(caller: Caller, input: DecisionInput): Promise<FetchState<CaseView>> {
     return checked(
         await request<CaseView>('/api/v1/moderation/decisions', { ...caller, body: input }),
@@ -136,7 +131,6 @@ export async function getBlockedDomains(caller: Caller): Promise<FetchState<stri
     );
 }
 
-/** Ít nhất hai phần ngăn bởi dấu chấm, chữ Latinh không dấu. */
 const DOMAIN = /^[a-z\d-]+(?:\.[a-z\d-]+)+$/;
 
 /**
@@ -158,7 +152,6 @@ function bareDomain(typed: string): string | null {
     return host.length <= 253 && DOMAIN.test(host) ? host : null;
 }
 
-/** `data`: tên miền đã gửi đi. */
 async function changeDomain(
     caller: Caller,
     method: 'PUT' | 'DELETE',
@@ -168,11 +161,9 @@ async function changeDomain(
     if (!domain) return refused(400, 'DOMAIN_INVALID');
     const res = await request<unknown>(`${DOMAINS}/${domain}`, { ...caller, method });
     if (res.kind === 'error') return res;
-    // 204 mới là đã ghi; 2xx kèm trang bảo trì thì không.
     return res.unreadable ? refused(502, 'BAD_GATEWAY') : { kind: 'ok', data: domain };
 }
 
-/** `domain` như người kiểm duyệt gõ, cả khi dán nguyên một địa chỉ. */
 export const putBlockedDomain = (caller: Caller, domain: string) =>
     changeDomain(caller, 'PUT', domain);
 

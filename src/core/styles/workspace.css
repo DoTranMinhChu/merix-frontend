@@ -1,9 +1,3 @@
-/*
- * Khu quản trị. Màu, cỡ chữ và lớp dùng chung (`.btn`, `.tab`, `.sel`, `.scroll-pane`,
- * `.grid-table`) đến từ `global.css` và `shell.css`; ở đây chỉ có khung và phần riêng.
- */
-
-/* ── Khung: thanh đầu trang trên, mục bên trái, `main` bên phải ───────────────────────────── */
 @media screen {
     body.admin-shell[data-frame] {
         display: grid;
@@ -69,7 +63,6 @@
     flex: none;
 }
 
-/* ── Chữ ──────────────────────────────────────────────────────────────────────────────────── */
 .admin-shell h1 {
     font-size: var(--fs-4);
     font-weight: 600;
@@ -114,11 +107,7 @@
     text-decoration: underline;
 }
 
-/*
- * Ngoại lệ cho khu quản trị, theo phán quyết I4 của đợt rà soát Task 9: ở đây không có giá, nên
- * mức CRITICAL/ERROR, việc thất bại và sổ ghi hỏng được tô đỏ để lỗi tách khỏi cảnh báo. Lỗi biểu
- * mẫu và mọi thứ khác dùng `--color-warn`. Đây là chỗ duy nhất định nghĩa màu đỏ ấy.
- */
+/* Chỗ duy nhất định nghĩa màu đỏ cho lỗi; đỏ của trang công khai là màu giá. */
 .admin-shell {
     --admin-red: var(--color-notup);
 }
@@ -135,7 +124,6 @@
     color: var(--color-muted);
 }
 
-/* ── Khối, thanh lọc, ô nhập ──────────────────────────────────────────────────────────────── */
 .admin-pane {
     display: flex;
     flex-direction: column;
@@ -163,7 +151,6 @@
     color: var(--color-ink2);
 }
 
-/* Ô chọn dài không được đẩy form ra ngoài màn hình hẹp. */
 .admin-bar > * {
     min-width: 0;
     max-width: 100%;
@@ -187,7 +174,6 @@ textarea.admin-input {
     padding: var(--sp-2);
 }
 
-/* Ô chọn trong biểu mẫu cần viền đủ 3:1, khác ô chọn lọc ở trang công khai. */
 .admin-shell .sel {
     box-shadow: inset 0 0 0 1px var(--color-control);
 }
@@ -215,14 +201,12 @@ textarea.admin-input {
     border-radius: var(--r-2);
 }
 
-/* ── Bảng ─────────────────────────────────────────────────────────────────────────────────── */
 .admin-shell .scroll-pane {
     border: 1px solid var(--color-line-strong);
     border-radius: var(--r-2);
     scrollbar-gutter: auto;
 }
 
-/* Ô chữ dài: xuống dòng, không cắt. */
 .admin-shell .grid-table .wrap {
     width: 100%;
     min-width: 24ch;
@@ -238,7 +222,6 @@ textarea.admin-input {
     gap: var(--sp-2);
 }
 
-/* ── Từ 1024 px: trang cao đúng cửa sổ, bảng cuộn trong khung của nó ──────────────────────── */
 @media screen and (min-width: 1024px) {
     /* `.admin-fill` nhận phần còn lại; thấy ít nhất sáu hàng, thấp hơn nữa thì `main` mới cuộn. */
     .admin-shell > main > .admin-fill {
@@ -287,7 +270,6 @@ textarea.admin-input {
     }
 }
 
-/* ── Điện thoại: mục quản trị thành hàng tab cuộn ngang, cả `main` cuộn ───────────────────── */
 @media screen and (max-width: 1023px) {
     body.admin-shell[data-frame] {
         grid-template-columns: minmax(0, 1fr);
@@ -317,7 +299,6 @@ textarea.admin-input {
         left: auto;
     }
 
-    /* Cảnh báo: mỗi dòng bảng thành một khối, đọc được nội dung mà không cuộn ngang. */
     .admin-shell .admin-stack thead {
         display: none;
     }
@@ -384,12 +365,10 @@ textarea.admin-input {
     }
 }
 
-/* Cột trái của trang hai cột: cả cột cuộn, không khối nào bị ép lại. */
 .admin-column > * {
     flex: none;
 }
 
-/* Công tắc: `role="switch"`, bật thì nền màu nút. */
 .admin-switch {
     position: relative;
     width: 36px;
@@ -431,7 +410,6 @@ textarea.admin-input {
     }
 }
 
-/* Danh sách cảnh báo khi mở một nhóm. */
 .scroll-pane.admin-group {
     padding: 0 var(--sp-3);
 }
@@ -445,7 +423,6 @@ textarea.admin-input {
     border-top: 1px solid var(--color-line-strong);
 }
 
-/* Giờ và việc đứng riêng một dòng, nội dung lấy hết bề rộng còn lại. */
 .admin-group li > .is-dim {
     width: 100%;
 }
@@ -465,7 +442,6 @@ textarea.admin-input {
     cursor: pointer;
 }
 
-/* Ghi chú dài: hai dòng, bấm vào thì mở hết. Chạy không cần JavaScript. */
 .admin-url {
     overflow: hidden;
     max-width: 34ch;
@@ -488,7 +464,6 @@ textarea.admin-input {
     display: block;
 }
 
-/* Chữ ngắn được phép xuống dòng để nhường chỗ cho cột dài bên cạnh. */
 .admin-shell .grid-table .soft {
     min-width: 14ch;
     white-space: normal;

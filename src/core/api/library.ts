@@ -1,6 +1,4 @@
-/**
- * Đọc thư viện khi SSR. Không cache: gỡ khỏi thư viện hay kiểm duyệt gỡ phải thấy ngay.
- */
+/** Không cache: gỡ khỏi thư viện phải thấy ngay. */
 import { apiGet, SSR_BUDGET_MS, type FetchState } from './client';
 import type {
     ColumnOutput,
@@ -46,7 +44,7 @@ export async function listIndicators(
     if (res.kind === 'error') return res;
     const data = res.data;
     if (!data || !isObjectList(data.items)) return MALFORMED;
-    // Backend chưa gửi hai trường này thì coi như chưa ai thích và không có nhãn.
+    // Backend có thể chưa gửi hai trường này.
     for (const card of data.items) {
         card.likeCount ??= 0;
         card.signals ??= [];
@@ -65,7 +63,6 @@ export async function getIndicator(
     if (res.kind === 'error') return res;
     const data = res.data;
     if (!data || !isObjectList([data.selected]) || !isObjectList(data.versions)) return MALFORMED;
-    // Backend chưa gửi `signals` thì coi như không có.
     for (const v of [data.selected, ...data.versions]) v.signals ??= [];
     return { kind: 'ok', data };
 }
@@ -144,12 +141,9 @@ const BUNDLE = {
     problems: { ref: null, code: null } satisfies ShapeOf<IndicatorBundle['problems'][number]>,
 } satisfies ShapeOf<IndicatorBundle>;
 
-/** Danh sách thẻ, không có mã nguồn nào. */
 export const pickPage = (data: unknown): unknown => pick(data, PAGE);
-/** Các phiên bản trong trang của một chỉ báo, không có gì khác của trang ấy. */
 export const pickVersions = (data: unknown): unknown =>
     pick(data, { versions: { versionId: null, version: null, visibility: null } });
-/** Bundle với mã nguồn của riêng các bản `OPEN`. */
 export const pickBundle = (data: unknown): unknown => hideSources(pick(data, BUNDLE));
 
 const STYLE = {
@@ -215,5 +209,4 @@ const RUN = {
     } satisfies ShapeOf<RunResult['output']>,
 } satisfies ShapeOf<RunResult>;
 
-/** Chỉ giữ các trường của `RunResult`, ở mọi tầng. */
 export const pickRun = (data: unknown): unknown => pick(data, RUN);

@@ -1,13 +1,4 @@
-/**
- * Cưỡng chế ADR-035 bằng test.
- *
- * Kiểu đã bắt được phần lớn: `en.ts` khai `Catalog` nên thiếu khoá là lỗi `astro check`. Những
- * gì kiểu **không** bắt được thì nằm ở đây:
- *
- * - một bản dịch bị bỏ quên dưới dạng *copy nguyên văn tiếng Việt*;
- * - một mã lỗi backend không có khoá tương ứng;
- * - một chuỗi hiển thị bị gõ cứng trở lại trong `.astro`.
- */
+/** Những gì kiểu `Catalog` không bắt được: bản dịch chép nguyên tiếng Việt, mã lỗi thiếu khoá, chữ gõ cứng trong `.astro`. */
 import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -28,7 +19,6 @@ import { pageEn } from './page-en';
 import { pageVi } from './page-vi';
 import { vi as commonVi } from './vi';
 
-// Mọi phép kiểm catalog chạy trên cả hai cặp file.
 const vi = { ...commonVi, ...pageVi };
 const en = { ...commonEn, ...pageEn };
 
@@ -84,8 +74,6 @@ describe('catalog i18n', () => {
     });
 
     it('không khoá nào của bản tiếng Anh còn sót chữ tiếng Việt', () => {
-        // Một khoá bị quên thường được "dịch" bằng cách chép nguyên bản gốc. Kiểu không thấy,
-        // vì chuỗi vẫn là chuỗi.
         const soTay: string[] = [];
         for (const [key, value] of Object.entries(en)) {
             if (typeof value === 'string' && DIACRITIC.test(value)) soTay.push(key);
@@ -106,7 +94,7 @@ describe('catalog i18n', () => {
     });
 
     it('vi catalog has no English jargon outside parentheses', () => {
-        // Thuật ngữ chỉ được đứng trong ngoặc, sau tên tiếng Việt. Thêm từ là thêm một dòng.
+        // Thuật ngữ chỉ được đứng trong ngoặc, sau tên tiếng Việt.
         const JARGON = [
             'Brier',
             'skill',
@@ -138,7 +126,6 @@ describe('catalog i18n', () => {
                     : [entry as string];
             for (const v of values) {
                 let s = v;
-                // Bỏ từng lớp ngoặc từ trong ra ngoài.
                 while (/\([^()]*\)/.test(s)) s = s.replace(/\([^()]*\)/g, '');
                 const m = re.exec(s);
                 if (m) {
@@ -155,7 +142,6 @@ describe('catalog i18n', () => {
             const t = usePageTranslations(locale);
             for (const key of Object.keys(vi) as (keyof typeof vi)[]) {
                 const entry = vi[key];
-                // Hàm cần tham số; truyền mẫu tối thiểu để gọi được.
                 const args = typeof entry === 'function' ? Array(entry.length).fill('X') : [];
                 const out = (t as (k: string, ...a: unknown[]) => string)(String(key), ...args);
                 expect(out, `${locale}/${String(key)} rỗng`).toBeTruthy();
@@ -187,8 +173,7 @@ describe('chữ của lỗi đến từ MÃ, không từ message của backend',
     const t = useTranslations('vi');
 
     it('mỗi mã backend biết trước đều có khoá riêng', () => {
-        // Danh sách lấy từ `AppError::code()` và `NotFoundAs` của backend. Thêm mã mới ở backend
-        // mà quên thêm khoá ở đây thì test này đỏ — không phải người dùng thấy chuỗi lạ.
+        // Chép từ `AppError::code()` và `NotFoundAs` của backend.
         for (const code of [
             'BAD_REQUEST',
             'UNAUTHORIZED',
@@ -235,18 +220,9 @@ describe('không gõ cứng chuỗi hiển thị trong trang', () => {
     const pages = sourceFiles(join(SRC, 'pages'));
     const layouts = sourceFiles(join(SRC, 'layouts'));
 
-    /**
-     * Trang công khai và layout: **luật cứng**.
-     *
-     * Đây là chỗ người ngoài tổ chức đọc, và là chỗ bản tiếng Anh phải đúng ngay ngày đầu. Không
-     * có ngoại lệ nào ở đây.
-     */
     it('trang công khai và layout: không một chữ hiển thị nào gõ thẳng', () => {
         const scope = [...pages, ...layouts].filter(
-            (f) =>
-                !f.path.includes('pages/admin/') &&
-                // Văn xuôi dài — xem ghi chú ở test cuối describe này.
-                !f.path.endsWith('pages/methodology.astro'),
+            (f) => !f.path.includes('pages/admin/') && !f.path.endsWith('pages/methodology.astro'),
         );
         expect(scope.length).toBeGreaterThan(3);
         expect(
@@ -255,13 +231,6 @@ describe('không gõ cứng chuỗi hiển thị trong trang', () => {
         ).toEqual([]);
     });
 
-    /**
-     * Khu vực admin: **luật cứng**, không còn bánh cóc.
-     *
-     * Trước đây mốc là 142 dòng, và nó là một bánh cóc vì món nợ quá lớn để trả trong một lượt.
-     * Nay nó bằng 0, nên không còn lý do giữ một phép đo chỉ chặn việc *tăng*: một luật cứng nói
-     * đúng điều ta muốn, và nó không cần ai nhớ hạ mốc.
-     */
     it('khu vực admin: không một chữ hiển thị nào gõ thẳng', () => {
         const admin = pages.filter((f) => f.path.includes('pages/admin/'));
         expect(admin.length).toBeGreaterThan(2);
@@ -271,14 +240,6 @@ describe('không gõ cứng chuỗi hiển thị trong trang', () => {
         ).toEqual([]);
     });
 
-    /**
-     * Component dựng HTML cũng là giao diện.
-     *
-     * Hai test trên chỉ nhìn `pages/` và `layouts/`, nên chúng từng xanh trong khi
-     * `modules/forecast/m0View.ts` dựng hàng
-     * chục câu tiếng Việt vào đúng những trang ấy. Một trang "không gõ cứng chữ nào" mà gọi một
-     * hàm gõ cứng cả khối thì vẫn là một trang chỉ đọc được bằng tiếng Việt.
-     */
     it('modules: không một chữ hiển thị nào gõ thẳng', () => {
         const modules = sourceFiles(join(SRC, 'modules')).filter(
             (f) => !/(\.test|\/fixture)\.ts$/.test(f.path),
@@ -290,21 +251,12 @@ describe('không gõ cứng chuỗi hiển thị trong trang', () => {
         ).toEqual([]);
     });
 
-    /**
-     * Mỗi locale phải có một file nội dung cho trang phương pháp.
-     *
-     * Trang này là **văn xuôi dài**, nên nó không nằm trong catalog khoá–giá trị (xem
-     * `src/content.config.ts`). Nhưng "không nằm trong catalog" dễ trượt thành "không được dịch":
-     * `methodology.astro` ném lỗi khi thiếu file, mà lỗi ấy chỉ nổ khi **có người mở trang ở
-     * locale đó**. Phép kiểm này bắt nó sớm hơn, ở vòng test.
-     */
+    /** `methodology.astro` chỉ ném lỗi khi có người mở trang ở locale thiếu file. */
     it('trang phương pháp có một file nội dung cho mỗi locale', () => {
         for (const locale of LOCALES) {
             const file = join(SRC, 'content', 'methodology', `${locale}.md`);
             expect(existsSync(file), `thiếu ${locale}.md cho trang phương pháp`).toBe(true);
 
-            // Mục của bài phải khớp nhau giữa các locale: một bản dịch thiếu hẳn một mục là một
-            // bản dịch nói ít hơn bản gốc, và không có gì khác bắt được điều đó.
             const headings = readFileSync(file, 'utf8')
                 .split('\n')
                 .filter((l) => l.startsWith('## ')).length;
