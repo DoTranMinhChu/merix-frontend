@@ -1,0 +1,29 @@
+---
+/** Không dùng layout chung: lỗi có thể nằm trong chính nó, và khi đó trang này cũng hỏng theo. */
+import { DEFAULT_LOCALE, localePath, useTranslations } from '@core/i18n';
+import '@core/styles/global.css';
+import '../content/methodology/methodology.css';
+
+const locale = Astro.locals.locale ?? DEFAULT_LOCALE;
+const t = useTranslations(locale);
+Astro.response.status = 500;
+---
+
+<!doctype html>
+<html lang={locale} data-theme={Astro.locals.theme}>
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width,initial-scale=1" />
+        <meta name="robots" content="noindex" />
+        <title>{t('broken.title')}</title>
+    </head>
+    <body>
+        <main class="essay">
+            <h1>{t('broken.title')}</h1>
+            <p>{t('broken.text')}</p>
+            <p>
+                <a href={localePath(locale, '/')}>{t('missing.home')}</a>
+            </p>
+        </main>
+    </body>
+</html>

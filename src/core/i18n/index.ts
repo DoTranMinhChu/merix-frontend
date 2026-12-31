@@ -42,21 +42,14 @@ export function isLocale(value: string | undefined | null): value is Locale {
 }
 
 /**
- * Locale của một request.
+ * Locale của một request, chỉ theo đoạn đầu của đường dẫn (`/en/...`).
  *
- * Thứ tự: đoạn đầu của đường dẫn (`/en/...`) → `Accept-Language` → mặc định. Đường dẫn thắng vì
- * nó là thứ người dùng **chọn**; header chỉ là suy đoán từ cấu hình trình duyệt.
+ * Không đọc `Accept-Language`: một địa chỉ cho hai nội dung thì cache và máy tìm kiếm giữ nhầm bản,
+ * và liên kết gửi cho người khác mở ra ngôn ngữ khác.
  */
-export function resolveLocale(url: URL, acceptLanguage?: string | null): Locale {
+export function resolveLocale(url: URL): Locale {
     const first = url.pathname.split('/').filter(Boolean)[0];
-    if (isLocale(first)) return first;
-
-    for (const part of (acceptLanguage ?? '').split(',')) {
-        const tag = part.split(';')[0]?.trim().toLowerCase() ?? '';
-        const base = tag.split('-')[0];
-        if (isLocale(base)) return base;
-    }
-    return DEFAULT_LOCALE;
+    return isLocale(first) ? first : DEFAULT_LOCALE;
 }
 
 /** Tham số của một khoá: `[]` nếu mục là chuỗi, đúng tham số của hàm nếu là hàm. */
@@ -156,6 +149,11 @@ type PlainErrorKey = {
 
 function isPlainErrorKey(key: string): key is PlainErrorKey {
     return key in vi && typeof vi[key as MessageKey] === 'string';
+}
+
+/** Cùng trang đó ở `locale`. */
+export function pathInLocale(url: URL, locale: Locale): string {
+    return localePath(locale, url.pathname.replace(/^\/en(?=\/|$)/, '') || '/') + url.search;
 }
 
 /** Đường dẫn theo locale: tiếng Việt không tiền tố, tiếng Anh thêm `/en`. `path` bắt đầu bằng `/`. */

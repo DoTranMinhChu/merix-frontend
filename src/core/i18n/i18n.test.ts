@@ -12,7 +12,14 @@ import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
-import { DEFAULT_LOCALE, LOCALES, errorMessage, resolveLocale, useTranslations } from './index';
+import {
+    DEFAULT_LOCALE,
+    LOCALES,
+    errorMessage,
+    pathInLocale,
+    resolveLocale,
+    useTranslations,
+} from './index';
 import { en as commonEn } from './en';
 import { formatCount, formatDate, formatDateTime, formatDecimal, formatFixed } from './format';
 import { DIACRITIC, hardcodedLines } from './hardcoded';
@@ -158,21 +165,21 @@ describe('catalog i18n', () => {
 });
 
 describe('giải locale', () => {
-    it('đường dẫn thắng Accept-Language', () => {
-        expect(resolveLocale(new URL('https://x/en/asset/FPT'), 'vi,vi-VN')).toBe('en');
+    it('chỉ theo đoạn đầu của đường dẫn', () => {
+        expect(resolveLocale(new URL('https://x/en/asset/FPT'))).toBe('en');
+        expect(resolveLocale(new URL('https://x/en'))).toBe('en');
+        for (const path of ['/', '/asset/FPT', '/admin/validation', '/entry'])
+            expect(resolveLocale(new URL(path, 'https://x')), path).toBe(DEFAULT_LOCALE);
     });
 
-    it('không có tiền tố thì theo Accept-Language', () => {
-        expect(resolveLocale(new URL('https://x/asset/FPT'), 'en-GB,en;q=0.9')).toBe('en');
-    });
-
-    it('không nhận ra gì thì về mặc định', () => {
-        expect(resolveLocale(new URL('https://x/'), 'fr-FR,de;q=0.8')).toBe(DEFAULT_LOCALE);
-        expect(resolveLocale(new URL('https://x/'), null)).toBe(DEFAULT_LOCALE);
-    });
-
-    it('đoạn đầu không phải locale thì không bị nhầm là locale', () => {
-        expect(resolveLocale(new URL('https://x/admin/validation'), null)).toBe(DEFAULT_LOCALE);
+    it('đổi ngôn ngữ thì vẫn ở đúng trang và bộ lọc đó', () => {
+        const at = (path: string, locale: 'vi' | 'en') =>
+            pathInLocale(new URL(path, 'https://x'), locale);
+        expect(at('/asset/FPT?range=1y', 'en')).toBe('/en/asset/FPT?range=1y');
+        expect(at('/en/asset/FPT?range=1y', 'vi')).toBe('/asset/FPT?range=1y');
+        expect(at('/', 'en')).toBe('/en/');
+        expect(at('/en', 'vi')).toBe('/');
+        expect(at('/entry', 'vi')).toBe('/entry');
     });
 });
 

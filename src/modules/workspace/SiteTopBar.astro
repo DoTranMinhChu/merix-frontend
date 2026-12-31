@@ -4,7 +4,7 @@
  * mục, ô tìm mã, ngày phiên, nút đổi nền, chuông và tài khoản. Trên điện thoại bốn mục và tài
  * khoản nằm ở `TabBar.astro`.
  */
-import { localePath } from '@core/i18n';
+import { localePath, pathInLocale } from '@core/i18n';
 import { usePageTranslations } from '@core/i18n/page';
 import { communityT } from '@core/i18n/community';
 import { formatSessionDate } from '@core/i18n/format';
@@ -38,6 +38,7 @@ const { user, profile, theme } = Astro.locals;
 // Thiếu cookie `merix_me` thì vẫn có ô tài khoản, gọi theo phần đầu email (không phải `handle`).
 const name = profile?.handle ?? user?.email.split('@')[0] ?? '';
 const otherTheme = t(theme === 'light' ? 'theme.dark' : 'theme.light');
+const otherLocale = locale === 'vi' ? 'en' : 'vi';
 const accountName = !user
     ? t('auth.signIn')
     : profile
@@ -133,6 +134,15 @@ const tabs = [
             {formatSessionDate(locale, through)}
         </time>
     )}
+    <a
+        class="lang"
+        href={pathInLocale(Astro.url, otherLocale)}
+        hreflang={otherLocale}
+        aria-label={t('shell.otherLanguage')}
+        title={t('shell.otherLanguage')}
+    >
+        {otherLocale.toUpperCase()}
+    </a>
     {/* Hai hình đều có sẵn, `shell.css` hiện hình của nền sẽ đổi sang. */}
     <button
         type="button"

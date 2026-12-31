@@ -22,11 +22,17 @@ export const vi = {
     'shell.method': (app: string) => `Cách ${app} dự báo`,
     'shell.session': (date: string) => `Phiên ${date}`,
     'shell.back': 'Quay lại',
+    'shell.otherLanguage': 'Tiếng Anh',
 
     // ── Giao diện ──────────────────────────────────────────────────────────────────────────
     // Chữ trên nút đổi nền: nền sẽ có sau khi bấm.
     'theme.light': 'Nền sáng',
     'theme.dark': 'Nền tối',
+    'missing.title': 'Không có trang này',
+    'missing.text': 'Địa chỉ sai, hoặc trang đã bị gỡ.',
+    'broken.title': 'Trang bị lỗi',
+    'broken.text': 'Lỗi ở phía chúng tôi. Tải lại trang sau ít phút.',
+    'missing.home': 'Về trang thị trường',
 
     // ── Ô tìm mã ───────────────────────────────────────────────────────────────────────────
     // Chữ gợi ý trong ô tìm trên điện thoại, nơi ô hẹp hơn.

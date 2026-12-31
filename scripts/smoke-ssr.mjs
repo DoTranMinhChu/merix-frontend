@@ -825,6 +825,16 @@ try {
     assert.equal((await raw('GET', '/healthz', { agent })).status, 200, 'request after 413');
     agent.destroy();
 
+    for (const [path, lang] of [
+        ['/khong-co-trang-nay', 'vi'],
+        ['/en/no-such-page', 'en'],
+    ]) {
+        const missing = await get(path, { 'accept-language': 'en-US,en;q=0.9' });
+        assert.equal(missing.status, 404, path);
+        assert.match(missing.html, new RegExp(`<html lang="${lang}"`), path);
+        assert.match(missing.html, /class="essay"/, path);
+    }
+
     // Client giả mạo X-Forwarded-For: backend phải thấy địa chỉ TCP thật, không bao giờ 6.6.6.6.
     const before = calls.length;
     const spoofed = await get('/?search=a3', { 'x-forwarded-for': '6.6.6.6' });

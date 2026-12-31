@@ -175,10 +175,7 @@ export function localeRewriteTarget(pathname: string): string | null {
 export const onRequest: MiddlewareHandler = async (context, next) => {
     // Giải locale TRƯỚC `next()`: trang đọc `Astro.locals.locale` lúc render, nên đặt sau khi
     // render xong thì mọi trang thấy `undefined` (ADR-035).
-    context.locals.locale = resolveLocale(
-        context.url,
-        context.request.headers.get('accept-language'),
-    );
+    context.locals.locale = resolveLocale(context.url);
     context.locals.theme = parseTheme(context.cookies.get(THEME_COOKIE)?.value);
 
     // CSRF double-submit cho form dưới `/admin` và `/account` (`/api/account/*` kiểm nguồn và kiểu

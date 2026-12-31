@@ -13,9 +13,15 @@ export const en: Catalog = {
     'shell.method': (app: string) => `How ${app} forecasts`,
     'shell.session': (date: string) => `Session ${date}`,
     'shell.back': 'Back',
+    'shell.otherLanguage': 'Vietnamese',
 
     'theme.light': 'Light theme',
     'theme.dark': 'Dark theme',
+    'missing.title': 'There is no such page',
+    'missing.text': 'The address is wrong, or the page was removed.',
+    'broken.title': 'This page failed',
+    'broken.text': 'The error is on our side. Reload the page in a few minutes.',
+    'missing.home': 'Go to the market page',
 
     'search.short': 'Ticker, name',
     'search.recent': 'Recently viewed',

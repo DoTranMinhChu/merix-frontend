@@ -31,6 +31,8 @@ import { marketBoard } from './workspace/board/fixture';
 import JobTable from './admin/JobTable.astro';
 import PublicLayout from '../layouts/PublicLayout.astro';
 import AdminLayout from '../layouts/AdminLayout.astro';
+import Missing from '../pages/404.astro';
+import Broken from '../pages/500.astro';
 import type { JobRun } from '@core/api/admin';
 
 const DIACRITIC =
@@ -100,6 +102,8 @@ const CASES = [
         { title: 'FPT', dataThrough: '2026-01-15', active: 'watchlist' },
     ],
     ['AdminLayout', AdminLayout, { title: 'FPT' }],
+    ['404', Missing, {}],
+    ['500', Broken, {}],
 ] as const;
 
 describe('component .astro render được, ở cả hai locale', () => {
