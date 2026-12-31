@@ -350,7 +350,7 @@ describe('createEngine', () => {
     }, 15_000);
 
     it('a fault only the run can see is a fault in the code, not a formula too heavy', () => {
-        const source = 'indicator("X")\nfn g(x) {\nif x > 0 {\nplot(x)\n}\nx\n}\nplot(g(close))';
+        const source = 'indicator("X")\nfn g(x) {\nif x > 0 {\ny = 1\n}\nx\n}\nplot(g(close))';
         expect(createEngine().run(bundle(source), {}, BARS)).toMatchObject({
             ok: false,
             reason: 'compile',

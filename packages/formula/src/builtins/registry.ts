@@ -10,6 +10,16 @@ import {
     type Type,
 } from '../types.js';
 import type { Expression } from '../ast.js';
+import {
+    COLUMN_ALIGNS,
+    COLUMN_FORMATS,
+    COLUMN_SCALES,
+    LINE_STYLES,
+    PLOT_KINDS,
+    SHAPE_LOCATIONS,
+    SHAPE_SIZES,
+    SHAPE_STYLES,
+} from '../output.js';
 import type { Implementation } from './context.js';
 import { MATH_BUILTINS } from './math.js';
 import { STATISTICS_BUILTINS } from './statistics.js';
@@ -23,6 +33,8 @@ export interface ParameterSignature {
     readonly name: string;
     readonly type: Type;
     readonly optional?: boolean;
+    /** Chỉ nhận một trong các chữ này. */
+    readonly choices?: readonly string[];
 }
 
 export interface FunctionSignature {
@@ -40,6 +52,10 @@ const optional = (name: string, type: Type): ParameterSignature => ({
     name,
     type,
     optional: true,
+});
+const choice = (name: string, choices: readonly string[]): ParameterSignature => ({
+    ...optional(name, STRING),
+    choices,
 });
 
 const SIGNATURES: readonly FunctionSignature[] = [
@@ -265,10 +281,10 @@ const SIGNATURES: readonly FunctionSignature[] = [
             optional('title', STRING),
             optional('color', STRING),
             optional('width', INT),
-            optional('style', STRING),
+            choice('style', PLOT_KINDS),
             optional('pane', STRING),
             optional('opacity', NUMBER),
-            optional('lineStyle', STRING),
+            choice('lineStyle', LINE_STYLES),
             optional('baseline', NUMBER),
             optional('offset', INT),
             optional('trackPrice', BOOL),
@@ -315,10 +331,10 @@ const SIGNATURES: readonly FunctionSignature[] = [
         parameters: [
             required('name', STRING),
             required('value', SERIES),
-            optional('format', STRING),
+            choice('format', COLUMN_FORMATS),
             optional('decimals', INT),
-            optional('colorScale', STRING),
-            optional('align', STRING),
+            choice('colorScale', COLUMN_SCALES),
+            choice('align', COLUMN_ALIGNS),
         ],
         returns: VOID,
         emitsOutput: true,
@@ -329,7 +345,7 @@ const SIGNATURES: readonly FunctionSignature[] = [
             required('value', NUMBER),
             optional('title', STRING),
             optional('color', STRING),
-            optional('lineStyle', STRING),
+            choice('lineStyle', LINE_STYLES),
             optional('pane', STRING),
             optional('width', INT),
         ],
@@ -355,10 +371,10 @@ const SIGNATURES: readonly FunctionSignature[] = [
         name: 'plotShape',
         parameters: [
             required('condition', SERIES),
-            optional('shape', STRING),
-            optional('location', STRING),
+            choice('shape', SHAPE_STYLES),
+            choice('location', SHAPE_LOCATIONS),
             optional('color', STRING),
-            optional('size', STRING),
+            choice('size', SHAPE_SIZES),
             optional('title', STRING),
             optional('price', SERIES),
             optional('pane', STRING),

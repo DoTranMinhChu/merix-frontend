@@ -98,11 +98,9 @@ describe('inlined helpers', () => {
         expect(codes(fill(unit, before))).toEqual([DIAGNOSTIC_CODES.nestingTooDeep]);
     });
 
-    it.each([
-        ['plots', `fn f() {\nif n > 0 {\n${'plot(n)\n'.repeat(300)}}\n1\n}\n`, 300],
-        ['branches', `${SWITCH}fn f() {\n${'if b {}\n'.repeat(1_000)}1\n}\n`, 95],
-    ])('does not multiply %s, which take no register', (_name, before, calls) => {
-        expect(codes(HEADER + before + 'f()\n'.repeat(calls))).toEqual([
+    it('does not multiply branches, which take no register', () => {
+        const before = `${SWITCH}fn f() {\n${'if b {}\n'.repeat(1_000)}1\n}\n`;
+        expect(codes(HEADER + before + 'f()\n'.repeat(95))).toEqual([
             DIAGNOSTIC_CODES.nestingTooDeep,
         ]);
     });
@@ -114,10 +112,6 @@ describe('inlined helpers', () => {
         [
             'copied branches',
             `${HEADER}${SWITCH}fn f() {\n${'if b {}\n'.repeat(100)}1\n}\n${'f()\n'.repeat(240)}`,
-        ],
-        [
-            'copied plots',
-            `${HEADER}fn f() {\nif n > 0 {\n${'plot(n)\n'.repeat(100)}}\n1\n}\n${'f()\n'.repeat(95)}`,
         ],
     ])('keeps a formula made only of %s, at under 4 MB of JSON', (_name, source) => {
         const { program, diagnostics } = compile(source);

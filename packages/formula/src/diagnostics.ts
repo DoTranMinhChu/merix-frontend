@@ -18,6 +18,7 @@ export interface Diagnostic {
      * gọi một biểu thức thì là tên kiểu (`series`), hoặc không có khi không biết kiểu.
      * - Chữ trong mã nguồn: FL1001 là ký tự trong ngoặc kép (`"$"`), FL1003 là số viết sai
      * (`1.2.3`).
+     * - Chữ viết trong chuỗi, trong ngoặc kép: FL3010 (`"dotz"`).
      * - Lẫn lộn, FL2002: token trong ngoặc kép (`"close"`), số, từ khoá hay tên hàm vẽ để trần
      * (`input`, `plot`), hoặc cụm tiếng Anh `a string`, `end of line`, `end of file`.
      * - Thứ đang chờ, FL2003: dấu trong ngoặc kép (`"("`) hoặc cụm tiếng Anh `a name`,
@@ -63,6 +64,7 @@ export const DIAGNOSTIC_CODES = {
 
     unknownParameter: 'FL3008',
     recursion: 'FL3009',
+    unknownChoice: 'FL3010',
 
     // 4xxx: ngân sách lúc chạy
     instructionBudget: 'FL4001',
@@ -106,6 +108,7 @@ const MESSAGES: Record<string, (name: string) => string> = {
     [DIAGNOSTIC_CODES.inputDefaultMismatch]: (name) =>
         `The default for ${name} does not match its declared type.`,
     [DIAGNOSTIC_CODES.unknownArgument]: (name) => `${name} is not an argument this function takes.`,
+    [DIAGNOSTIC_CODES.unknownChoice]: (name) => `${name} is not one of the values allowed here.`,
     [DIAGNOSTIC_CODES.unknownParameter]: (name) => `${name} is not a setting this indicator has.`,
 
     [DIAGNOSTIC_CODES.instructionBudget]: () => 'This formula ran too long and was stopped.',

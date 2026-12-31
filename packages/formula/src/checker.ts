@@ -618,6 +618,13 @@ class Checker {
                 return UNKNOWN;
             }
 
+            const signature = FUNCTIONS.get(callee.name);
+            if (signature?.emitsOutput === true && this.#defining.length > 0) {
+                this.#report(DIAGNOSTIC_CODES.unexpectedToken, callee, callee.name);
+                for (const argument of node.args) this.#expression(argument.value);
+                return UNKNOWN;
+            }
+
             if (callee.name === 'filter') {
                 if (this.#filterAt !== null) {
                     this.#report(DIAGNOSTIC_CODES.duplicateDeclaration, callee, 'filter');
@@ -639,7 +646,6 @@ class Checker {
                 this.#sellAt = callee;
             }
 
-            const signature = FUNCTIONS.get(callee.name);
             if (signature === undefined || signature.inputConstructor === true) {
                 this.#report(DIAGNOSTIC_CODES.unknownFunction, callee, callee.name);
                 for (const argument of node.args) this.#expression(argument.value);
@@ -716,6 +722,18 @@ class Checker {
                     isDefault
                         ? `this input`
                         : `${signature.name} wants ${typeName(parameter.type)} for ${parameter.name}, not ${typeName(actual)}`,
+                );
+            }
+
+            // Chỉ kiểm được chữ viết thẳng; giá trị tính ra mà sai thì lúc chạy dùng mặc định.
+            if (
+                argument.value.kind === 'string' &&
+                parameter.choices?.includes(argument.value.value) === false
+            ) {
+                this.#report(
+                    DIAGNOSTIC_CODES.unknownChoice,
+                    argument,
+                    JSON.stringify(argument.value.value),
                 );
             }
 
