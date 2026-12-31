@@ -2,7 +2,8 @@
  * Ngăn dự báo của trang mã và câu dưới bảng giá, từ dự báo phát trước giờ mở cửa. Thuần chuỗi để máy chủ
  * và trình duyệt dựng bằng cùng một hàm. Mọi số cũ đều kèm ngày của nó và không còn là tín hiệu.
  */
-import { ageOf, chanceClass, type M0Forecast, type M0Forecasts } from '@core/api/m0';
+import { ageOf, chanceClass } from '@core/api/m0';
+import type { M0Age, M0Forecast, M0Forecasts } from '@core/api/m0';
 import { escapeHtml as e } from '@core/api/market';
 import type { MarketBoard } from '@core/api/marketBoard';
 import type { Locale } from '@core/i18n';
@@ -53,10 +54,17 @@ export function forecastPanelHtml(locale: Locale, f: M0Forecasts, now = Date.now
     const fresh = age === 'fresh';
     // Lý do là của cả mã: máy chủ có số cho mọi ô hoặc không ô nào.
     const reason = all.find((i) => i.abstainReason)?.abstainReason;
-    if (reason)
-        return `<p class="empty">${e(age === 'missed' ? m('missed') : m('none', m(`abstain.${reason}`)))}</p>`;
-
     const session = f.forecastSession;
+    if (reason) {
+        const why = m(`abstain.${reason}`);
+        const said = {
+            fresh: () => m('none', why),
+            missed: () => m('missed'),
+            old: () => m('none.old', formatSessionDate(locale, session), why),
+        };
+        return `<p class="empty">${e(said[age]())}</p>`;
+    }
+
     const time = formatDateTime(locale, f.issuedAt)!.slice(0, 5);
     const long = formatSessionDate(locale, session);
     const trust = trustOf(all, fresh);
@@ -111,8 +119,8 @@ export function forecastPanelHtml(locale: Locale, f: M0Forecasts, now = Date.now
 }
 
 export interface BoardForecast {
-    /** Dự báo không còn là của tuần tới: tiêu đề cột nói tính từ phiên nào. */
-    old: boolean;
+    /** Khác `fresh` thì tiêu đề cột nói tính từ phiên nào. `null` khi chưa có lượt phát nào. */
+    age: M0Age | null;
     /** Câu nói cột khả năng tăng là gì, một lần cho cả bảng. */
     note: string;
     /** Điện thoại không có tiêu đề cột nên câu nói cả con số nằm ở đâu. */
@@ -122,11 +130,11 @@ export interface BoardForecast {
 export function boardForecast(locale: Locale, board: MarketBoard, now = Date.now()): BoardForecast {
     const m = m0T(locale);
     const given = board.items.filter((i) => i.probabilityUp !== null);
-    if (!board.staleFrom || !given.length) {
+    const age = board.staleFrom ? ageOf(board.staleFrom, now) : null;
+    if (!age || !given.length) {
         const note = board.items.length ? m('board.none') : '';
-        return { old: false, note, phoneNote: note };
+        return { age, note, phoneNote: note };
     }
-    const age = ageOf(board.staleFrom, now);
     const old = age !== 'fresh';
     const date = formatSessionDate(locale, board.forecastSession!);
     const about = [
@@ -146,12 +154,12 @@ export function boardForecast(locale: Locale, board: MarketBoard, now = Date.now
     const say = (...lead: string[]) => [...lead, ...about].join(' ');
     return old
         ? {
-              old,
+              age,
               note: say(m(age), m('board.old', date)),
               phoneNote: say(m(age), m('board.phoneOld', date)),
           }
         : {
-              old,
+              age,
               note: say(m('board.issued', date)),
               phoneNote: say(m('board.phone'), m('board.issued', date)),
           };

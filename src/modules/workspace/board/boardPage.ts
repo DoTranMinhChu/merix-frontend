@@ -57,6 +57,29 @@ function reloadPage(): boolean {
     return true;
 }
 
+/** Người xem đang gõ dở hay đang mở hộp thoại: tải lại sẽ làm mất. */
+const busy = () =>
+    !!document.querySelector('input:focus, textarea:focus, dialog[open], [role="dialog"]') ||
+    [...document.querySelectorAll<HTMLInputElement>('input, textarea')].some(
+        (field) => field.value !== field.defaultValue,
+    );
+
+/**
+ * Mỗi dự báo ở mỗi tuổi chỉ tải lại một lần. Đồng hồ của máy này có thể lệch với máy chủ, khi đó trang mới
+ * vẫn trông như phải tải lại. Không có chỗ để nhớ thì không tải lại.
+ */
+function reloadOnce(staleFrom: string) {
+    if (busy()) return;
+    const key = `${RELOAD_KEY}:${staleFrom} ${ageOf(staleFrom)}`;
+    try {
+        if (sessionStorage.getItem(key)) return;
+        sessionStorage.setItem(key, '1');
+    } catch {
+        return;
+    }
+    location.reload();
+}
+
 function start(pane: HTMLElement) {
     const t = clientTranslations();
     const $ = <T extends HTMLElement = HTMLElement>(selector: string) =>
@@ -202,18 +225,22 @@ function start(pane: HTMLElement) {
 
     let askedAt = Date.now();
     /**
-     * Trang mở từ trước lượt phát sáng nay: có dự báo mới thì tải lại. Qua 09:00 mà vẫn chưa có thì cũng tải
-     * lại một lần, để máy chủ ghi ngày của số cũ.
+     * Trang để mở: có dự báo mới, hay dự báo đang hiện vừa thành cũ, thì tải lại để máy chủ viết lại chữ và
+     * ngày. Hỏi trước rồi mới tải lại, kẻo máy chủ đang hỏng thì mất luôn trang đang xem.
      */
     async function checkForecast() {
-        const { staleFrom, forecast, old } = table.dataset;
-        if (document.visibilityState !== 'visible' || !staleFrom || !awaited(staleFrom)) return;
-        if (Date.now() - askedAt < ASK_MS) return;
+        const { staleFrom, forecast, age } = table.dataset;
+        const aged = !!staleFrom && ageOf(staleFrom) !== age;
+        if (document.visibilityState !== 'visible' || !(aged || awaited(staleFrom))) return;
+        if (Date.now() - askedAt < ASK_MS || busy()) return;
         askedAt = Date.now();
         try {
             const board = await getData<MarketBoard>('board', { symbols: rows[0]?.symbol ?? '' });
-            const passed = old === undefined && ageOf(staleFrom) !== 'fresh';
-            if (passed || board.forecastSession !== forecast) reloadPage();
+            const next = board.staleFrom;
+            // Bảng của cả trang có thể còn nằm trong cache của máy chủ: chờ nó hết hạn.
+            if (next && board.forecastSession !== forecast)
+                setTimeout(() => reloadOnce(next), SERVER_CACHE_MS);
+            else if (aged) reloadOnce(staleFrom);
         } catch {
             /* Lỗi mạng hay máy chủ: chờ lượt sau. */
         }

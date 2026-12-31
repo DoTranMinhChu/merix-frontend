@@ -273,7 +273,7 @@
 }
 
 /* Dự báo cũ không còn là tín hiệu. */
-.board-table[data-old] .sig {
+.board-table:not([data-age='fresh']) .sig {
     background: none;
     color: inherit;
 }
@@ -606,11 +606,11 @@
         font-size: var(--fs-1);
     }
 
-    .board-table:not([data-old]) .sig {
+    .board-table[data-age='fresh'] .sig {
         color: var(--color-accent);
     }
 
-    .board-table[data-old] .sig {
+    .board-table:not([data-age='fresh']) .sig {
         color: var(--color-muted);
     }
 

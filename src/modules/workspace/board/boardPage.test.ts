@@ -5,6 +5,7 @@ import { useTranslations } from '@core/i18n';
 import type { BoardItem, MarketBoard } from '@core/api/marketBoard';
 import { rowHtml } from './boardTable';
 import { TABS } from './boardState';
+import { boardForecast } from '../../forecast/m0View';
 import { boardItem, marketBoard } from './fixture';
 
 // happy-dom chưa có `rows` ở `<tbody>`.
@@ -48,16 +49,23 @@ const shown = () =>
         .map((r) => r.dataset.s);
 
 /** Trang như máy chủ dựng, một mã VIC, rồi chạy script. */
-async function open(items: BoardItem[] = [boardItem()], said = '', count = '') {
+async function open(items: BoardItem[] = [boardItem()], said = '', count = '', over = {}) {
+    const { forecast, staleFrom, age } = {
+        forecast: '2026-12-30',
+        staleFrom: '2026-12-31T02:00:00Z',
+        age: 'fresh',
+        ...over,
+    };
     const t = useTranslations('vi');
     document.body.innerHTML = `
         ${TABS.map((tab) => `<button data-tab="${tab}"></button>`).join('')}
+        <input id="global-search" />
         <select id="sector-select"><option value=""></option></select>
         <span id="board-count"${count && ' data-search="x"'}>${count}</span>
         <div id="board" tabindex="0">
             <p id="board-list" hidden></p>
             <p id="board-empty"${said ? '' : ' hidden'}>${said}</p>
-            <table data-session="2026-12-30" data-foreign="2026-12-30" data-forecast="2026-12-30" data-stale-from="2026-12-31T02:00:00Z"><thead></thead><tbody>${items
+            <table data-session="2026-12-30" data-foreign="2026-12-30" data-forecast="${forecast}"${staleFrom && ` data-stale-from="${staleFrom}"`}${age && ` data-age="${age}"`}><thead></thead><tbody>${items
                 .map((i) => rowHtml(i, t))
                 .join('')}</tbody></table>
             <p id="board-missing" hidden><span></span><button hidden>Thử lại</button></p>
@@ -142,54 +150,149 @@ it.each([
     },
 );
 
-describe('a page left open since before the publication', () => {
-    const at = (time: string) => vi.setSystemTime(new Date(time));
-    const tick = () => vi.advanceTimersByTimeAsync(300_000);
-    const today = (over: Partial<MarketBoard>) => {
-        answer = () => marketBoard(over);
+describe('a page left open', () => {
+    const HOUR = 12;
+    const S30 = { forecastSession: '2026-12-30', staleFrom: '2026-12-31T02:00:00Z' };
+    const S31 = { forecastSession: '2026-12-31', staleFrom: '2027-01-04T02:00:00Z' };
+    /** Đồng hồ của người xem chạy trước máy chủ bao nhiêu. */
+    let ahead = 0;
+    const at = (time: string) => vi.setSystemTime(Date.parse(time) + ahead);
+    /** Trang như máy chủ viết ra lúc này, theo đồng hồ của nó. */
+    const render = () => {
+        // Trang trước đã đóng.
+        const now = Date.now();
+        vi.clearAllTimers(); // Lệnh này còn đặt đồng hồ về lúc đầu.
+        vi.setSystemTime(now);
+        const board = answer()!;
+        const { age } = boardForecast('vi', board, Date.now() - ahead);
+        return open(board.items, '', '', {
+            forecast: board.forecastSession ?? '',
+            staleFrom: board.staleFrom ?? '',
+            age: age ?? '',
+        });
     };
+    /** Để yên qua `rounds` lượt năm phút; mỗi lần trang tự tải lại thì dựng lại nó. Trả số lần tải lại. */
+    async function wait(rounds: number) {
+        const before = reload.mock.calls.length;
+        for (let i = 0; i < rounds; i++) {
+            const had = reload.mock.calls.length;
+            await vi.advanceTimersByTimeAsync(300_000);
+            if (reload.mock.calls.length === had) continue;
+            await render();
+        }
+        return reload.mock.calls.length - before;
+    }
     beforeEach(() => {
-        vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+        ahead = 0;
+        vi.useFakeTimers({
+            toFake: ['Date', 'setInterval', 'clearInterval', 'setTimeout', 'clearTimeout'],
+        });
+        answer = () => marketBoard(S30);
     });
     afterEach(() => vi.useRealTimers());
 
-    it('opened at 08:30: reloads once the forecast of today is out, and asks nothing before 08:40', async () => {
+    it('opened at 08:30: asks from 08:40, reloads once for the new forecast, then stays quiet', async () => {
         at('2026-12-31T01:30:00Z');
-        today({ forecastSession: '2026-12-30' });
-        await open();
-        await tick();
+        await render();
+        expect(await wait(1)).toBe(0);
         expect(asked).toEqual([]);
-        await tick();
+        expect(await wait(1)).toBe(0);
         expect(asked).toHaveLength(1);
-        expect(reload).not.toHaveBeenCalled();
-        today({ forecastSession: '2026-12-31' });
-        await tick();
-        expect(asked).toHaveLength(2);
-        expect(reload).toHaveBeenCalledOnce();
+        answer = () => marketBoard(S31);
+        expect(await wait(2)).toBe(1);
+        const quiet = asked.length;
+        expect(await wait(6 * HOUR)).toBe(0);
+        expect(asked).toHaveLength(quiet);
     });
 
-    it('nothing published by 09:00: reloads once to date the figures; coming back does not ask twice', async () => {
-        at('2026-12-30T10:00:00Z');
-        today({ forecastSession: '2026-12-30' });
-        // Chỉ gọi người nghe của trang này: trang của các ca trước vẫn còn gắn vào `document`.
-        const listen = vi.spyOn(document, 'addEventListener');
-        await open();
-        const heard = listen.mock.calls.find(([type]) => type === 'visibilitychange')![1];
-        const back = async () => {
-            (heard as () => void)();
-            await vi.advanceTimersByTimeAsync(0);
-        };
-        at('2026-12-31T02:05:00Z');
-        await back();
-        expect(reload).toHaveBeenCalledOnce();
-        await back();
+    it('nothing published: one reload at 09:00 and one on the next day, a weekend too', async () => {
+        at('2026-12-31T01:50:00Z');
+        await render();
+        expect(await wait(14 * HOUR)).toBe(1);
+        expect($('table').dataset.age).toBe('missed');
+        expect(await wait(3 * HOUR)).toBe(1);
+        expect($('table').dataset.age).toBe('old');
+        // Thứ Sáu 1/1/2027 lỡ, trang để mở tới thứ Bảy.
+        answer = () =>
+            marketBoard({ forecastSession: '2026-12-31', staleFrom: '2027-01-01T02:00:00Z' });
+        at('2027-01-01T16:00:00Z');
+        await render();
+        expect(await wait(3 * HOUR)).toBe(1);
+        expect($('table').dataset.age).toBe('old');
+    });
+
+    it('nothing published and no row with a number: at most one reload in six hours', async () => {
+        const items = [boardItem({ forecastState: 'ABSTAIN', probabilityUp: null })];
+        answer = () => marketBoard({ ...S30, items });
+        at('2026-12-31T01:50:00Z');
+        await render();
+        expect(await wait(6 * HOUR)).toBe(1);
+    });
+
+    it('a clock three hours ahead of the server: at most one reload until the server gets there', async () => {
+        ahead = 3 * 3_600_000;
+        at('2026-12-30T22:55:00Z');
+        await render();
+        expect(await wait(3 * HOUR)).toBe(1);
+        expect($('table').dataset.age).toBe('fresh');
+        // Có dự báo mới thì vẫn nhận được.
+        answer = () => marketBoard(S31);
+        expect(await wait(3 * HOUR)).toBe(1);
+        expect($('table').dataset.forecast).toBe('2026-12-31');
+    });
+
+    it('without a place to remember the reload, never reloads', async () => {
+        vi.stubGlobal('sessionStorage', undefined);
+        at('2026-12-31T01:50:00Z');
+        await render();
+        expect(await wait(6 * HOUR)).toBe(0);
+    });
+
+    it('waits while something is being typed or a dialog is open, and asks at the next round', async () => {
+        at('2026-12-31T01:39:00Z');
+        await render();
+        answer = () => marketBoard(S31);
+        const search = $('#global-search') as HTMLInputElement;
+        search.focus();
+        expect(await wait(2)).toBe(0);
+        search.blur();
+        search.value = 'hoa ph';
+        expect(await wait(2)).toBe(0);
+        search.value = '';
+        document.body.insertAdjacentHTML('beforeend', '<div role="dialog"></div>');
+        expect(await wait(2)).toBe(0);
+        expect(asked).toEqual([]);
+        $('[role="dialog"]').remove();
+        // Hỏi xong rồi mới bắt đầu gõ: cũng không tải lại.
+        await vi.advanceTimersByTimeAsync(300_000);
         expect(asked).toHaveLength(1);
-        // Trang tải lại đã ghi ngày của số cũ: còn hỏi, không tải lại nữa.
-        $('table').dataset.old = '';
-        at('2026-12-31T02:30:00Z');
-        await back();
-        expect(asked).toHaveLength(2);
-        expect(reload).toHaveBeenCalledOnce();
+        search.value = 'hoa';
+        await vi.advanceTimersByTimeAsync(60_000);
+        expect(reload).not.toHaveBeenCalled();
+        search.value = '';
+        expect(await wait(2)).toBe(1);
+    });
+
+    it('a server that is down does not cost the reader the page', async () => {
+        at('2026-12-31T01:50:00Z');
+        await render();
+        answer = () => null;
+        expect(await wait(HOUR)).toBe(0);
+        answer = () => marketBoard(S30);
+        expect(await wait(2)).toBe(1);
+    });
+
+    it('opened before the very first publication: asks between 08:40 and 09:00 only', async () => {
+        answer = () => marketBoard({ forecastSession: null, staleFrom: null });
+        at('2027-01-04T01:21:00Z');
+        await render();
+        expect(await wait(2 * HOUR)).toBe(0);
+        expect(asked).toHaveLength(4);
+        at('2027-01-05T01:39:00Z');
+        await render();
+        answer = () =>
+            marketBoard({ forecastSession: '2027-01-05', staleFrom: '2027-01-06T02:00:00Z' });
+        expect(await wait(2)).toBe(1);
     });
 });
 

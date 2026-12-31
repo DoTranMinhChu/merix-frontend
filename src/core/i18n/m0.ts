@@ -42,6 +42,8 @@ const vi = {
 
     // ── Chưa có dự báo ─────────────────────────────────────────────────────────────────────
     none: (reason: string) => `Không có dự báo cho mã này: ${reason}.`,
+    'none.old': (date: string, reason: string) =>
+        `Chưa có dự báo mới hơn. Phiên ${date}: không có dự báo cho mã này vì ${reason}.`,
     notReady:
         'Chưa có dự báo cho mã này. Dự báo được phát trước giờ mở cửa mỗi phiên, cho mã có giá trong 30 ngày gần nhất.',
     stopped: 'Không có dự báo cho mã này: mã không có giá ở các phiên gần đây.',
@@ -106,6 +108,8 @@ const en: typeof vi = {
     range: 'The small figures are the range that holds the chance of a rise, with 90% confidence.',
 
     none: (reason) => `No forecast for this symbol: ${reason}.`,
+    'none.old': (date, reason) =>
+        `There is no newer forecast. Session of ${date}, no forecast for this symbol: ${reason}.`,
     notReady:
         'No forecast for this symbol yet. Forecasts are issued before the open of each session, for symbols with a price in the last 30 days.',
     stopped: 'No forecast for this symbol: it has had no price in recent sessions.',

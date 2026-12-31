@@ -90,6 +90,15 @@ it('an open page asks for a newer forecast from 08:40 of the next session, never
     // 23:59 thứ Sáu và 00:00 thứ Bảy, giờ Việt Nam.
     expect(at('2027-01-01T16:59:00Z')).toBe(true);
     expect(at('2027-01-01T17:00:00Z')).toBe(false);
+    // Chưa có lượt phát nào: chỉ trong giờ phát của ngày thường.
+    const first = (time: string) => awaited(null, Date.parse(time));
+    expect(['01:39', '01:40', '01:59', '02:00'].map((t) => first(`2027-01-04T${t}:00Z`))).toEqual([
+        false,
+        true,
+        true,
+        false,
+    ]);
+    expect(first('2027-01-03T01:45:00Z')).toBe(false);
 });
 
 it('T1 explains the overnight gap', () => {
@@ -160,6 +169,10 @@ it('a refused forecast says why and leaves no number', () => {
     expect(text(panel(forecasts(ABSTAIN)))).toBe(
         'Không có dự báo cho mã này: mã chưa đủ 250 phiên giá.',
     );
+    // Lý do của phiên cũ không được đọc như của hôm nay.
+    expect(text(panel(forecasts(ABSTAIN), Date.parse('2027-01-01T03:00:00Z')))).toBe(
+        'Chưa có dự báo mới hơn. Phiên 30/12/2026: không có dự báo cho mã này vì mã chưa đủ 250 phiên giá.',
+    );
 });
 
 it('every state has vi and en', () => {
@@ -194,8 +207,8 @@ describe('câu dưới bảng giá', () => {
     const TRIAL: [M0State, number] = ['NOT_VALIDATED', 0.47];
 
     it('all unvalidated: one sentence, no mark beside the numbers', () => {
-        const { old, note, phoneNote } = say(board([TRIAL, TRIAL, [null, null]]));
-        expect(old).toBe(false);
+        const { age, note, phoneNote } = say(board([TRIAL, TRIAL, [null, null]]));
+        expect(age).toBe('fresh');
         expect(note).toMatch(
             /^Dự báo phát trước phiên 30\/12\/2026\. Đây là số thử nghiệm: mức nền, chưa kiểm chứng/,
         );
@@ -214,17 +227,21 @@ describe('câu dưới bảng giá', () => {
     });
 
     it('no publication, or none for these stocks', () => {
-        for (const b of [board([[null, null]], null), board([['ABSTAIN', null]])])
-            expect(say(b)).toMatchObject({ old: false, note: 'Chưa có dự báo cho các mã này.' });
+        const none = { note: 'Chưa có dự báo cho các mã này.' };
+        expect(say(board([[null, null]], null))).toMatchObject({ age: null, ...none });
+        const refused = board([['ABSTAIN', null]]);
+        expect(say(refused)).toMatchObject({ age: 'fresh', ...none });
+        // Không mã nào có số thì trang vẫn phải biết dự báo đã cũ.
+        expect(say(refused, '2026-12-31T02:00:00Z')).toMatchObject({ age: 'missed', ...none });
         expect(say(marketBoard({ items: [] })).note).toBe('');
     });
 
     it('from 09:00 of the next session the figures are old, whatever prices have arrived', () => {
         const b = board([['SIGNAL', 0.72]]);
         // Cả đêm và trước giờ mở cửa: chưa thể có dự báo mới hơn.
-        expect(say(b, '2026-12-31T01:59:00Z').old).toBe(false);
+        expect(say(b, '2026-12-31T01:59:00Z').age).toBe('fresh');
         const missed = say(b, '2026-12-31T02:00:00Z');
-        expect(missed.old).toBe(true);
+        expect(missed.age).toBe('missed');
         expect(missed.note).toBe(
             'Hôm nay không phát dự báo. Khả năng tăng đang hiện tính từ giá mở cửa phiên 30/12/2026. ' +
                 'Đây là số thử nghiệm: dự báo đã cũ nên không còn được coi là tín hiệu.',

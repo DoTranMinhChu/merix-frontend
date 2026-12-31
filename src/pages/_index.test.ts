@@ -76,14 +76,14 @@ describe('trang Thị trường', () => {
     it('an old forecast is dated in the head and in the note, and is never a signal', async () => {
         const items = [boardItem({ forecastState: 'SIGNAL', probabilityUp: 0.72 })];
         const fresh = (await open([200, marketBoard({ items })])).html;
-        expect(fresh).not.toMatch(/<table[^>]* data-old/);
+        expect(fresh).toMatch(/<table[^>]* data-age="fresh"/);
         expect(text(fresh)).toContain('Dự báo phát trước phiên 30/12/2026.');
         // Từ 09:00 hôm sau mà chưa có lượt phát mới; giá của phiên cũ cũng chưa về.
         for (const tradingDate of ['2026-12-30', '2026-12-29']) {
             clearApiCache();
             vi.setSystemTime(new Date('2026-12-31T02:00:00Z'));
             const { html } = await open([200, marketBoard({ items, tradingDate })]);
-            expect(html).toMatch(/<table[^>]* data-old/);
+            expect(html).toMatch(/<table[^>]* data-age="missed"/);
             expect(text(html)).toContain('Khả năng tăng 1 tuần từ 30/12');
             expect(text(html)).toContain(
                 'Hôm nay không phát dự báo. Khả năng tăng đang hiện tính từ giá mở cửa phiên 30/12/2026.',
@@ -94,7 +94,7 @@ describe('trang Thị trường', () => {
         vi.setSystemTime(new Date('2026-12-30T11:00:00Z'));
         backend({ '/api/v1/market-snapshot': null, '/api/v1/market-board': [200, marketBoard()] });
         expect((await openPage(HomePage, '/', {}, 'vi')).html).not.toMatch(
-            /data-old|Hôm nay không/,
+            /data-age="missed"|Hôm nay không/,
         );
     });
 

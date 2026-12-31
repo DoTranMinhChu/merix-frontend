@@ -25,7 +25,7 @@ const columns: [key: SortKey | null, title: string][] = [
     ['changePct', t('board.head.today')],
     [
         'probabilityUp',
-        forecast.old
+        forecast.age && forecast.age !== 'fresh'
             ? m0T(t.locale)('board.headOld', formatBoardDate(t.locale, board.forecastSession!))
             : t('board.head.chance'),
     ],
@@ -58,7 +58,7 @@ const rows = board.items
     data-foreign={board.foreignDate ?? ''}
     data-forecast={board.forecastSession ?? ''}
     data-stale-from={board.staleFrom ?? undefined}
-    data-old={forecast.old ? '' : undefined}
+    data-age={forecast.age}
 >
     <caption class="sr-only">{t('home.board')}</caption>
     <thead>

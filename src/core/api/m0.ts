@@ -77,9 +77,16 @@ export function ageOf(staleFrom: string, now = Date.now()): M0Age {
     return late < 0 ? 'fresh' : late < 15 * HOUR ? 'missed' : 'old';
 }
 
-/** Đã tới 08:40 của phiên kế tiếp, nên máy chủ có thể đang có dự báo mới hơn. Cuối tuần thì không. */
-export const awaited = (staleFrom: string, now = Date.now()): boolean =>
-    now >= Date.parse(staleFrom) - HOUR / 3 && new Date(now + 7 * HOUR).getUTCDay() % 6 > 0;
+/**
+ * Đã tới 08:40 của phiên kế tiếp, nên máy chủ có thể đang có dự báo mới hơn. Chưa có lượt phát nào thì chỉ
+ * trong giờ phát, 08:40 tới 09:00. Cuối tuần thì không.
+ */
+export function awaited(staleFrom: string | null | undefined, now = Date.now()): boolean {
+    const vietnam = new Date(now + 7 * HOUR);
+    if (vietnam.getUTCDay() % 6 === 0) return false;
+    if (staleFrom) return now >= Date.parse(staleFrom) - HOUR / 3;
+    return vietnam.getUTCHours() === 8 && vietnam.getUTCMinutes() >= 40;
+}
 
 /** Trang đang mở hỏi dự báo mới nhiều nhất năm phút một lần; bớt một giây cho đồng hồ của trình duyệt. */
 export const ASK_MS = 299_000;

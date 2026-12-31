@@ -1,6 +1,7 @@
 // @vitest-environment happy-dom
-import { createRoot, createSignal } from 'solid-js';
+import { createEffect, createRoot, createSignal } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { M0Forecasts } from '@core/api/m0';
 import { useTranslations } from '@core/i18n';
 import { ABSTAIN, forecasts, NO_SIGNAL, SIGNAL } from '@modules/forecast/fixture';
 import { factsHtml, headingText } from './facts';
@@ -167,21 +168,38 @@ describe('trang để mở qua lượt phát sáng', () => {
     });
     const at = (time: string) => vi.setSystemTime(new Date(time));
     /** Mở trang với dự báo của phiên 30/12, máy chủ trả `latest`. */
-    function setup(opened: string, latest: () => unknown) {
+    function setup(
+        opened: string,
+        latest: () => unknown,
+        forecast: M0Forecasts | null = forecasts(SIGNAL),
+    ) {
         vi.useFakeTimers({ toFake: ['Date'] });
         at(opened);
-        const fetched = vi.fn(async () => Response.json(latest()));
+        const fetched = vi.fn(async () => {
+            const body = latest();
+            return Response.json(body ?? { code: 'FORECAST_NOT_READY' }, {
+                status: body ? 200 : 404,
+            });
+        });
         vi.stubGlobal('fetch', fetched);
-        const seed = { overview: STOCK, forecast: forecasts(SIGNAL), marketDate: '2026-12-30' };
-        const about = createRoot(() =>
-            createSymbolAbout(() => 'FPT', { overview: () => true, forecast: () => true }, seed),
-        );
+        const seed = { overview: STOCK, forecast, marketDate: '2026-12-30' };
+        /** Dãy số mỗi lần nó được vẽ lại, như `page.ts` làm. */
+        const drawn: string[] = [];
+        const about = createRoot(() => {
+            const about = createSymbolAbout(
+                () => 'FPT',
+                { overview: () => true, forecast: () => true },
+                seed,
+            );
+            createEffect(() => drawn.push(facts(STOCK, { forecast: about.forecast.current() })));
+            return about;
+        });
         const check = async (time: string) => {
             at(time);
             about.checkForecast();
             await new Promise((r) => setTimeout(r));
         };
-        return { about, fetched, check };
+        return { about, fetched, check, drawn };
     }
     it('mở lúc 08:30, phát lúc 08:41: có dự báo mới ở lượt hỏi kế tiếp, rồi thôi hỏi', async () => {
         const next = forecasts(SIGNAL, {
@@ -209,6 +227,38 @@ describe('trang để mở qua lượt phát sáng', () => {
         expect(fetched).toHaveBeenCalledTimes(2);
         await check('2027-01-02T03:00:00Z');
         expect(fetched).toHaveBeenCalledTimes(2);
+    });
+    it('máy chủ hỏng lúc 09:00: số cũ vẫn thôi là tín hiệu và có ngày', async () => {
+        const { check, drawn } = setup('2026-12-31T01:30:00Z', () => null);
+        expect(drawn.at(-1)).toContain('class="sig hot"');
+        await check('2026-12-31T02:00:00Z');
+        expect(drawn.at(-1)).toContain('1 tuần từ 30/12');
+        expect(drawn.at(-1)).not.toContain('sig hot');
+    });
+    it('cuối tuần: tuổi vẫn được tính lại, không hỏi máy chủ', async () => {
+        const { fetched, check, drawn } = setup(
+            '2027-01-01T03:00:00Z',
+            () => null,
+            forecasts(SIGNAL, { staleFrom: '2027-01-01T02:00:00Z' }),
+        );
+        await check('2027-01-01T03:01:00Z');
+        const before = drawn.length;
+        await check('2027-01-02T03:00:00Z');
+        expect(drawn).toHaveLength(before + 1);
+        expect(fetched).not.toHaveBeenCalled();
+    });
+    it('mở trước lượt phát đầu tiên: hỏi trong giờ phát tới khi có', async () => {
+        let latest: unknown = null;
+        const { about, fetched, check } = setup('2027-01-04T01:30:00Z', () => latest, null);
+        await check('2027-01-04T01:35:00Z');
+        expect(fetched).toHaveBeenCalledOnce(); // Lượt tải khi mở trang.
+        await check('2027-01-04T01:40:00Z');
+        expect(fetched).toHaveBeenCalledTimes(2);
+        latest = forecasts(SIGNAL, { staleFrom: '2027-01-05T02:00:00Z' });
+        await check('2027-01-04T01:45:00Z');
+        expect(about.forecast.data()).toBeDefined();
+        await check('2027-01-04T01:50:00Z');
+        expect(fetched).toHaveBeenCalledTimes(3);
     });
 });
 
