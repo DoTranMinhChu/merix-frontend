@@ -10,6 +10,7 @@ import {
     listDigest,
     listPositions,
     mergeDrawings,
+    mergeList,
     planPull,
     type LocalView,
     type ServerDocMeta,
@@ -324,18 +325,77 @@ describe('planPull: first sign-in', () => {
 describe('planPull: watchlists', () => {
     const def = llist('default');
 
-    it('a list edited here and there resolves to the server copy', () => {
-        const mine = llist('a', ['FPT']);
+    /** Danh mục `a` đổi ở cả hai bên; `base` là các mã của lần đồng bộ trước. */
+    const bothEdited = (mine: string[], theirs: string[], base?: string[]) => {
+        const l = llist('a', mine);
+        const raw = stored([def, l]);
+        const entry = {
+            ...synced(l, 1),
+            dirty: true as const,
+            ...(base && { base: listDigest(llist('a', base), 1) }),
+        };
         const p = planPull(
-            view({ 'merix.watchlists': stored([def, mine]) }),
-            meta({}, { default: synced(def, 0), a: { ...synced(mine, 1), dirty: true } }),
-            snap([], [slist('default', 0), slist('a', 1, ['VCB'], 2)]),
+            view({ 'merix.watchlists': raw }),
+            meta({}, { default: synced(def, 0), a: entry }),
+            snap([], [slist('default', 0), slist('a', 1, theirs, 2)]),
             7,
         );
         expect(p.conflictLists).toEqual(['a']);
-        expect(p.watchlists!.lists[1]!.symbols).toEqual(['VCB']);
+        return {
+            p,
+            raw,
+            symbols: (p.watchlists ?? readWatchlists(raw, null).state).lists[1]!.symbols,
+        };
+    };
+
+    it('a list edited here and there merges both edits and is pushed on the new version', () => {
+        const { p, raw, symbols } = bothEdited(
+            ['FPT', 'HPG'],
+            ['VCB', 'FPT', 'VNM'],
+            ['FPT', 'VNM'],
+        );
+        // HPG thêm ở đây, VCB thêm ở kia, VNM bỏ ở đây.
+        expect(symbols).toEqual(['VCB', 'FPT', 'HPG']);
+        expect(p.pushLists).toEqual(['a']);
+        expect(p.meta.lists.a).toEqual({
+            ...synced(llist('a', [...symbols]), 1, 2),
+            dirty: true,
+            base: listDigest(llist('a', ['VCB', 'FPT', 'VNM']), 1),
+        });
+        expect(p.backup).toEqual({ 'merix.watchlists': raw });
+        expect(p.overruledLists).toEqual([]);
+    });
+
+    it('a symbol removed there and untouched here is removed; nothing is left to push', () => {
+        const { p, symbols } = bothEdited(['FPT'], ['FPT'], ['FPT', 'VNM']);
+        expect(symbols).toEqual(['FPT']);
         expect(p.pushLists).toEqual([]);
-        expect(p.meta.lists.a).toEqual(synced(llist('a', ['VCB']), 1, 2));
+        const removedThere = bothEdited(['FPT', 'VNM', 'HPG'], ['FPT'], ['FPT', 'VNM']);
+        expect(removedThere.symbols).toEqual(['FPT', 'HPG']);
+    });
+
+    it('without the last synced symbols both sides stay', () => {
+        const { p, symbols } = bothEdited(['FPT'], ['VCB']);
+        expect(symbols).toEqual(['VCB', 'FPT']);
+        expect(p.pushLists).toEqual(['a']);
+    });
+
+    it('says which merges drop a change of this device', () => {
+        const list = (symbols: string[], name = 'a', dir: 'asc' | 'desc' | null = null) => ({
+            name,
+            symbols,
+            sort: dir && { column: 'price', dir },
+        });
+        const base = list(['A', 'B']);
+        const lost = (mine: typeof base, theirs: typeof base) =>
+            mergeList(mine, theirs, base).overruled;
+        expect(lost(list(['A', 'B', 'C']), list(['A'], 'theirs', 'asc'))).toBe(false);
+        expect(lost(list(['C', 'A', 'B']), list(['B', 'A']))).toBe(false);
+        expect(lost(list(['A', 'B'], 'mine'), list(['A']))).toBe(true);
+        expect(lost(list(['A', 'B'], 'a', 'asc'), list(['A']))).toBe(true);
+        expect(lost(list(['B', 'A']), list(['A', 'B', 'C']))).toBe(true);
+        const many = Array.from({ length: 100 }, (_, i) => `S${i}`);
+        expect(lost(list(['A', 'B', 'C']), list(many))).toBe(true);
     });
 
     it('a list deleted elsewhere disappears here; a new list here is pushed', () => {

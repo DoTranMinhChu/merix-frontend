@@ -771,6 +771,29 @@ describe('push', () => {
             { type: 'conflict', keys: [WS] },
         ]);
         expect(sync.status().dirty).toBe(0);
+        expect(backups()).toMatchObject([{ key: WS, value: '{"a":"mine"}', owner: ME }]);
+    });
+
+    it('a workspace that cannot be copied first is not replaced, nor removed', async () => {
+        for (const version of [2, null]) {
+            storage.clear();
+            server.set('workspace', { a: 1 });
+            await reopen(ME, server);
+            if (version) server.set('workspace', { a: 'other' }, version);
+            else server.docs.clear();
+            storage.refuse = (key) => key === LOCAL_BACKUP_KEY;
+            edit(WS, { a: 'mine' });
+            await tick(120_000);
+            expect(local(WS)).toEqual({ a: 'mine' });
+            expect(only('backupFailed')).toEqual([{ type: 'backupFailed', keys: [WS] }]);
+            expect(sync.status()).toMatchObject({ state: 'pending', dirty: 1 });
+            roomy();
+            await sync.pull();
+            expect(local(WS)).toEqual(version && { a: 'other' });
+            expect(backups()).toMatchObject([{ key: WS, value: '{"a":"mine"}' }]);
+            expect(only('conflict')).toEqual([{ type: 'conflict', keys: [WS] }]);
+            expect(sync.status().dirty).toBe(0);
+        }
     });
 
     it('an older workspace of another device keeps the watch list chosen here, and is pushed upgraded', async () => {
@@ -1341,7 +1364,7 @@ describe('push', () => {
         expect(server.writes()).toEqual(['put list w-2@1']);
     });
 
-    it('a list changed on two devices: the server wins with a notice, its own lost push does not', async () => {
+    it('a list changed on two devices is merged; its own lost push is no conflict', async () => {
         server.setList('default', 0, ['FPT']);
         await start();
         await tick();
@@ -1359,11 +1382,71 @@ describe('push', () => {
         });
         expect(types()).not.toContain('conflict');
 
-        server.setList('default', 0, ['VCB'], 4);
-        edit(LISTS, lists(list('default', [])));
+        // Kia bỏ VNM và thêm VCB; đây bỏ HPG và thêm SSI, qua hai lần sửa.
+        server.setList('default', 0, ['FPT', 'HPG', 'VCB'], 4);
+        const before = lists(list('default', ['FPT', 'VNM', 'SSI']));
+        edit(LISTS, lists(list('default', ['FPT', 'VNM'])));
+        edit(LISTS, before);
         await tick(1500);
-        expect(local(LISTS).lists[0].symbols).toEqual(['VCB']);
-        expect(events).toContainEqual({ type: 'conflict', keys: [LISTS] });
+        expect(local(LISTS).lists[0].symbols).toEqual(['FPT', 'VCB', 'SSI']);
+        expect(server.lists.get('default')).toMatchObject({
+            version: 5,
+            symbols: ['FPT', 'VCB', 'SSI'],
+        });
+        expect(types()).not.toContain('conflict');
+        expect(backups()).toMatchObject([{ key: LISTS, value: JSON.stringify(before), owner: ME }]);
+        expect(meta().lists.default).toEqual({
+            v: 5,
+            digest: listDigest(list('default', ['FPT', 'VCB', 'SSI']), 0),
+        });
+    });
+
+    it('a list edited while its push is on the way merges against what was pushed', async () => {
+        server.setList('default', 0, ['FPT']);
+        await start();
+        await tick();
+        const gate = until();
+        server.after = (call) => (call === 'put list default@1' ? gate.promise : undefined);
+        edit(LISTS, lists(list('default', ['FPT', 'VNM'])));
+        await tick(1500);
+        edit(LISTS, lists(list('default', ['FPT', 'HPG'])));
+        server.setList('default', 0, ['FPT', 'VNM', 'VCB'], 3);
+        gate.open();
+        await tick(20_000);
+        // VNM đã có ở lần đẩy trước rồi bị bỏ ở đây: không được sống lại.
+        expect(server.lists.get('default')?.symbols).toEqual(['FPT', 'VCB', 'HPG']);
+        expect(sync.status().dirty).toBe(0);
+    });
+
+    it('a renamed list that was changed elsewhere takes the server name, with a notice', async () => {
+        server.setList('w-1', 1, ['FPT']);
+        await start();
+        await tick();
+        server.setList('w-1', 1, ['FPT', 'VCB'], 2);
+        const mine = lists(list('default'), { ...list('w-1', ['FPT']), name: 'Mine' });
+        edit(LISTS, mine);
+        await tick(1500);
+        expect(local(LISTS).lists[1]).toMatchObject({ name: 'w-1', symbols: ['FPT', 'VCB'] });
+        expect(only('conflict')).toEqual([{ type: 'conflict', keys: [LISTS] }]);
+        expect(backups()).toMatchObject([{ key: LISTS, value: JSON.stringify(mine) }]);
+    });
+
+    it('lists that cannot be copied first stay, still as unsent work of this account', async () => {
+        server.setList('default', 0, ['FPT']);
+        await start();
+        await tick();
+        server.setList('default', 0, ['VCB'], 2);
+        storage.refuse = (key) => key === LOCAL_BACKUP_KEY;
+        edit(LISTS, lists(list('default', ['FPT', 'HPG'])));
+        await tick(300_000);
+        expect(local(LISTS).lists[0].symbols).toEqual(['FPT', 'HPG']);
+        expect(only('backupFailed')).toEqual([{ type: 'backupFailed', keys: [LISTS] }]);
+        expect(meta().unsaved).toBeUndefined();
+        expect(sync.status().dirty).toBe(1);
+        roomy();
+        await sync.pull();
+        await tick(1500);
+        expect(server.lists.get('default')?.symbols).toEqual(['VCB', 'HPG']);
     });
 });
 
@@ -1852,7 +1935,8 @@ describe('full storage', () => {
         roomy();
         await sync.pull();
         expect(local(WS)).toEqual({ a: 2 });
-        expect(local(LISTS).lists[0].symbols).toEqual(['VNM']);
+        // FPT đã bị bỏ ở cả hai bên.
+        expect(local(LISTS).lists[0].symbols).toEqual(['VNM', 'MINE']);
     });
 });
 
@@ -2140,14 +2224,10 @@ describe('sign-out', () => {
         expect(server.docs.get('workspace/default')?.body).toEqual({ a: 1 });
         expect(server.docs.get('shortcuts/default')?.body).toEqual({ mine: 1 });
         expect([...server.lists].map(([id, l]) => [id, l.symbols])).toEqual([
-            ['default', ['FPT']],
+            ['default', ['FPT', 'HPG']],
             ['w-1', ['VNM']],
         ]);
-        expect(
-            only('conflict')
-                .flatMap((e) => ('keys' in e ? e.keys : []))
-                .sort(),
-        ).toEqual([LISTS, WS].sort());
+        expect(only('conflict')).toEqual([{ type: 'conflict', keys: [WS] }]);
     });
 
     it('kept work that does not fit back waits, and sign-out still says it is there', async () => {

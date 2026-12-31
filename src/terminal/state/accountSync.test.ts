@@ -65,9 +65,14 @@ describe('showSyncEvent', () => {
             'Your last change is not in your account: Chart layout. The account has a newer copy. When you reload, that copy replaces your change. Reload, then make the change again if you still need it.',
         ],
         [
-            { type: 'conflict', keys: [LISTS, FPT] },
-            'Thay đổi trên máy này đã bị thay bằng bản mới hơn từ thiết bị khác: Danh mục theo dõi, Hình vẽ của FPT.',
-            'A newer copy from another device replaced your change on this device: Watchlists, Drawings on FPT.',
+            { type: 'conflict', keys: [FPT] },
+            'Thay đổi trên máy này đã bị thay bằng bản mới hơn từ thiết bị khác: Hình vẽ của FPT.',
+            'A newer copy from another device replaced your change on this device: Drawings on FPT.',
+        ],
+        [
+            { type: 'conflict', keys: [LISTS, WS] },
+            'Thay đổi trên máy này đã bị thay bằng bản mới hơn từ thiết bị khác: Danh mục theo dõi, Bố cục biểu đồ. Bản bị thay ở trang Tài khoản.',
+            'A newer copy from another device replaced your change on this device: Watchlists, Chart layout. The replaced copy is on the Account page.',
         ],
         [
             { type: 'signedOut' },
@@ -110,7 +115,7 @@ describe('showSyncEvent', () => {
         const both = shown([{ type: 'conflict', keys: [kept, WS] }]).map((n) => n.text);
         expect(both).toEqual([
             damaged[0],
-            'Thay đổi trên máy này đã bị thay bằng bản mới hơn từ thiết bị khác: Bố cục biểu đồ.',
+            'Thay đổi trên máy này đã bị thay bằng bản mới hơn từ thiết bị khác: Bố cục biểu đồ. Bản bị thay ở trang Tài khoản.',
         ]);
     });
 
@@ -125,7 +130,7 @@ describe('showSyncEvent', () => {
         expect(all.map((n) => n.text)).toEqual([
             expect.stringMatching(/^Không mở lại được/),
             inVietnamese,
-            'Thay đổi trên máy này đã bị thay bằng bản mới hơn từ thiết bị khác: Bố cục biểu đồ.',
+            'Thay đổi trên máy này đã bị thay bằng bản mới hơn từ thiết bị khác: Bố cục biểu đồ. Bản bị thay ở trang Tài khoản.',
         ]);
         expect(texts({ type: 'tooLarge', key: DRAFT })).toEqual([
             expect.stringContaining('Bản nháp chỉ báo'),
