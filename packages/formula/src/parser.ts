@@ -324,7 +324,7 @@ class Parser {
         return { kind: 'function', name, parameters, body, start, end: this.#peek(-1).end };
     }
 
-    /** Chỉ gồm phép gán, `if` và biểu thức cuối. */
+    /** Từ khoá và `EMIT_CALLS` chỉ bị chặn ở tầng ngoài của thân hàm, không ở trong khối `if`. */
     #functionBody(): Statement[] {
         const statements: Statement[] = [];
         if (!this.#expect(TokenKind.Punctuation, '{', '"{"')) return statements;

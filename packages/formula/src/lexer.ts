@@ -186,6 +186,7 @@ export function tokenize(source: string): LexResult {
             while (index < source.length) {
                 const next = source[index]!;
                 // Dừng ở cuối dòng, để một chuỗi quên đóng không nuốt cả phần còn lại.
+                // `\` ở cuối dòng thì đi tiếp.
                 if (next === '\n') break;
                 if (next === '"') {
                     index += 1;
