@@ -112,15 +112,11 @@ describe('the last price line', () => {
         );
         raf.tick();
 
-        recorder.reset();
         container.dispatchEvent(new window.PointerEvent('pointerleave', { bubbles: true }));
         raf.tick();
-        const afterLeaving = recorder.calls.length;
-
         redraw();
 
         // Lớp trên bị xoá, còn đường giá nằm ở lớp khác.
-        expect(afterLeaving).toBeGreaterThanOrEqual(0);
         expect(dashedStrokes()).toBeGreaterThan(0);
     });
 

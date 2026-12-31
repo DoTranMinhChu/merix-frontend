@@ -51,36 +51,6 @@ export function rebasedPoints(
     return points;
 }
 
-/** Nến cuối có thời gian `<= time`, -1 khi trước nến đầu. */
-export function indexAtOrBefore(bars: readonly Bar[], time: number): number {
-    let low = 0;
-    let high = bars.length;
-    while (low < high) {
-        const mid = (low + high) >>> 1;
-        if (bars[mid]!.time <= time) low = mid + 1;
-        else high = mid;
-    }
-    return low - 1;
-}
-
-/**
- * Giá đóng cửa của mã so sánh ở nến gần nhất không sau `time`, và mức đổi so với giá đóng trước đó.
- * null trước nến đầu.
- */
-export function compareReading(
-    other: readonly Bar[],
-    time: number,
-): { readonly close: number; readonly percent: number | null } | null {
-    const at = indexAtOrBefore(other, time);
-    const bar = other[at];
-    if (bar === undefined) return null;
-    const previous = other[at - 1]?.close;
-    return {
-        close: bar.close,
-        percent: previous === undefined || previous === 0 ? null : (bar.close / previous - 1) * 100,
-    };
-}
-
 /** Không trùng màu mặc định của chỉ báo nào. */
 export const COMPARE_COLOURS = ['#FF9800', '#E040FB', '#00BFA5', '#FFEB3B', '#C6FF00'] as const;
 

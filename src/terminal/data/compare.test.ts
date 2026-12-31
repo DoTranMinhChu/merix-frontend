@@ -1,12 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Bar } from '@merix/chart';
-import {
-    COMPARE_COLOURS,
-    alignedCloses,
-    compareColours,
-    compareReading,
-    rebasedPoints,
-} from './compare';
+import { COMPARE_COLOURS, alignedCloses, compareColours, rebasedPoints } from './compare';
 import {
     DEFAULT_WORKSPACE,
     addComparison,
@@ -110,22 +104,6 @@ describe('time-keyed alignment survives older history', () => {
         const at = (points: typeof before, index: number): number | null | undefined =>
             points.find((point) => point.index === index)?.value;
         expect(at(after, 150 + older)).toBeCloseTo(at(before, 150)!, 9);
-    });
-});
-
-describe("a comparison's own reading", () => {
-    const other = bars([50, 55, 44], 10);
-
-    it('is its close at that time and the move from its previous close', () => {
-        expect(compareReading(other, 11 * DAY)?.close).toBe(55);
-        expect(compareReading(other, 11 * DAY)?.percent).toBeCloseTo(10, 9);
-        expect(compareReading(other, 12 * DAY)?.percent).toBeCloseTo(-20, 9);
-    });
-
-    it('is the nearest earlier bar between two, and nothing before the first', () => {
-        expect(compareReading(other, 11 * DAY + 5)?.close).toBe(55);
-        expect(compareReading(other, 9 * DAY)).toBeNull();
-        expect(compareReading(other, 10 * DAY)).toEqual({ close: 50, percent: null });
     });
 });
 
