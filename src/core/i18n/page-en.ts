@@ -327,12 +327,15 @@ export const pageEn: PageCatalog = {
     'alertHelp.MAIL_REFUSED':
         'Our mail server will not take this message (wrong or non-ASCII address, or blocked content), so it was dropped. Read the answer in each line.',
     'alertHelp.MODEL_DRIFT':
-        'For two months in a row the published forecasts were worse than the base rate or clearly off from what happened. Forecasts are still published and the status of the model has not changed. Read each line: it says whether an early refit is allowed and with which training end date.',
+        'Two monthly checks in a row found that the M0 forecasts published in the last 250 sessions were clearly worse than the baseline, or that their probabilities were clearly off from what happened. Forecasts are still published and the status of the model has not changed. The alert message says whether an early refit is still allowed this quarter. If it is, take the training end date from the message and run "Refit the M0 model" with it.',
+    'alertHelp.M0_FROZEN_MISSING':
+        'The frozen values of M0 cannot be read, so this month has not been scored. Publishing forecasts is not affected. Check the folder in the M0_FROZEN_DIR variable; once it is fixed, the check of the next morning catches up.',
     'alertHelp.M0_INPUT_MISSING':
         'Input data was still missing at 08:55, so this session has no forecast and none can be issued later. Check the data jobs before the next session.',
     'alertHelp.M0_NOT_PUBLISHED':
         'The publication failed or did not run before the open, so this session has no forecast and none can be issued later. Read the reason in each line.',
     'alertCode.MODEL_DRIFT': 'The forecast model is getting worse',
+    'alertCode.M0_FROZEN_MISSING': 'The M0 drift check cannot run',
     'alertCode.M0_INPUT_MISSING': 'No forecast issued: input data missing',
     'alertCode.M0_NOT_PUBLISHED': 'A session without a forecast',
     'alertCode.SOURCE_STALE': 'Source standing still',
@@ -388,6 +391,18 @@ export const pageEn: PageCatalog = {
     'jobStat.evaluated': 'scored',
     'jobStat.symbols': 'symbols',
     'jobStat.rows': 'rows',
+    'driftResult.BAD': 'Bad',
+    'driftResult.NOT_BAD': 'Not bad',
+    'driftResult.NOT_SCORED': 'Not scored',
+    'driftResult.NO_NEW_FORECAST': 'No new forecast this month',
+    'driftResult.TOO_FEW_SESSIONS': 'Fewer than 120 sessions',
+    'driftResult.NO_DIFFERENCE_FROM_B2': 'No difference from the baseline',
+    'driftVariant.BASE': 'Main model',
+    'driftVariant.ADAPTIVE': 'Adaptive model (report only)',
+    'driftCell.stock-h1-T1': 'stocks from the close before',
+    'driftCell.stock-h1-T2': 'stocks from the open',
+    'driftCell.market-h1-T1': 'VN-Index from the close before',
+    'driftCell.market-h1-T2': 'VN-Index from the open',
     'assetLevel.STOCK': 'Stock',
     'assetLevel.MARKET': 'Market',
     'assetLevel.SECTOR': 'Sector',

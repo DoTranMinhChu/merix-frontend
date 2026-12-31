@@ -11,6 +11,7 @@
  */
 import { jobNeedsAttention, type JobRun } from '@core/api/admin';
 import { usePageTranslations } from '@core/i18n/page';
+import { driftLines } from './drift';
 import { codeName } from './labels';
 import { formatCount, formatDateTime, NO_VALUE } from '@core/i18n/format';
 
@@ -95,6 +96,7 @@ function statsSummary(j: JobRun): { raw: string; text: string } | null {
                 {jobs.map((j) => {
                     const warning = jobNeedsAttention(t, j);
                     const summary = statsSummary(j);
+                    const drift = j.jobType === 'CHECK_M0_DRIFT' ? driftLines(locale, j.stats) : [];
                     return (
                         <tr>
                             <td class="is-dim">{j.jobRunId}</td>
@@ -121,7 +123,10 @@ function statsSummary(j: JobRun): { raw: string; text: string } | null {
                                         {summary.text}
                                     </div>
                                 )}
-                                {!warning && !j.lastError && !summary && (
+                                {drift.map((line) => (
+                                    <div class="is-dim">{line}</div>
+                                ))}
+                                {!warning && !j.lastError && !summary && drift.length === 0 && (
                                     <span class="is-dim">{NO_VALUE}</span>
                                 )}
                             </td>
