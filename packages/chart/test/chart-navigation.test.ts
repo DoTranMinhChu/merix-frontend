@@ -75,6 +75,15 @@ describe('chart navigation', () => {
         raf.tick();
     });
 
+    it('a percentage axis scaled by hand still measures from the first bar in view', () => {
+        chart.setPriceScaleMode('percentage');
+        chart.priceScale().scaleBy(1.5, 100);
+        chart.timeScale().setVisibleLogicalRange({ from: 50, to: 90 });
+        raf.tick();
+        expect(chart.priceScale().isAutoScaled()).toBe(false);
+        expect(chart.priceScale().baseline()).toBe(chart.barAt(50)!.close);
+    });
+
     afterEach(() => {
         chart.destroy();
         vi.useRealTimers();

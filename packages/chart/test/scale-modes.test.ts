@@ -127,6 +127,12 @@ describe('price scale modes', () => {
             expect(scale.isAutoScaled()).toBe(false);
         });
 
+        it('stays manual when asked to auto-scale', () => {
+            scale.setLocked(true);
+            scale.setAutoScale(true);
+            expect(scale.isAutoScaled()).toBe(false);
+        });
+
         it('says whether it is locked', () => {
             expect(scale.isLocked()).toBe(false);
             scale.setLocked(true);

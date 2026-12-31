@@ -521,8 +521,12 @@ export function mountChartCell(
         controller = current;
         chart.setDataSource(null);
         resume = null;
-        // Nến của mã cũ không được đứng dưới tên mã mới trong lúc chờ.
-        if (clear) series.setData([]);
+        if (clear) {
+            // Nến của mã cũ không được đứng dưới tên mã mới trong lúc chờ.
+            series.setData([]);
+            // Khoảng giá đặt tay là của mã cũ: giữ lại thì nến mã mới nằm ngoài khung.
+            for (const { id } of chart.panes()) chart.setAutoScale(id, true);
+        }
         historyFailed = false;
         emit({ kind: 'loading' });
         const { symbol } = state;

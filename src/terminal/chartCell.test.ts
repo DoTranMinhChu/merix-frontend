@@ -656,6 +656,27 @@ describe('mountChartCell', () => {
         cell.destroy();
     });
 
+    it('a new symbol turns auto-scale back on in every pane; a timeframe or a reload does not', async () => {
+        const cell = mount({ indicators: [RSI] });
+        await cell.setState({});
+        const scales = () => cell.chart.panes().map(({ id }) => cell.chart.paneScale(id)!);
+        const auto = () => scales().map((scale) => scale.isAutoScaled());
+        expect(scales()).toHaveLength(2);
+        for (const scale of scales()) scale.scaleBy(1.5, 100);
+        expect(auto()).toEqual([false, false]);
+        await cell.setState({ timeframe: '1W' });
+        await cell.reload();
+        expect(auto()).toEqual([false, false]);
+
+        await cell.setState({ symbol: 'HPG' });
+        expect(auto()).toEqual([true, true]);
+        drawFrames();
+        const { min, max } = cell.chart.priceScale().visibleRange();
+        expect(min).toBeLessThanOrEqual(20.4);
+        expect(max).toBeLessThan(25);
+        cell.destroy();
+    });
+
     it('automatic decimals are the display precision, even for adjusted prices', async () => {
         const cell = mount();
         await cell.setState({});
