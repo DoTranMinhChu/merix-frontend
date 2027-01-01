@@ -50,7 +50,29 @@ Apart from that the base rate is the same for every stock, so it is not a signal
 
 MERIX has a model of its own, but shows its numbers only at the horizons where it was shown to guess better
 than the base rate. That is decided by one single scoring on the data of 2015–2024, against criteria written
-down beforehand. A horizon that did not pass, or was not scored yet, keeps showing the base rate.
+down beforehand. A horizon that did not pass, or was scored for information only, keeps showing the base rate.
+
+## The result
+
+The model was scored once, on 1 January 2027, on 2,498 sessions of 2015–2024. Most of it did not pass:
+
+- **Single stocks, 1 session from the open: not passed.** The model is only slightly better than the base rate, and
+  its percentages are further from what happened than the criteria allow.
+- **Single stocks, 1 session against the close: not passed.** It was ruled out before the scoring, because the
+  test would rarely recognise a good model here.
+- **VN-Index, 1 session from the open: not passed.** The model is not reliably better than the base rate.
+- **5 and 21 sessions:** for information only, they cannot pass.
+- **VN-Index, 1 session against the close: passed.** Its error is about 3% smaller than that of the base rate, and
+  smaller in each of the three periods 2015–2017, 2018–2020 and 2021–2024.
+
+Two things to know about the only one that passed:
+
+- What it guesses better is the overnight gap. From the open to the close it is no better than the base rate, so
+  someone who buys after the open gains nothing from it.
+- Figures of 70% or more were too optimistic: 74% on average, while the VN-Index rose in 61% of those 140 cases.
+
+Delisted stocks may be missing from the data. MERIX does not adjust the model and score it again on the same years,
+because the score would no longer mean anything.
 
 ## Validated or not
 

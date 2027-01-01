@@ -104,6 +104,14 @@ export function forecastPanelHtml(locale: Locale, f: M0Forecasts, now = Date.now
         ...(fresh ? legend(m, all.map(classOf)).map(e) : []),
         ...(fresh && all.some((i) => i.low !== null) ? [e(m('range'))] : []),
     ];
+    const passed = side.find((i) => i.state === 'SIGNAL' || i.state === 'NO_SIGNAL');
+    const gap = [
+        m(passed ? 'from.gapOnly' : 'from.gap'),
+        // shortcut: câu này mang số đo của VN-Index, ô duy nhất đã đạt; thêm ô đạt thì số phải đến từ API.
+        ...(passed?.evidence && parts(passed)[0]! >= 70
+            ? [m('from.high', passed.evidence.period.replace('-', '–'))]
+            : []),
+    ].join(' ');
     const lead = fresh
         ? e(m('issued', time, long))
         : `<b>${e(m(age === 'missed' ? 'missed' : 'old'))}</b> ${e(m('issued.old', time, long))}`;
@@ -112,7 +120,7 @@ export function forecastPanelHtml(locale: Locale, f: M0Forecasts, now = Date.now
         `<table class="grid-table" data-table="forecast"${trust === 'mixed' ? ' data-mixed' : ''}><thead><tr><th scope="col" class="l">${e(m('head.within'))}</th>` +
         `<th scope="col">${m('head.upHtml')}</th>${flat ? `<th scope="col">${e(m('head.flat'))}</th>` : ''}<th scope="col">${e(m('head.down'))}</th></tr></thead>` +
         group(m('from.open', formatBoardDate(locale, session)), main) +
-        group(m('from.close', formatBoardDate(locale, f.originSession)), side, m('from.gap')) +
+        group(m('from.close', formatBoardDate(locale, f.originSession)), side, gap) +
         '</table>' +
         (notes.length ? `<p>${notes.join(' ')}</p>` : '')
     );

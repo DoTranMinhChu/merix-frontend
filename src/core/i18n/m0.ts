@@ -19,6 +19,10 @@ const vi = {
     'from.open': (date: string) => `Từ giá mở cửa phiên ${date} tới giá đóng cửa`,
     'from.close': (date: string) => `So với giá đóng cửa phiên ${date}`,
     'from.gap': 'Gồm cả khoảng trống qua đêm, không mua kịp sau khi phiên mở.',
+    'from.gapOnly':
+        'Chỗ đoán tốt hơn mức nền đến từ khoảng trống qua đêm, không mua kịp sau khi phiên mở.',
+    'from.high': (period: string) =>
+        `Số từ 70% trở lên hay quá lạc quan: trong ${period}, VN-Index chỉ tăng khoảng 61% số lần như vậy.`,
 
     // ── Lúc phát ───────────────────────────────────────────────────────────────────────────
     issued: (time: string, session: string) => `Phát lúc ${time}, trước phiên ${session}.`,
@@ -88,6 +92,10 @@ const en: typeof vi = {
     'from.close': (date) => `Against the close of ${date}`,
     'from.gap':
         'Includes the overnight gap, which nobody can still buy once the session has opened.',
+    'from.gapOnly':
+        'What it guesses better than the base rate is the overnight gap, which nobody can still buy once the session has opened.',
+    'from.high': (period) =>
+        `Figures of 70% or more tend to be too optimistic: in ${period} the VN-Index rose only about 61% of those times.`,
 
     issued: (time, session) => `Issued at ${time}, before the session of ${session}.`,
     missed: 'No forecast was issued today.',

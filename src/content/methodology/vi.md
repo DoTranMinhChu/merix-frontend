@@ -49,7 +49,29 @@ mọi mã, nên không phải là tín hiệu riêng của mã nào.
 
 MERIX có một mô hình riêng, nhưng chỉ cho hiện con số của nó ở những kỳ hạn đã chứng minh được là đoán tốt
 hơn mức nền. Việc đó được quyết định bằng một lần chấm duy nhất trên số liệu 2015–2024, theo các tiêu chuẩn
-viết ra từ trước. Kỳ hạn nào không đạt, hay chưa được chấm, thì vẫn hiện mức nền.
+viết ra từ trước. Kỳ hạn nào không đạt, hay chỉ được chấm để tham khảo, thì vẫn hiện mức nền.
+
+## Kết quả chấm
+
+Mô hình được chấm một lần, ngày 01/01/2027, trên 2.498 phiên của 2015–2024. Phần lớn không đạt:
+
+- **Từng cổ phiếu, 1 phiên từ giá mở cửa: không đạt.** Mô hình chỉ tốt hơn mức nền rất ít, và các con số phần
+  trăm của nó lệch khỏi thực tế nhiều hơn mức cho phép.
+- **Từng cổ phiếu, 1 phiên so với giá đóng cửa: không đạt.** Kỳ hạn này đã bị loại trước khi chấm, vì cách chấm
+  khó nhận ra một mô hình tốt ở đây.
+- **VN-Index, 1 phiên từ giá mở cửa: không đạt.** Mô hình không tốt hơn mức nền một cách đáng tin.
+- **Kỳ 5 và 21 phiên:** chỉ để tham khảo, không thể đạt.
+- **VN-Index, 1 phiên so với giá đóng cửa: đạt.** Sai số nhỏ hơn mức nền khoảng 3%, và nhỏ hơn ở cả ba giai đoạn
+  2015–2017, 2018–2020, 2021–2024.
+
+Kỳ hạn duy nhất đạt cũng có hai điều cần biết:
+
+- Chỗ nó đoán tốt hơn nằm ở khoảng trống qua đêm. Từ lúc mở cửa tới lúc đóng cửa, nó không tốt hơn mức nền, nên
+  người mua sau khi phiên mở không hưởng được gì từ đó.
+- Các số từ 70% trở lên quá lạc quan: trung bình là 74%, nhưng VN-Index chỉ tăng 61% trong 140 lần như vậy.
+
+Các cổ phiếu đã huỷ niêm yết có thể thiếu trong dữ liệu chấm. MERIX không chỉnh mô hình rồi chấm lại trên cùng
+những năm ấy, vì điểm số khi đó không còn nói lên điều gì.
 
 ## Đã kiểm chứng hay chưa
 
