@@ -59,19 +59,23 @@ The model was scored once, on 1 January 2027, on 2,498 sessions of 2015–2024. 
 - **Single stocks, 1 session from the open: not passed.** The model is only slightly better than the base rate, and
   its percentages are further from what happened than the criteria allow.
 - **Single stocks, 1 session against the close: not passed.** It was ruled out before the scoring, because the
-  test would rarely recognise a good model here.
+  test would rarely recognise a model that is only slightly better. It would have failed anyway: its few figures of
+  70% or more came true only 53% of the time.
 - **VN-Index, 1 session from the open: not passed.** The model is not reliably better than the base rate.
 - **5 and 21 sessions:** for information only, they cannot pass.
-- **VN-Index, 1 session against the close: passed.** Its error is about 3% smaller than that of the base rate, and
+- **VN-Index, 1 session against the close: passed.** Its (squared) error is about 3% smaller than that of the base rate, and
   smaller in each of the three periods 2015–2017, 2018–2020 and 2021–2024.
 
-Two things to know about the only one that passed:
+Three things to know about the only one that passed:
 
-- What it guesses better is the overnight gap. From the open to the close it is no better than the base rate, so
-  someone who buys after the open gains nothing from it.
-- Figures of 70% or more were too optimistic: 74% on average, while the VN-Index rose in 61% of those 140 cases.
+- Its advantage comes mostly from the overnight gap. From the open to the close no advantage was found, so do not
+  rely on it to buy after the open.
+- Figures of 70% or more were too optimistic: 74% on average, while the VN-Index rose in 61% of those 140 cases
+  (2016–2024), hardly more than in an ordinary session (56%).
+- This is an exploratory check on past data. Only forecasts issued from now on can confirm it.
 
-Delisted stocks may be missing from the data. MERIX does not adjust the model and score it again on the same years,
+For about 43% of the stock sessions there was no forecast, mostly because the stock did not trade, so they are not in
+the score. Delisted stocks are probably missing from the data. MERIX does not adjust the model and score it again on the same years,
 because the score would no longer mean anything.
 
 ## Validated or not

@@ -20,9 +20,9 @@ const vi = {
     'from.close': (date: string) => `So với giá đóng cửa phiên ${date}`,
     'from.gap': 'Gồm cả khoảng trống qua đêm, không mua kịp sau khi phiên mở.',
     'from.gapOnly':
-        'Chỗ đoán tốt hơn mức nền đến từ khoảng trống qua đêm, không mua kịp sau khi phiên mở.',
-    'from.high': (period: string) =>
-        `Số từ 70% trở lên hay quá lạc quan: trong ${period}, VN-Index chỉ tăng khoảng 61% số lần như vậy.`,
+        'Chỗ đoán tốt hơn mức nền chủ yếu đến từ khoảng trống qua đêm, không mua kịp sau khi phiên mở.',
+    'from.high':
+        'Số từ 70% trở lên hay quá lạc quan: trong 2016–2024, VN-Index chỉ tăng khoảng 61% số lần như vậy, gần bằng một phiên bình thường (56%).',
 
     // ── Lúc phát ───────────────────────────────────────────────────────────────────────────
     issued: (time: string, session: string) => `Phát lúc ${time}, trước phiên ${session}.`,
@@ -37,7 +37,7 @@ const vi = {
     low: 'Số thấp thường chỉ vì giá mã này hay đứng yên.',
     mixed: 'Số có dấu * là số thử nghiệm: mức nền, tức tỉ lệ tăng trung bình trong quá khứ.',
     notPassed: (period: string) =>
-        `Khi chấm trên số liệu ${period}, mô hình chưa chứng minh được là đoán tốt hơn mức nền.`,
+        `Khi chấm trên số liệu ${period}, mô hình chưa đạt đủ các tiêu chuẩn đã định.`,
     expired: 'Dự báo đã cũ nên không còn được coi là tín hiệu.',
     signal: 'Số xanh dương cao hoặc thấp hơn mức nền rõ rệt, nhưng vẫn có thể sai.',
     hot: 'Số tô nền là từ 70%.',
@@ -93,9 +93,9 @@ const en: typeof vi = {
     'from.gap':
         'Includes the overnight gap, which nobody can still buy once the session has opened.',
     'from.gapOnly':
-        'What it guesses better than the base rate is the overnight gap, which nobody can still buy once the session has opened.',
-    'from.high': (period) =>
-        `Figures of 70% or more tend to be too optimistic: in ${period} the VN-Index rose only about 61% of those times.`,
+        'Its advantage over the base rate comes mostly from the overnight gap, which nobody can still buy once the session has opened.',
+    'from.high':
+        'Figures of 70% or more tend to be too optimistic: in 2016–2024 the VN-Index rose only about 61% of those times, hardly more than in an ordinary session (56%).',
 
     issued: (time, session) => `Issued at ${time}, before the session of ${session}.`,
     missed: 'No forecast was issued today.',
@@ -108,7 +108,7 @@ const en: typeof vi = {
     low: 'A low figure usually only means that the price often stays flat.',
     mixed: 'Figures with * are experimental: the base rate, which is the average rate of rises in the past.',
     notPassed: (period) =>
-        `Scored on the data of ${period}, the model was not shown to guess better than the base rate.`,
+        `Scored on the data of ${period}, the model did not meet all the criteria set beforehand.`,
     expired: 'This forecast is old, so it no longer counts as a signal.',
     signal: 'Figures in blue are clearly above or below the base rate, but can still be wrong.',
     hot: 'Shaded figures are 70% or more.',

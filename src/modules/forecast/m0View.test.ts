@@ -113,24 +113,17 @@ it('T1 explains the overnight gap', () => {
 });
 
 it('a passed T1 says where its edge is, and that high figures were too high', () => {
-    const evidence = {
-        stage0: 'PASSED',
-        deltaBrier: 0.0075,
-        ciLow: 0.0044,
-        ciHigh: 0.0106,
-        period: '2015-2024',
-    };
     const said = (up: number) =>
         text(
             panel(
                 forecasts((i) =>
-                    i.target === 'T1' ? { ...SIGNAL, up, flat: 0, down: 1 - up, evidence } : {},
+                    i.target === 'T1' ? { ...SIGNAL, up, flat: 0, down: 1 - up } : {},
                 ),
             ),
         );
-    expect(said(0.74)).toContain('Chỗ đoán tốt hơn mức nền đến từ khoảng trống qua đêm');
+    expect(said(0.74)).toContain('Chỗ đoán tốt hơn mức nền chủ yếu đến từ khoảng trống qua đêm');
     expect(said(0.74)).not.toContain('Gồm cả khoảng trống');
-    expect(said(0.74)).toContain('trong 2015–2024, VN-Index chỉ tăng khoảng 61% số lần như vậy.');
+    expect(said(0.74)).toContain('trong 2016–2024, VN-Index chỉ tăng khoảng 61% số lần như vậy');
     expect(said(0.69)).not.toContain('61% số lần');
 });
 
@@ -151,7 +144,7 @@ it('a forecast above 70% is highlighted only in a passed cell', () => {
     );
     expect(classes(panel(forecasts(only('T2', { ...SIGNAL, up: 0.69 }))))[0]).toBe('sig');
     expect(classes(panel(forecasts(only('T1', SIGNAL))))[3]).toBe('sig');
-    expect(text(panel(forecasts(only('T1', SIGNAL))))).not.toContain('từ 70%');
+    expect(text(panel(forecasts(only('T1', SIGNAL))))).not.toContain('Số tô nền');
     // Số viết ra là 70% thì được tô, dù số gốc nhỏ hơn một chút.
     expect(classes(panel(forecasts(only('T2', { ...SIGNAL, up: 0.696 }))))[0]).toBe('sig hot');
 });

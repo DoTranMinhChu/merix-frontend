@@ -58,19 +58,23 @@ Mô hình được chấm một lần, ngày 01/01/2027, trên 2.498 phiên củ
 - **Từng cổ phiếu, 1 phiên từ giá mở cửa: không đạt.** Mô hình chỉ tốt hơn mức nền rất ít, và các con số phần
   trăm của nó lệch khỏi thực tế nhiều hơn mức cho phép.
 - **Từng cổ phiếu, 1 phiên so với giá đóng cửa: không đạt.** Kỳ hạn này đã bị loại trước khi chấm, vì cách chấm
-  khó nhận ra một mô hình tốt ở đây.
+  khó nhận ra một mô hình chỉ tốt hơn chút ít. Dù được chấm nó cũng không đạt: số ít dự báo từ 70% trở lên chỉ
+  đúng 53%.
 - **VN-Index, 1 phiên từ giá mở cửa: không đạt.** Mô hình không tốt hơn mức nền một cách đáng tin.
 - **Kỳ 5 và 21 phiên:** chỉ để tham khảo, không thể đạt.
-- **VN-Index, 1 phiên so với giá đóng cửa: đạt.** Sai số nhỏ hơn mức nền khoảng 3%, và nhỏ hơn ở cả ba giai đoạn
+- **VN-Index, 1 phiên so với giá đóng cửa: đạt.** Sai số (bình phương) nhỏ hơn mức nền khoảng 3%, và nhỏ hơn ở cả ba giai đoạn
   2015–2017, 2018–2020, 2021–2024.
 
-Kỳ hạn duy nhất đạt cũng có hai điều cần biết:
+Kỳ hạn duy nhất đạt cũng có ba điều cần biết:
 
-- Chỗ nó đoán tốt hơn nằm ở khoảng trống qua đêm. Từ lúc mở cửa tới lúc đóng cửa, nó không tốt hơn mức nền, nên
-  người mua sau khi phiên mở không hưởng được gì từ đó.
-- Các số từ 70% trở lên quá lạc quan: trung bình là 74%, nhưng VN-Index chỉ tăng 61% trong 140 lần như vậy.
+- Chỗ nó đoán tốt hơn chủ yếu đến từ khoảng trống qua đêm. Từ lúc mở cửa tới lúc đóng cửa, chưa thấy nó tốt hơn
+  mức nền, nên đừng trông vào nó để mua sau khi phiên mở.
+- Các số từ 70% trở lên quá lạc quan: trung bình là 74%, nhưng VN-Index chỉ tăng 61% trong 140 lần như vậy
+  (2016–2024), gần bằng một phiên bình thường (56%).
+- Đây là kiểm chứng thăm dò trên số liệu quá khứ. Chỉ các dự báo phát từ nay về sau mới xác nhận được.
 
-Các cổ phiếu đã huỷ niêm yết có thể thiếu trong dữ liệu chấm. MERIX không chỉnh mô hình rồi chấm lại trên cùng
+Khoảng 43% số phiên của các cổ phiếu không có dự báo, phần lớn vì mã không có giao dịch, nên không được chấm. Các cổ
+phiếu đã huỷ niêm yết nhiều khả năng bị thiếu trong dữ liệu. MERIX không chỉnh mô hình rồi chấm lại trên cùng
 những năm ấy, vì điểm số khi đó không còn nói lên điều gì.
 
 ## Đã kiểm chứng hay chưa

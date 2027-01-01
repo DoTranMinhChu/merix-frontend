@@ -108,9 +108,7 @@ export function forecastPanelHtml(locale: Locale, f: M0Forecasts, now = Date.now
     const gap = [
         m(passed ? 'from.gapOnly' : 'from.gap'),
         // shortcut: câu này mang số đo của VN-Index, ô duy nhất đã đạt; thêm ô đạt thì số phải đến từ API.
-        ...(passed?.evidence && parts(passed)[0]! >= 70
-            ? [m('from.high', passed.evidence.period.replace('-', '–'))]
-            : []),
+        ...(passed && parts(passed)[0]! >= 70 ? [m('from.high')] : []),
     ].join(' ');
     const lead = fresh
         ? e(m('issued', time, long))
